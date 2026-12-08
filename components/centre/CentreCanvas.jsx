@@ -1,0 +1,250 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Environment, Lightformer } from "@react-three/drei";
+import { EffectComposer, Bloom, Vignette, Noise } from "@react-three/postprocessing";
+import * as THREE from "three";
+import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
+import { shotFor, surfaceFor, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
+import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
+import { SFX } from "@/lib/sfx";
+import { blinkAt } from "@/lib/centre/projector-model";
+import Shell from "./rooms/Shell";
+import Cinema from "./rooms/Cinema";
+import Museum from "./rooms/Museum";
+import Studio from "./rooms/Studio";
+import Desk from "./rooms/Desk";
+
+RectAreaLightUniformsLib.init();
+
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const v3 = (a) => new THREE.Vector3(...a);
+
+// A CSS matrix3d that maps a w×h box onto a quad (top-left, top-right, bottom-right, bottom-left),
+// the square-to-quad projective map (Heckbert), so HTML can sit on a surface seen in perspective.
+function quadMatrix(w, h, [p0, p1, p2, p3]) {
+  const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, dx3 = p0.x - p1.x + p2.x - p3.x;
+  const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, dy3 = p0.y - p1.y + p2.y - p3.y;
+  const det = dx1 * dy2 - dx2 * dy1 || 1e-9;
+  const g = (dx3 * dy2 - dx2 * dy3) / det, k = (dx1 * dy3 - dx3 * dy1) / det;
+  const a = p1.x - p0.x + g * p1.x, b = p3.x - p0.x + k * p3.x, c = p0.x;
+  const d = p1.y - p0.y + g * p1.y, e = p3.y - p0.y + k * p3.y, f = p0.y;
+  const n = (v) => v.toFixed(6);
+  return `matrix3d(${n(a / w)},${n(d / w)},0,${n(g / w)},${n(b / h)},${n(e / h)},0,${n(k / h)},0,0,1,0,${n(c)},${n(f)},0,1)`;
+}
+
+// Flies the camera between route shots on a raised arc (over the cut walls), easing in and out.
+// At rest it publishes the cinema screen's rectangle so the HTML can sit exactly on it.
+function CameraRig({ pathname, reduced }) {
+  const size = useThree((s) => s.size);
+  const get = useThree((s) => s.get);
+  const flight = useRef(null);
+  const look = useRef(new THREE.Vector3());
+  const first = useRef(true);
+  const lastRect = useRef("");
+  const exhibit = useCentre((s) => s.exhibit);
+  const lastRoom = useRef(null);
+  // head: in the cinema the visitor can look around from the seat (mouse) or turn to the booth
+  const head = useRef({ yaw: 0, pitch: 0, mx: 0, my: 0 });
+
+  useEffect(() => {
+    const camera = get().camera;
+    const aspect = size.width / size.height;
+    const shot = shotFor(pathname, aspect, exhibit);
+    const to = { p: v3(shot.position), t: v3(shot.target), fov: shot.fov };
+    const sameRoom = lastRoom.current === ROOM_OF_ROUTE[pathname];
+    lastRoom.current = ROOM_OF_ROUTE[pathname];
+    if (first.current || reduced) {
+      first.current = false;
+      camera.position.copy(to.p);
+      look.current.copy(to.t);
+      camera.fov = to.fov;
+      camera.lookAt(look.current);
+      camera.updateProjectionMatrix();
+      flight.current = null;
+      setCentre({ arrived: true });
+      return;
+    }
+    const from = { p: camera.position.clone(), t: look.current.clone(), fov: camera.fov };
+    const dist = from.p.distanceTo(to.p);
+    const mid = from.p.clone().lerp(to.p, 0.5);
+    // between rooms the camera arcs over the cut walls; within a room it dollies level, like walking
+    mid.y = Math.max(from.p.y, to.p.y) + (sameRoom ? 0 : dist * 0.22);
+    flight.current = { from, to, mid, t: 0, dur: sameRoom ? Math.min(1.3, 0.7 + dist / 12) : Math.min(1.8, Math.max(1.1, 0.9 + dist / 45)) };
+    setCentre({ arrived: false, screenRect: null, look: "screen" });
+    head.current = { ...head.current, yaw: 0, pitch: 0 };
+    if (dist > 0.5) SFX.play("whoosh", { dur: flight.current.dur, peak: sameRoom ? 0.03 : 0.06 });
+    if (sameRoom && dist > 0.5) for (let i = 0; i < Math.round(flight.current.dur / 0.42); i++) setTimeout(() => SFX.play("step"), 80 + i * 420);
+    // the route and the museum's case drive flights; size changes are handled below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, exhibit]);
+
+  // a resize re-frames the current shot without a flight
+  useEffect(() => {
+    if (flight.current) return;
+    const camera = get().camera;
+    const shot = shotFor(pathname, size.width / size.height, getCentre().exhibit);
+    camera.position.set(...shot.position);
+    look.current.set(...shot.target);
+    camera.fov = shot.fov;
+    camera.lookAt(look.current);
+    camera.updateProjectionMatrix();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.width, size.height]);
+
+  useEffect(() => {
+    const move = (e) => {
+      head.current.mx = (e.clientX / innerWidth) * 2 - 1;
+      head.current.my = (e.clientY / innerHeight) * 2 - 1;
+    };
+    addEventListener("pointermove", move, { passive: true });
+    return () => removeEventListener("pointermove", move);
+  }, []);
+  const quadEl = useRef(null);
+  const tmp = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector3()), []);
+  const dir = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame((state, dt) => {
+    const camera = state.camera;
+    const f = flight.current;
+    const inCinema = ROOM_OF_ROUTE[pathname] === "cinema";
+    if (f) {
+      f.t = Math.min(1, f.t + dt / f.dur);
+      const e = ease(f.t), u = 1 - e;
+      // quadratic Bézier through the raised midpoint
+      camera.position.set(
+        u * u * f.from.p.x + 2 * u * e * f.mid.x + e * e * f.to.p.x,
+        u * u * f.from.p.y + 2 * u * e * f.mid.y + e * e * f.to.p.y,
+        u * u * f.from.p.z + 2 * u * e * f.mid.z + e * e * f.to.p.z
+      );
+      look.current.lerpVectors(f.from.t, f.to.t, e);
+      camera.fov = f.from.fov + (f.to.fov - f.from.fov) * e;
+      camera.lookAt(look.current);
+      camera.updateProjectionMatrix();
+      if (f.t >= 1) {
+        flight.current = null;
+        setCentre({ arrived: true });
+      }
+    } else if (inCinema && !reduced) {
+      // seated: the head eases toward the mouse (a little) or round to the booth (the "look back" button)
+      const back = getCentre().look === "back", { mx, my } = head.current;
+      const ty = back ? Math.PI - 0.08 - mx * 0.1 : -mx * 0.11;
+      const tp = back ? 0.5 - my * 0.05 : -my * 0.045;
+      const k = 1 - Math.exp(-dt / 0.45);
+      const yaw = head.current.yaw + (ty - head.current.yaw) * k;
+      const pitch = head.current.pitch + (tp - head.current.pitch) * k;
+      head.current = { ...head.current, yaw, pitch };
+      const pt = pitch + (back ? 0 : SEAT_PITCH);
+      dir.set(-Math.sin(yaw) * Math.cos(pt), Math.sin(pt), -Math.cos(yaw) * Math.cos(pt));
+      camera.lookAt(camera.position.x + dir.x, camera.position.y + dir.y, camera.position.z + dir.z);
+    }
+
+    // the projected page: warp the HTML onto the screen's four projected corners
+    if (!quadEl.current?.isConnected) quadEl.current = document.querySelector("[data-screen-quad]");
+    const el = quadEl.current;
+    const surface = surfaceFor(pathname);
+    if (surface && !flight.current) {
+      const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+      let behind = false;
+      corners.forEach(([sx, sy], i) => {
+        tmp[i].set(surface.cx + (sx * surface.w) / 2, surface.cy + (sy * surface.h) / 2, surface.z + 0.02).project(camera);
+        if (tmp[i].z > 1 || tmp[i].z < -1) behind = true;
+        tmp[i].set(((tmp[i].x + 1) / 2) * size.width, ((1 - tmp[i].y) / 2) * size.height, 0);
+      });
+      // the HTML is laid out once at the screen's resting size
+      const w = Math.round(tmp[1].x - tmp[0].x), hgt = Math.round(tmp[3].y - tmp[0].y);
+      const rest = Math.abs(head.current.yaw) < 0.02 && Math.abs(head.current.pitch) < 0.02;
+      const key = `${w},${hgt}`;
+      if ((rest || !getCentre().screenRect) && key !== lastRect.current) {
+        lastRect.current = key;
+        setCentre({ screenRect: { width: w, height: hgt } });
+      }
+      if (el) {
+        const base = getCentre().screenRect;
+        const visible = !behind && base;
+        el.style.visibility = visible ? "visible" : "hidden";
+        if (visible) {
+          el.style.transform = quadMatrix(base.width, base.height, tmp);
+          // the old projector's dark blinks reach the projected page too
+          const dim = el.querySelector(".cin-dim");
+          if (dim) dim.style.opacity = reduced ? "0" : (1 - blinkAt(performance.now() / 1000)).toFixed(3);
+        }
+      }
+    } else if (lastRect.current) {
+      lastRect.current = "";
+      if (getCentre().screenRect) setCentre({ screenRect: null });
+    }
+  });
+  return null;
+}
+
+function Lights() {
+  return (
+    <>
+      <hemisphereLight args={["#c9c2b8", "#0c0a09", 0.35]} />
+      <ambientLight intensity={0.08} />
+      {/* a soft overhead fill for the cutaway view */}
+      <directionalLight position={[18, 40, 22]} intensity={0.55} color="#fff1dd" />
+    </>
+  );
+}
+
+export default function CentreCanvas({ pathname, reduced, projects = [] }) {
+  // the collection, hung in the order the work was made
+  const collection = useMemo(() => [...projects].sort((a, b) => new Date(a.date) - new Date(b.date)), [projects]);
+  const wrap = useRef(null);
+
+  // the world scrolls away with the first screenful, so the HTML laid over it stays registered
+  useEffect(() => {
+    const el = wrap.current;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = Math.min(window.scrollY, window.innerHeight);
+        el.style.transform = y ? `translate3d(0,${-y}px,0)` : "";
+      });
+    };
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => removeEventListener("scroll", onScroll);
+  }, []);
+
+  // ?nofx renders without the post-processing pass (a diagnostic, and a lighter mode)
+  const fx = useMemo(() => typeof location === "undefined" || !new URLSearchParams(location.search).has("nofx"), []);
+  const dpr = useMemo(() => [1, Math.min(1.5, typeof window !== "undefined" ? window.devicePixelRatio : 1)], []);
+
+  return (
+    <div ref={wrap} className="centre-canvas" aria-hidden="true">
+      <Canvas
+        dpr={dpr}
+        camera={{ position: [30, 34, 26], fov: 36, near: 0.1, far: 300 }}
+        gl={{ antialias: false, powerPreference: "high-performance" }}
+        eventSource={typeof document !== "undefined" ? document.body : undefined}
+        eventPrefix="client"
+      >
+        <color attach="background" args={["#060505"]} />
+        <fog attach="fog" args={["#060505", 70, 150]} />
+        <Suspense fallback={null}>
+          <Lights />
+          <Environment resolution={128} frames={1}>
+            <Lightformer form="rect" intensity={1.2} position={[0, 8, 6]} scale={[20, 4, 1]} color="#ffe2b8" />
+            <Lightformer form="rect" intensity={0.6} position={[-10, 4, -6]} rotation-y={Math.PI / 2} scale={[10, 6, 1]} color="#8aa0b8" />
+          </Environment>
+          <Shell pathname={pathname} />
+          <Cinema active={ROOM_OF_ROUTE[pathname] === "cinema"} />
+          <Museum active={ROOM_OF_ROUTE[pathname] === "museum"} projects={collection} />
+          <Studio />
+          <Desk />
+          <CameraRig pathname={pathname} reduced={reduced} />
+          {fx && <EffectComposer multisampling={4}>
+            <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />
+            <Noise opacity={0.035} premultiply />
+            <Vignette offset={0.25} darkness={0.75} />
+          </EffectComposer>}
+        </Suspense>
+      </Canvas>
+    </div>
+  );
+}

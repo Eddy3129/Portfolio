@@ -1,0 +1,51 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
+import WorldBoundary from "./WorldBoundary";
+
+const CentreCanvas = dynamic(() => import("./CentreCanvas"), { ssr: false });
+
+function webglOK() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+const noop = () => () => {};
+let gl = null;
+// ?flat skips the 3D world (a manual fallback, and handy for testing the HTML alone)
+const canRender = () => (gl ??= webglOK() && !new URLSearchParams(location.search).has("flat"));
+const motion = () => matchMedia("(prefers-reduced-motion: reduce)");
+const prefersReduced = () => motion().matches;
+const onMotionChange = (fn) => {
+  const mq = motion();
+  mq.addEventListener("change", fn);
+  return () => mq.removeEventListener("change", fn);
+};
+
+// The persistent building behind every page. Pages render their HTML on top; the route picks the camera shot.
+export default function Centre({ projects = [] }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const ok = useSyncExternalStore(noop, canRender, () => false);
+  const reduced = useSyncExternalStore(onMotionChange, prefersReduced, () => false);
+
+  // rooms clicked in the 3D lobby navigate like links
+  useEffect(() => {
+    const go = (e) => router.push(e.detail);
+    window.addEventListener("centre:navigate", go);
+    return () => window.removeEventListener("centre:navigate", go);
+  }, [router]);
+
+  if (!ok) return <div className="centre-fallback" aria-hidden="true" />;
+  return (
+    <WorldBoundary>
+      <CentreCanvas pathname={pathname} reduced={reduced} projects={projects} />
+    </WorldBoundary>
+  );
+}

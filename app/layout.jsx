@@ -1,12 +1,23 @@
-import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/layout/Navbar";
+import Centre from "../components/centre/Centre";
+import { getProjects } from "@/lib/actions";
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
+  display: "swap",
+});
+
+// film titling: a display serif for scene titles on the cinema screen
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -22,17 +33,19 @@ export const metadata = {
     "Forward Deployed Engineer building AI solutions for real-world problems.",
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // the museum's collection stands in the 3D world on every page (the lobby looks into the hall)
+  const projects = await getProjects().catch(() => []);
   return (
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${jetbrainsMono.variable} ${spaceGrotesk.variable}`}
+      className={`${jetbrainsMono.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable}`}
     >
       <body className="antialiased text-[#e0e0e0]">
-        <div className="fixed inset-0 bg-black/50 -z-10" />
+        <Centre projects={projects} />
         <Navbar />
-        <main className="min-h-screen pt-20">{children}</main>
+        <main className="relative z-10 min-h-screen">{children}</main>
         <Analytics />
         <SpeedInsights />
       </body>

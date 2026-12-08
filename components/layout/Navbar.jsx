@@ -1,34 +1,44 @@
 "use client";
 
-import { useState, ViewTransition } from "react";
+import { useState, useSyncExternalStore, ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ListIcon, XIcon } from "../PhosphorIcons";
+import { SFX } from "@/lib/sfx";
 
+// Each page is a room in the building; the label says which.
 const NAV_LINKS = [
-  { name: "About", href: "/about", colorClass: "text-neon-green" },
-  { name: "Experience", href: "/experience", colorClass: "text-blue-400" },
-  { name: "Projects", href: "/projects", colorClass: "text-neon-purple" },
-  { name: "Contact", href: "/contact", colorClass: "text-neon-green" },
+  { name: "Experience", room: "Cinema", href: "/experience", colorClass: "text-[var(--lamp)]" },
+  { name: "Projects", room: "Museum", href: "/projects", colorClass: "text-[var(--lamp)]" },
+  { name: "About", room: "Studio", href: "/about", colorClass: "text-[var(--lamp)]" },
+  { name: "Contact", room: "Front desk", href: "/contact", colorClass: "text-[var(--lamp)]" },
 ];
+
+const onSfx = (fn) => {
+  document.addEventListener("sfx", fn);
+  return () => document.removeEventListener("sfx", fn);
+};
+
+function SoundToggle() {
+  const on = useSyncExternalStore(onSfx, () => SFX.on, () => true);
+  return (
+    <button
+      type="button"
+      className="nav-sound"
+      aria-pressed={on}
+      aria-label={on ? "Turn sound off" : "Turn sound on"}
+      onClick={() => SFX.setOn(!SFX.on)}
+    >
+      <span aria-hidden="true">{on ? "♪" : "♪̸"}</span> {on ? "Sound on" : "Sound off"}
+    </button>
+  );
+}
 
 export default function Navbar() {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const getNavStyle = () => {
-    switch (pathname) {
-      case "/about":
-      case "/contact":
-        return "from-black/90 to-neon-green/10 border-neon-green/20";
-      case "/experience":
-        return "from-black/90 to-blue-400/10 border-blue-400/20";
-      case "/projects":
-        return "from-black/90 to-neon-purple/10 border-neon-purple/20";
-      default:
-        return "from-black/90 to-transparent border-white/5";
-    }
-  };
+  const getNavStyle = () => "from-black/70 to-transparent border-white/5";
 
   const getLinkStyle = (path, colorClass) => {
     const isActive = pathname === path;
@@ -37,19 +47,7 @@ export default function Navbar() {
       : "hover:text-white transition-colors";
   };
 
-  const getLogoColor = () => {
-    switch (pathname) {
-      case "/about":
-      case "/contact":
-        return "text-neon-green";
-      case "/experience":
-        return "text-blue-400";
-      case "/projects":
-        return "text-purple-400";
-      default:
-        return "text-neon-green";
-    }
-  };
+  const getLogoColor = () => "text-[var(--lamp)]";
 
   return (
     <nav
@@ -74,6 +72,7 @@ export default function Navbar() {
                 href={link.href}
                 className={`relative py-1 ${getLinkStyle(link.href, link.colorClass)}`}
               >
+                <span className="nav-room">{link.room}</span>
                 {link.name}
                 {pathname === link.href && (
                   <ViewTransition name="nav-indicator">
@@ -83,6 +82,8 @@ export default function Navbar() {
               </Link>
             ))}
           </div>
+
+          <div className="hidden md:block"><SoundToggle /></div>
 
           {/* Mobile Menu Button */}
           <button

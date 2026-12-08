@@ -1,0 +1,376 @@
+{
+ "voice": "am_puck (elder: pitch 0.84)",
+ "model": "Kokoro-82M v1.0 (Apache-2.0)",
+ "scenes": {
+  "cmiefg4ae4oyb07pi6k06i0ss": {
+   "key": "wb4keo",
+   "src": "/narration/cmiefg4ae4oyb07pi6k06i0ss.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 2.45
+    },
+    {
+     "at": 2.93,
+     "dur": 6.675
+    },
+    {
+     "at": 9.885,
+     "dur": 6.75
+    },
+    {
+     "at": 16.915,
+     "dur": 4.75
+    }
+   ],
+   "length": 21.945
+  },
+  "cmief52um4o5e07piaipc1a54": {
+   "key": "q7a709",
+   "src": "/narration/cmief52um4o5e07piaipc1a54.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 4.95
+    },
+    {
+     "at": 5.43,
+     "dur": 4.725
+    },
+    {
+     "at": 10.435,
+     "dur": 6.125
+    },
+    {
+     "at": 16.84,
+     "dur": 3.275
+    },
+    {
+     "at": 20.395,
+     "dur": 4.375
+    }
+   ],
+   "length": 25.05
+  },
+  "cmieg6ir84qd207pi8v30oohf": {
+   "key": "qr14wr",
+   "src": "/narration/cmieg6ir84qd207pi8v30oohf.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 6.25
+    },
+    {
+     "at": 6.73,
+     "dur": 6.875
+    },
+    {
+     "at": 13.885,
+     "dur": 1.275
+    },
+    {
+     "at": 15.44,
+     "dur": 5.55
+    }
+   ],
+   "length": 21.27
+  },
+  "cmieggcfr4r0k07pi41pkkvze": {
+   "key": "fcbtrb",
+   "src": "/narration/cmieggcfr4r0k07pi41pkkvze.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 6.4
+    },
+    {
+     "at": 6.88,
+     "dur": 1.55
+    },
+    {
+     "at": 8.71,
+     "dur": 6.475
+    },
+    {
+     "at": 15.465,
+     "dur": 2.325
+    }
+   ],
+   "length": 18.07
+  },
+  "cmiegt2ha4rer06peb4g6shmv": {
+   "key": "m4niox",
+   "src": "/narration/cmiegt2ha4rer06peb4g6shmv.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 6.35
+    },
+    {
+     "at": 6.83,
+     "dur": 2.125
+    },
+    {
+     "at": 9.235,
+     "dur": 2.875
+    },
+    {
+     "at": 12.39,
+     "dur": 6.625
+    },
+    {
+     "at": 19.295,
+     "dur": 5.1
+    },
+    {
+     "at": 24.675,
+     "dur": 6.575
+    },
+    {
+     "at": 31.53,
+     "dur": 5.175
+    },
+    {
+     "at": 36.985,
+     "dur": 3.45
+    }
+   ],
+   "length": 40.715
+  },
+  "cmio6cbc90xdb07pibp6t76g2": {
+   "key": "11owxl3",
+   "src": "/narration/cmio6cbc90xdb07pibp6t76g2.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 5.975
+    },
+    {
+     "at": 6.455,
+     "dur": 3.025
+    },
+    {
+     "at": 9.76,
+     "dur": 5
+    },
+    {
+     "at": 15.04,
+     "dur": 3.875
+    },
+    {
+     "at": 19.195,
+     "dur": 3.725
+    },
+    {
+     "at": 23.2,
+     "dur": 6
+    },
+    {
+     "at": 29.48,
+     "dur": 4.325
+    },
+    {
+     "at": 34.085,
+     "dur": 2.55
+    }
+   ],
+   "length": 36.915
+  },
+  "cmieh4z6t4ry806peuoftl57n": {
+   "key": "1hwl7ih",
+   "src": "/narration/cmieh4z6t4ry806peuoftl57n.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 6.325
+    },
+    {
+     "at": 6.805,
+     "dur": 4.9
+    },
+    {
+     "at": 11.985,
+     "dur": 5.025
+    },
+    {
+     "at": 17.29,
+     "dur": 7.125
+    },
+    {
+     "at": 24.695,
+     "dur": 4.925
+    },
+    {
+     "at": 29.9,
+     "dur": 4.1
+    },
+    {
+     "at": 34.28,
+     "dur": 7.85
+    },
+    {
+     "at": 42.41,
+     "dur": 6.325
+    }
+   ],
+   "length": 49.015
+  },
+  "cmlhnfymu1lii07phrjgiknz5": {
+   "key": "bkn52m",
+   "src": "/narration/cmlhnfymu1lii07phrjgiknz5.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 5.3
+    },
+    {
+     "at": 5.78,
+     "dur": 6.3
+    },
+    {
+     "at": 12.36,
+     "dur": 3.6
+    },
+    {
+     "at": 16.24,
+     "dur": 5
+    },
+    {
+     "at": 21.52,
+     "dur": 2.25
+    },
+    {
+     "at": 24.05,
+     "dur": 5.675
+    },
+    {
+     "at": 30.005,
+     "dur": 2.9
+    },
+    {
+     "at": 33.185,
+     "dur": 6.45
+    }
+   ],
+   "length": 39.915
+  },
+  "cmlhnn6va1mnt07pl2d366wjb": {
+   "key": "19vo8a3",
+   "src": "/narration/cmlhnn6va1mnt07pl2d366wjb.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 3.425
+    },
+    {
+     "at": 3.905,
+     "dur": 4.775
+    },
+    {
+     "at": 8.96,
+     "dur": 6.7
+    },
+    {
+     "at": 15.94,
+     "dur": 5.325
+    },
+    {
+     "at": 21.545,
+     "dur": 1.6
+    },
+    {
+     "at": 23.425,
+     "dur": 6.875
+    },
+    {
+     "at": 30.58,
+     "dur": 6.175
+    },
+    {
+     "at": 37.035,
+     "dur": 4.375
+    },
+    {
+     "at": 41.69,
+     "dur": 5.325
+    },
+    {
+     "at": 47.295,
+     "dur": 7.175
+    }
+   ],
+   "length": 54.75
+  },
+  "cmw81r5zxdvch07plmjwmbz8j": {
+   "key": "3zulz4",
+   "src": "/narration/cmw81r5zxdvch07plmjwmbz8j.m4a",
+   "cues": [
+    {
+     "at": 0.2,
+     "dur": 5.65
+    },
+    {
+     "at": 6.13,
+     "dur": 3.2
+    },
+    {
+     "at": 9.61,
+     "dur": 4.85
+    },
+    {
+     "at": 14.74,
+     "dur": 4.1
+    },
+    {
+     "at": 19.12,
+     "dur": 4.45
+    },
+    {
+     "at": 23.85,
+     "dur": 6
+    },
+    {
+     "at": 30.13,
+     "dur": 5.4
+    },
+    {
+     "at": 35.81,
+     "dur": 4.9
+    },
+    {
+     "at": 40.99,
+     "dur": 3.55
+    },
+    {
+     "at": 44.82,
+     "dur": 5.925
+    },
+    {
+     "at": 51.025,
+     "dur": 2.075
+    },
+    {
+     "at": 53.38,
+     "dur": 7.05
+    },
+    {
+     "at": 60.71,
+     "dur": 6.525
+    },
+    {
+     "at": 67.515,
+     "dur": 3.3
+    },
+    {
+     "at": 71.095,
+     "dur": 6.6
+    },
+    {
+     "at": 77.975,
+     "dur": 2.075
+    }
+   ],
+   "length": 80.33
+  }
+ }
+}
