@@ -223,12 +223,14 @@ function CameraRig({ pathname, reduced }) {
     // the projected page: warp the HTML onto the screen's four projected corners
     if (!quadEl.current?.isConnected) quadEl.current = document.querySelector("[data-screen-quad]");
     const el = quadEl.current;
-    const surface = surfaceFor(pathname);
+    const surface = surfaceFor(pathname, getCentre().studio);
     if (surface && !flight.current) {
       const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
       let behind = false;
       corners.forEach(([sx, sy], i) => {
-        tmp[i].set(surface.cx + (sx * surface.w) / 2, surface.cy + (sy * surface.h) / 2, surface.z + 0.02).project(camera);
+        // an upright screen by its centre and size, or any flat quad by its four corners (the desk scroll)
+        if (surface.corners) tmp[i].set(...surface.corners[i]).project(camera);
+        else tmp[i].set(surface.cx + (sx * surface.w) / 2, surface.cy + (sy * surface.h) / 2, surface.z + 0.02).project(camera);
         if (tmp[i].z > 1 || tmp[i].z < -1) behind = true;
         tmp[i].set(((tmp[i].x + 1) / 2) * size.width, ((1 - tmp[i].y) / 2) * size.height, 0);
       });

@@ -12,8 +12,9 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { ROOMS, STUDIO } from "@/lib/centre/world";
-import { getCentre } from "@/lib/centre/store";
+import { ROOMS, STUDIO, DESK_SCROLL } from "@/lib/centre/world";
+import { getCentre, setCentre } from "@/lib/centre/store";
+import { SFX } from "@/lib/sfx";
 import { aboutData } from "@/components/about/aboutData";
 
 const R = ROOMS.studio;
@@ -21,8 +22,65 @@ const WX = R.x0 + 0.175; // inner face of the left wall
 const WZ = R.z0 + 0.175; // inner face of the back partition
 const RX = R.x1 - 0.175; // inner face of the right partition
 const FZ = R.z1 - 0.175; // inner face of the street sill
+// the desk hand scroll: its paper's width, and how much shows unrolled at rest (the end of the brocade)
+const SCROLL_W = DESK_SCROLL.w, SCROLL_REST = 0.05;
 const T = STUDIO.table, P = STUDIO.pegboard, G = STUDIO.globe, C = STUDIO.cork, TEA = STUDIO.tea, HX = STUDIO.hall.x;
 const BEAM_Y = 4.3; // the lantern beam: nothing in the room stands above 4.4 m
+
+// ---- clay: three bodies, each a fine grain painted once into a colour map and a matching bump map ----
+// 朱泥 Chaozhou red clay (the pot): very fine, a "pear-skin" scatter of light specks, burnished to a soft sheen.
+// 砂 sand clay (the kettle): coarser grit, darker, matte. The stove: coarse red clay, pitted, dry.
+function clayMaps({ base, light, dark, grains, specks, speckSize, pits = 0, size = 512, repeat = [6, 3], seed = 1 }) {
+  const rnd = (k) => {
+    const x = Math.sin(k * 12.9898 + seed * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const make = (draw) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    draw(c.getContext("2d"));
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(...repeat);
+    t.anisotropy = 8;
+    return t;
+  };
+  const scatter = (g, n, r0, r1, colours, k0) => {
+    for (let i = 0; i < n; i++) {
+      const k = k0 + i * 3;
+      g.fillStyle = colours[i % colours.length];
+      g.globalAlpha = 0.25 + rnd(k + 2) * 0.55;
+      g.beginPath();
+      g.arc(rnd(k) * size, rnd(k + 1) * size, r0 + rnd(k + 2) * (r1 - r0), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  };
+  const map = make((g) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, size, size);
+    scatter(g, grains, 0.4, 1.1, [light, dark], 1); // the body's grain
+    scatter(g, specks, speckSize * 0.5, speckSize, ["#e7c39a", "#2b140c"], 50000); // sand specks
+    for (let i = 0; i < pits; i++) scatter(g, 1, 1.5, 3.5, ["#3a160c"], 90000 + i * 5);
+  });
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bump = make((g) => {
+    g.fillStyle = "#808080";
+    g.fillRect(0, 0, size, size);
+    scatter(g, grains, 0.4, 1.1, ["#9a9a9a", "#666"], 1);
+    scatter(g, specks, speckSize * 0.5, speckSize, ["#c8c8c8"], 50000);
+    for (let i = 0; i < pits; i++) scatter(g, 1, 1.5, 3.5, ["#202020"], 90000 + i * 5);
+  });
+  return { map, bump };
+}
+// drawn once on the client (the module also loads on the server, where there is no canvas)
+const CLAY = typeof document === "undefined" ? {} : {
+  zhuni: clayMaps({ base: "#a8482c", light: "#c2603e", dark: "#8a3720", grains: 26000, specks: 900, speckSize: 1.3, seed: 1 }),
+  sand: clayMaps({ base: "#6e3424", light: "#8c4a35", dark: "#4f2116", grains: 22000, specks: 2600, speckSize: 2.1, repeat: [5, 3], seed: 2 }),
+  stove: clayMaps({ base: "#b55a3d", light: "#cf7553", dark: "#8f3f27", grains: 18000, specks: 1800, speckSize: 2.4, pits: 260, repeat: [4, 2], seed: 3 }),
+};
+const clay = (k, color, roughness, bumpScale, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness, map: CLAY[k]?.map ?? null, bumpMap: CLAY[k]?.bump ?? null, bumpScale, ...extra });
 
 // ---- shared materials: the whole room costs a few dozen ----
 const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -41,13 +99,13 @@ const M = {
   porcelain: S("#f2eee4", 0.18),
   porcelainIn: S("#f2eee4", 0.18, { side: THREE.DoubleSide }),
   blueWhite: S("#3e5f86", 0.25),
-  zhuni: S("#a8482c", 0.48), // Chaozhou red clay: the pot
-  zhuniIn: S("#a8482c", 0.48, { side: THREE.DoubleSide }),
-  stove: S("#b55a3d", 0.85), // the red clay stove
+  zhuni: clay("zhuni", "#ffffff", 0.38, 0.6), // Chaozhou red clay, burnished: the pot
+  zhuniIn: clay("zhuni", "#ffffff", 0.38, 0.6, { side: THREE.DoubleSide }),
+  stove: clay("stove", "#ffffff", 0.92, 1.6), // the red clay stove, coarse and dry
   stoveDark: S("#6e2f1f", 0.9),
   tile: S("#5d4a40", 0.9),
-  kettle: S("#6e3424", 0.55), // the sand kettle
-  kettleIn: S("#6e3424", 0.55, { side: THREE.DoubleSide }),
+  kettle: clay("sand", "#ffffff", 0.7, 1.1), // the sand kettle, gritty and matte
+  kettleIn: clay("sand", "#ffffff", 0.7, 1.1, { side: THREE.DoubleSide }),
   cup: S("#f6f3ec", 0.12, { side: THREE.DoubleSide }), // eggshell porcelain
   ink: S("#1a1715", 0.35),
   inkPool: S("#0b0a0a", 0.06),
@@ -761,6 +819,39 @@ function handScroll() {
   });
 }
 
+// Eddy's own account (自述) as a hand scroll: the frontispiece at the right, read first, then the bio in narrow
+// columns from right to left as a hand scroll unrolls, and the name seal at the end. The HTML scroll beside it
+// carries the same words at a readable size.
+function bioScroll() {
+  const D = DESK_SCROLL;
+  return paint(3200, Math.round(3200 * (D.h / D.w)), (g, w, h) => {
+    const bt = Math.round(h * D.band), fw = Math.round(w * D.front), cw = Math.round(w * D.colophon);
+    brocade(g, 0, 0, w, h, "#4c6670", "rgba(214,192,140,0.22)", 18);
+    ricePaper(g, 0, bt, w, h - 2 * bt, "#ece0c4", 7);
+    g.fillStyle = "#b79b5d";
+    g.fillRect(0, bt - 5, w, 5);
+    g.fillRect(0, h - bt, w, 5);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    // the frontispiece at the right, read first: 自述, "in his own words"
+    g.fillStyle = "#17120f";
+    g.font = `250px ${BRUSH}`;
+    g.fillText("自", w - fw / 2, h * 0.32);
+    g.fillText("述", w - fw / 2, h * 0.62);
+    g.font = `600 28px ${SERIF}`;
+    g.fillText("EDDY LIM", w - fw / 2, h - bt - 40);
+    seal(g, w - 46, bt + 70, 40, 74, "如意", false);
+    g.fillStyle = "rgba(120,90,50,0.35)";
+    g.fillRect(w - fw, bt, 3, h - 2 * bt);
+    g.fillRect(cw, bt, 3, h - 2 * bt);
+    // the colophon at the left end: the name and its seal
+    g.fillStyle = "#17120f";
+    g.font = `600 30px ${SERIF}`;
+    g.fillText("E. LIM", cw / 2, h * 0.36);
+    seal(g, cw / 2, h * 0.56, 110, 190, "林印");
+  });
+}
+
 // ---- small parts ----
 const UP = new THREE.Vector3(0, 1, 0);
 // a rod between two points (legs, cords, brushes, pins)
@@ -829,6 +920,7 @@ function Brush({ len = 0.22, ...p }) {
 
 // the shapes made once: the mountain brush rest, the qin, the vessels on lathes
 const GEO = {
+  scrollPaper: new THREE.PlaneGeometry(SCROLL_W, DESK_SCROLL.h).translate(-SCROLL_W / 2, 0, 0), // right edge at the stave
   ridge: (() => {
     const s = new THREE.Shape();
     const pts = [[-0.1, 0], [-0.1, 0.026], [-0.083, 0.05], [-0.062, 0.032], [-0.036, 0.07], [-0.013, 0.042], [0, 0.086], [0.013, 0.042], [0.036, 0.07], [0.062, 0.032], [0.083, 0.05], [0.1, 0.026], [0.1, 0]];
@@ -1394,10 +1486,36 @@ function Lanterns() {
 // ---- the painting table (畫案) under the lattice window, for its light: the method as a hand scroll, the four
 // treasures, the chair on the room side ----
 function PaintingTable() {
-  const tex = useMemo(() => ({ scroll: handScroll() }), []);
+  const tex = useMemo(() => ({ scroll: bioScroll() }), []);
   const H = 0.82;
+  const paper = useRef(), roll = useRef(), glow = useRef(), open = useRef(SCROLL_REST);
+  // unroll while the visitor reads the story (right to left, as a hand scroll opens), roll up again after
+  useFrame((_, dt) => {
+    const want = getCentre().studio === "story" ? 1 : SCROLL_REST;
+    open.current += (want - open.current) * (1 - Math.exp(-dt / (want > open.current ? 0.55 : 0.35)));
+    const u = open.current, m = paper.current.material.map;
+    paper.current.scale.x = u;
+    m.repeat.x = u;
+    m.offset.x = 1 - u; // reveal from the right edge, never squash
+    roll.current.position.x = DESK_SCROLL.stave - SCROLL_W * u;
+    const r = 0.022 + 0.014 * (1 - u); // the roll thins as it unwinds
+    roll.current.scale.set(r / 0.034, DESK_SCROLL.h / 0.34, r / 0.034);
+    glow.current.material.opacity = getCentre().studio === "story" ? 0 : 0.18 + 0.1 * Math.sin(performance.now() / 600);
+  });
+  const read = (e) => {
+    if (!location.pathname.startsWith("/about")) return; // seen from the lobby, the desk is just a desk
+    e.stopPropagation();
+    if (getCentre().studio !== "story") {
+      SFX.play("tick");
+      setCentre({ studio: "story" });
+    }
+  };
   return (
-    <group>
+    <group
+      onClick={read}
+      onPointerOver={(e) => { if (location.pathname.startsWith("/about")) { e.stopPropagation(); document.body.style.cursor = "pointer"; } }}
+      onPointerOut={() => { document.body.style.cursor = ""; }}
+    >
       <group position={[T.x, 0, T.z]}>
         {/* the table: a thick top on recessed legs, aprons with spandrels, paired side stretchers */}
         <Box s={[2.1, 0.05, 0.85]} m={M.hua} position-y={H - 0.025} />
@@ -1414,20 +1532,23 @@ function PaintingTable() {
         {[-1, 1].map((sz) => <Box key={sz} s={[1.96, 0.06, 0.025]} m={M.hua} position={[0, H - 0.1, sz * 0.375]} />)}
 
         <group position-y={H}>
-          {/* the hand scroll, unrolled from the right: its stave at the right, the rest still rolled at the left */}
-          <mesh position={[0.02, 0.002, 0.06]} rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[1.55, 0.34]} />
+          {/* Eddy's account as a hand scroll: its stave at the right, the paper unwinding leftward off the roll */}
+          <mesh ref={paper} geometry={GEO.scrollPaper} position={[DESK_SCROLL.stave, 0.002, DESK_SCROLL.z]} rotation-x={-Math.PI / 2}>
             <meshStandardMaterial map={tex.scroll} roughness={0.85} />
           </mesh>
-          <Box s={[0.014, 0.01, 0.35]} m={M.zitan} position={[0.8, 0.006, 0.06]} />
-          <group position={[-0.78, 0.035, 0.06]} rotation-x={Math.PI / 2}>
+          <mesh ref={glow} position={[DESK_SCROLL.stave - 0.1, 0.003, DESK_SCROLL.z]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[0.3, DESK_SCROLL.h + 0.1]} />
+            <meshBasicMaterial color="#ffd89a" transparent opacity={0.2} depthWrite={false} blending={THREE.AdditiveBlending} />
+          </mesh>
+          <Box s={[0.014, 0.01, DESK_SCROLL.h + 0.01]} m={M.zitan} position={[DESK_SCROLL.stave, 0.006, DESK_SCROLL.z]} />
+          <group ref={roll} position={[-0.78, 0.035, DESK_SCROLL.z]} rotation-x={Math.PI / 2}>
             <Cyl r={0.034} h={0.34} m={M.paper} />
             <Cyl r={0.036} h={0.012} m={col("#4c6670", 0.8)} position-y={0.165} />
             <Cyl r={0.036} h={0.012} m={col("#4c6670", 0.8)} position-y={-0.165} />
             {[-1, 1].map((s) => <Cyl key={s} r={0.022} h={0.03} m={M.jade} position-y={s * 0.185} />)}
           </group>
           {/* two zitan paperweights hold the far edge */}
-          {[-0.45, 0.45].map((x) => <Box key={x} s={[0.3, 0.02, 0.028]} m={M.zitan} position={[x, 0.012, -0.095]} />)}
+          {[-0.5, 0.35].map((x) => <Box key={x} s={[0.3, 0.02, 0.028]} m={M.zitan} position={[x, 0.012, DESK_SCROLL.z - DESK_SCROLL.h / 2 + 0.02]} />)}
 
           {/* the Duan inkstone with its ink well, and the ink stick */}
           <group position={[-0.78, 0, -0.24]} rotation-y={0.15}>
@@ -1474,8 +1595,6 @@ function PaintingTable() {
             <mesh geometry={GEO.bowlSmall} material={M.celadonIn} scale={[1.1, 0.7, 1.1]} />
             <mesh material={M.water} position-y={0.026} rotation-x={-Math.PI / 2}><circleGeometry args={[0.058, 28]} /></mesh>
           </group>
-          {/* a stack of blank paper */}
-          <Box s={[0.36, 0.012, 0.26]} m={M.paper} position={[0.62, 0.006, 0.27]} rotation-y={0.06} />
         </group>
 
         {/* the official's hat chair (官帽椅), on the room side, facing the window */}
@@ -2359,7 +2478,7 @@ const POT_AT = [0, -0.1], SAUCER_H = 0.009, POT_H = 0.0549;
 const TRAY_AT = [0, 0.08], TRAY_H = 0.012, CUP_H = 0.029;
 const CUP_AT = [[0, 0.045], [-0.038, 0.107], [0.038, 0.107]]; // the 品 triangle
 const TOWEL_AT = [0, -0.215], LIDREST_AT = [0.12, -0.17];
-const WASH_AT = [0.27, 0.04], POTWASH_AT = [-0.18, 0.1], CADDY_AT = [0.3, -0.17], PAPER_AT = [0.18, -0.1], FAN_AT = [-0.3, 0.12];
+const WASH_AT = [0.27, 0.04], POTWASH_AT = [-0.18, 0.1], CADDY_AT = [0.3, -0.17], PAPER_AT = [0.18, -0.1], FAN_AT = [-0.46, 0.16]; // the fan rests along the table's front edge, in front of the stove, quill end left
 // spouts and handles, each in its own vessel's frame (spout along +x): centre lines and their radius from root to tip
 const POT_SPOUT = [[0.03, 0.018, 0], [0.0537, 0.034, 0], [0.0653, 0.0517, 0], [0.0714, 0.0592, 0]];
 const POT_HANDLE = [[-0.0354, 0.0401, 0], [-0.0578, 0.0462, 0], [-0.0666, 0.0286, 0], [-0.0578, 0.0122, 0], [-0.0367, 0.0116, 0]];
@@ -2802,7 +2921,7 @@ function TeaSet() {
     r.ember.material.emissiveIntensity = 0.4 + 2.0 * heat * flick; // the shared charcoal material, reached through one of its meshes
     r.fire.intensity = 0.15 + 0.8 * heat * flick;
     r.fan.position.set(lerp(FAN_AT[0], STOVE_AT[0] + 0.03, fan), lerp(0.004, 0.07, fan), lerp(FAN_AT[1], STOVE_AT[1] + 0.17, fan));
-    r.fan.rotation.set(lerp(-Math.PI / 2, -0.2, fan), Math.sin(T0 * 11) * 0.5 * fan, lerp(0.6, 0, fan));
+    r.fan.rotation.set(lerp(-Math.PI / 2, -0.2, fan), Math.sin(T0 * 11) * 0.5 * fan, lerp(-1.45, 0, fan)); // flat, feathers toward the pot wash, clear of the tile and the table edge
 
     // the kettle and its jet
     kettlePose(t);

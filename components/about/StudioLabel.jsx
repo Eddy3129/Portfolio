@@ -4,7 +4,7 @@
 // set like the museum's (paper, inset frame, a tombstone of facts). Its three tabs are the three things the study
 // holds, and each one turns the camera to its part of the room: the painting table and the tea set (the story),
 // the curio shelf (the toolkit), the armillary sphere (the languages).
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { aboutData } from "./aboutData";
@@ -41,111 +41,164 @@ function withLinks(text) {
 export default function StudioLabel() {
   const { profile, techStack, spokenLanguages } = aboutData;
   const tab = useCentre((s) => s.studio);
-  // arrive at the painting table, and leave it that way
+  // arrive in the room with everything rolled up, and leave it that way
   useEffect(() => {
-    setCentre({ studio: "story" });
-    return () => setCentre({ studio: "story" });
+    setCentre({ studio: "room" });
+    return () => setCentre({ studio: "room" });
   }, []);
   const pick = (k) => {
     if (k === tab) return;
     SFX.play("tick");
     setCentre({ studio: k });
   };
+  // Esc rolls the scroll back up
+  useEffect(() => {
+    if (tab === "room") return;
+    const key = (e) => e.key === "Escape" && pick("room");
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  });
+  // on a desk-sized screen the story is read on the table; a phone is too narrow for the paper, so it keeps the
+  // hanging scroll as a bottom sheet
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 721px)");
+    const set = () => setWide(mq.matches);
+    set();
+    mq.addEventListener("change", set);
+    return () => mq.removeEventListener("change", set);
+  }, []);
+  const rect = useCentre((s) => s.screenRect);
+  const onDesk = tab === "story" && wide;
+  const open = tab !== "room" && !onDesk;
   const [opening, ...rest] = profile.bio.split(/\n\s*\n/);
 
   return (
     <section className="studio" aria-label="About Eddy Lim, in the scholar’s study">
-      {/* a hanging scroll (立軸): top rod on its cord, brocade mount with the two silk streamers, the rice-paper
-          panel with the text, bottom roller with ivory knobs; it unrolls downward as the page opens */}
-      <article className="scroll">
-        <div className="scroll-rod scroll-rod-top" aria-hidden="true"><i /><i /></div>
-        <div className="scroll-ribbons" aria-hidden="true"><i /><i /></div>
-        <div className="scroll-body">
-          <div className="scroll-paper">
-            <span className="scroll-seal" aria-hidden="true">林</span>
-            <p className="hall-label-no">The Eddy Lim Centre · Scholar’s study · 書房</p>
-            <header className="studio-who">
-              <div className="studio-portrait">
-                <Image src={profile.avatar} alt={profile.name} fill sizes="96px" quality={90} />
-              </div>
-              <div>
-                <h1 className="hall-label-title">{profile.name}</h1>
-                <p className="hall-label-sub">{profile.role}</p>
-              </div>
-            </header>
-
-            <dl className="hall-label-facts">
-              <dt>Works in</dt>
-              <dd>Data engineering, machine learning and AI, across industries</dd>
-              <dt>Toolkit</dt>
-              <dd>{techStack.map((g) => g.title).join(" · ")}</dd>
-              <dt>Speaks</dt>
-              <dd>{spokenLanguages.map((l) => l.name).join(", ")}</dd>
-              <dt>Elsewhere</dt>
-              <dd>
-                <a href="https://www.linkedin.com/in/eddy-limfy/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-                {" · "}
-                <Link href="/contact">Write a letter</Link>
-              </dd>
-            </dl>
-
-            <div className="studio-tabs" role="tablist" aria-label="The study">
-              {TABS.map(([k, label]) => (
-                <button key={k} role="tab" id={`studio-tab-${k}`} aria-selected={tab === k} aria-controls={`studio-panel-${k}`} onClick={() => pick(k)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {tab === "story" && (
-              <div role="tabpanel" id="studio-panel-story" aria-labelledby="studio-tab-story">
-                <p className="hall-label-lede">{opening}</p>
-                <div className="hall-label-text studio-prose">
-                  {rest.map((p, i) => <p key={i}>{withLinks(p)}</p>)}
-                </div>
-              </div>
-            )}
-
-            {tab === "tools" && (
-              <div role="tabpanel" id="studio-panel-tools" aria-labelledby="studio-tab-tools">
-                <p className="hall-label-lede">The tools on the curio shelf, a tablet each, in the four trades I work in.</p>
-                {techStack.map((g) => (
-                  <div key={g.title} className="studio-group">
-                    <p className="hall-label-head" style={{ "--band": g.color }}>{g.title}</p>
-                    <ul className="studio-tools">
-                      {g.items.map((t) => (
-                        <li key={t.name}>
-                          <a href={t.link} target="_blank" rel="noopener noreferrer">
-                            <span className="studio-icon"><Image src={t.icon} alt="" width={28} height={28} /></span>
-                            {t.name}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {tab === "languages" && (
-              <div role="tabpanel" id="studio-panel-languages" aria-labelledby="studio-tab-languages">
-                <p className="hall-label-lede">Four languages, pinned on the globe inside the armillary sphere by the window.</p>
-                <ul className="studio-langs">
-                  {spokenLanguages.map((l) => (
-                    <li key={l.name}>
-                      <Image src={l.icon} alt="" width={36} height={36} />
-                      <span>{l.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <p className="hall-label-credit">The Eddy Lim Centre · Scholar’s study · 大展宏圖</p>
+      {/* in the room, only a bar: the story is the scroll on the desk, rolled up until the visitor opens it */}
+      {/* the story, laid out on the unrolled hand scroll: the rig pins this box onto the paper's text field
+          (CSS matrix3d) every frame; it reads from the right, as the scroll opened */}
+      {onDesk && rect && (
+        <div className="desk-quad" data-screen-quad style={{ width: rect.width, height: rect.height }}>
+          {/* the wheel reads on: down moves leftward along the scroll, the way it unrolled */}
+          <div className="desk-text" style={{ fontSize: Math.max(12, Math.min(19, rect.height / 21)) }} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft -= e.deltaY; }}>
+            <p className="desk-lede">{opening}</p>
+            {rest.map((p, i) => <p key={i}>{withLinks(p)}</p>)}
           </div>
         </div>
-        <div className="scroll-rod scroll-rod-bottom" aria-hidden="true"><i /><i /></div>
-      </article>
+      )}
+      {onDesk && (
+        <nav className="studio-bar" aria-label="The story">
+          <button className="studio-bar-read" onClick={() => pick("room")}>Roll it up</button>
+          <button className="hall-link" onClick={() => pick("tools")}>Toolkit</button>
+          <button className="hall-link" onClick={() => pick("languages")}>Languages</button>
+          <span className="hall-tip" aria-hidden="true">Scroll sideways to read on · Esc to roll up</span>
+        </nav>
+      )}
+      {!open && !onDesk && (
+        <nav className="studio-bar" aria-label="The study">
+          <span className="studio-bar-who"><b>Eddy Lim</b> <i>{profile.role}</i></span>
+          <span className="hall-sep" aria-hidden="true" />
+          <button className="studio-bar-read" onClick={() => pick("story")}>Read my story</button>
+          <button className="hall-link" onClick={() => pick("tools")}>Toolkit</button>
+          <button className="hall-link" onClick={() => pick("languages")}>Languages</button>
+          <span className="hall-tip" aria-hidden="true">or click the desk by the window</span>
+        </nav>
+      )}
+      {/* a hanging scroll (立軸): top rod on its cord, brocade mount with the two silk streamers, the rice-paper
+          panel with the text, bottom roller with ivory knobs; it unrolls downward once the desk scroll is open */}
+      {open && (
+        <article className="scroll">
+          <div className="scroll-rod scroll-rod-top" aria-hidden="true"><i /><i /></div>
+          <button className="scroll-close" onClick={() => pick("room")} aria-label="Roll the scroll up">Roll up ×</button>
+          <div className="scroll-ribbons" aria-hidden="true"><i /><i /></div>
+          <div className="scroll-body">
+            <div className="scroll-paper">
+              <span className="scroll-seal" aria-hidden="true">林</span>
+              <p className="hall-label-no">The Eddy Lim Centre · Scholar’s study · 書房</p>
+              <header className="studio-who">
+                <div className="studio-portrait">
+                  <Image src={profile.avatar} alt={profile.name} fill sizes="96px" quality={90} />
+                </div>
+                <div>
+                  <h1 className="hall-label-title">{profile.name}</h1>
+                  <p className="hall-label-sub">{profile.role}</p>
+                </div>
+              </header>
+
+              <dl className="hall-label-facts">
+                <dt>Works in</dt>
+                <dd>Data engineering, machine learning and AI, across industries</dd>
+                <dt>Toolkit</dt>
+                <dd>{techStack.map((g) => g.title).join(" · ")}</dd>
+                <dt>Speaks</dt>
+                <dd>{spokenLanguages.map((l) => l.name).join(", ")}</dd>
+                <dt>Elsewhere</dt>
+                <dd>
+                  <a href="https://www.linkedin.com/in/eddy-limfy/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+                  {" · "}
+                  <Link href="/contact">Write a letter</Link>
+                </dd>
+              </dl>
+
+              <div className="studio-tabs" role="tablist" aria-label="The study">
+                {TABS.map(([k, label]) => (
+                  <button key={k} role="tab" id={`studio-tab-${k}`} aria-selected={tab === k} aria-controls={`studio-panel-${k}`} onClick={() => pick(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {tab === "story" && (
+                <div role="tabpanel" id="studio-panel-story" aria-labelledby="studio-tab-story">
+                  <p className="hall-label-lede">{opening}</p>
+                  <div className="hall-label-text studio-prose">
+                    {rest.map((p, i) => <p key={i}>{withLinks(p)}</p>)}
+                  </div>
+                </div>
+              )}
+
+              {tab === "tools" && (
+                <div role="tabpanel" id="studio-panel-tools" aria-labelledby="studio-tab-tools">
+                  <p className="hall-label-lede">The tools on the curio shelf, a tablet each, in the four trades I work in.</p>
+                  {techStack.map((g) => (
+                    <div key={g.title} className="studio-group">
+                      <p className="hall-label-head" style={{ "--band": g.color }}>{g.title}</p>
+                      <ul className="studio-tools">
+                        {g.items.map((t) => (
+                          <li key={t.name}>
+                            <a href={t.link} target="_blank" rel="noopener noreferrer">
+                              <span className="studio-icon"><Image src={t.icon} alt="" width={28} height={28} /></span>
+                              {t.name}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {tab === "languages" && (
+                <div role="tabpanel" id="studio-panel-languages" aria-labelledby="studio-tab-languages">
+                  <p className="hall-label-lede">Four languages, pinned on the globe inside the armillary sphere by the window.</p>
+                  <ul className="studio-langs">
+                    {spokenLanguages.map((l) => (
+                      <li key={l.name}>
+                        <Image src={l.icon} alt="" width={36} height={36} />
+                        <span>{l.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <p className="hall-label-credit">The Eddy Lim Centre · Scholar’s study · 大展宏圖</p>
+            </div>
+          </div>
+          <div className="scroll-rod scroll-rod-bottom" aria-hidden="true"><i /><i /></div>
+        </article>
+      )}
     </section>
   );
 }

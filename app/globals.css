@@ -1992,3 +1992,91 @@ canvas {
   .scroll .studio-tabs { margin: 18px -20px 0; padding: 10px 20px 8px; top: -24px; }
 }
 .scroll .hall-label-no { padding-right: 52px; } /* clear of the seal */
+
+/* the study's bar, in the room before anything is unrolled */
+.studio-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 18px;
+  border-radius: 999px;
+  background: rgba(20, 12, 8, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(201, 169, 106, 0.28);
+  pointer-events: auto;
+  white-space: nowrap;
+  animation: cin-in 0.5s ease both;
+}
+.studio-bar-who b { font: 400 19px var(--font-display), Georgia, serif; color: #fbf7ef; }
+.studio-bar-who i { font: italic 400 15px var(--font-display), Georgia, serif; color: var(--ink-2); margin-left: 6px; }
+.studio-bar-read {
+  font: 500 12.5px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: #fbf0dc;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #8e2a1f;
+  box-shadow: inset 0 0 0 1px rgba(255, 220, 180, 0.25);
+  transition: background 0.2s;
+}
+.studio-bar-read:hover { background: #a8352b; }
+/* the scroll unwinds once the desk scroll has opened */
+.scroll .scroll-body,
+.scroll .scroll-rod-bottom { animation-delay: 0.45s; }
+.scroll-close {
+  position: absolute;
+  top: 26px;
+  right: 22px;
+  z-index: 3;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f3e7cf;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(20, 12, 8, 0.55);
+  border: 1px solid rgba(201, 169, 106, 0.45);
+}
+.scroll-close:hover { color: #fff; border-color: #c9a96a; }
+@media (max-width: 720px) {
+  .studio-bar { left: 12px; right: 12px; transform: none; bottom: 18px; flex-wrap: wrap; justify-content: center; white-space: normal; border-radius: 18px; }
+  .studio-bar-who, .studio-bar .hall-sep, .studio-bar .hall-tip { display: none; }
+}
+
+/* the story on the desk: HTML pinned onto the hand scroll's paper; ink on rice paper, columns read right to left */
+.desk-quad {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  visibility: hidden;
+  pointer-events: auto;
+  animation: desk-ink 0.9s ease 0.9s both; /* the ink comes up once the paper has unrolled */
+}
+@keyframes desk-ink { from { opacity: 0; } to { opacity: 1; } }
+.desk-text {
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4% 2.2%;
+  direction: rtl; /* the first column at the right, as a hand scroll reads */
+  column-width: 22em;
+  column-gap: 2.4em;
+  column-fill: auto;
+  column-rule: 1px solid rgba(120, 90, 50, 0.28);
+  color: #231a14;
+  font-family: var(--font-display), Georgia, serif;
+  line-height: 1.5;
+  scrollbar-width: none;
+}
+.desk-text::-webkit-scrollbar { display: none; }
+.desk-text p { direction: ltr; text-align: left; margin: 0 0 0.8em; hyphens: auto; }
+.desk-text .desk-lede { font-style: italic; font-size: 1.25em; }
+.desk-text a { color: #8e2a1f; border-bottom: 1px solid rgba(142, 42, 31, 0.5); }
+@media (prefers-reduced-motion: reduce) { .desk-quad { animation: none; } }
