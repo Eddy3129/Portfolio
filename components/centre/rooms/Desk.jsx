@@ -1,29 +1,494 @@
 "use client";
 
-const MARBLE = { color: "#cfc8bc", roughness: 0.25 };
-const WOOD = { color: "#5a3e2a", roughness: 0.55 };
-const BRASS = { color: "#b08a4a", metalness: 0.8, roughness: 0.32 };
+// The front desk (contact): the building's reception, where a visitor writes to Eddy. A terrazzo hall with a green
+// wainscot; the reception counter (walnut, fluted, a marble top) with its bell, the visitor badges and the guest
+// book; behind it a credenza and the pigeonhole rack, letters waiting in the slots, under the house's name and a
+// clock that keeps real time. In front of the counter stands the visitors' writing table: the typewriter (the hero,
+// see Typewriter.jsx), a banker's lamp, envelopes, a pen and the post tray where a finished letter is dropped.
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { ROOMS, DESK } from "@/lib/centre/world";
+import { getCentre } from "@/lib/centre/store";
+import Typewriter from "./Typewriter";
 
-export default function Desk() {
+const R = ROOMS.desk;
+const WX = R.x0 + 0.175, WZ = R.z0 + 0.175, FZ = R.z1 - 0.175, RX = R.x1 - 0.175; // inner wall faces
+const C = DESK.counter, TB = DESK.table, MC = DESK.machine;
+const RACK = { x: C.x, w: 3.2, h: 1.5, d: 0.32, cols: 10, rows: 5 };
+
+// ---- shared materials ----
+const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+const M = {
+  walnut: S("#4e3322", 0.5),
+  walnutDark: S("#3a261a", 0.55),
+  oak: S("#a57a4f", 0.6),
+  marble: S("#e4ded2", 0.22),
+  wainscot: S("#4f6b63", 0.6),
+  wainscotDark: S("#3f5751", 0.65),
+  brass: S("#b8904f", 0.3, { metalness: 0.85 }),
+  ink: S("#23201d", 0.6),
+  leather: S("#2f4a3a", 0.7),
+  cream: S("#efe6d2", 0.9),
+  kraft: S("#d4b98e", 0.9),
+  blue: S("#a9bccb", 0.9),
+  rose: S("#d8b4a6", 0.9),
+  pot: S("#b8643f", 0.8),
+  potTeal: S("#4f8a96", 0.5),
+  soil: S("#3a2a1e", 1),
+  leaf: S("#5d8a56", 0.7, { side: THREE.DoubleSide }),
+  leaf2: S("#7aa268", 0.7, { side: THREE.DoubleSide }),
+  shade: S("#1f5a3c", 0.15, { side: THREE.DoubleSide }),
+  opal: new THREE.MeshStandardMaterial({ color: "#fff6e6", emissive: "#ffe2b0", emissiveIntensity: 1.6, roughness: 0.4 }),
+  bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.5), toneMapped: false }),
+};
+
+const rand = (k) => {
+  const x = Math.sin(k * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+function paint(w, h, draw, repeat) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  if (repeat) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(...repeat);
+  }
+  return t;
+}
+const display = () => getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "Georgia, serif";
+
+// terrazzo: a warm grey ground thick with marble chips, and brass divider strips in a large grid
+function terrazzo() {
+  return paint(512, 512, (g, w, h) => {
+    g.fillStyle = "#b9b0a2";
+    g.fillRect(0, 0, w, h);
+    const chips = ["#e8e2d6", "#8c8378", "#d6c3a5", "#6f665d", "#c9a68a", "#f3efe7"];
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = chips[Math.floor(rand(i) * chips.length)];
+      const s = 1 + rand(i + 1) * 5;
+      g.beginPath();
+      g.ellipse(rand(i + 2) * w, rand(i + 3) * h, s, s * (0.5 + rand(i + 4) * 0.5), rand(i + 5) * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "rgba(184,144,79,0.75)";
+    g.fillRect(0, 0, w, 2);
+    g.fillRect(0, 0, 2, h);
+  }, [(R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4]);
+}
+function plaster() {
+  return paint(256, 256, (g, w, h) => {
+    g.fillStyle = "#ddd3c2";
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = rand(i) > 0.5 ? `rgba(255,250,240,${rand(i + 1) * 0.12})` : `rgba(120,100,70,${rand(i + 2) * 0.07})`;
+      g.fillRect(rand(i + 3) * w, rand(i + 4) * h, 2 + rand(i + 5) * 14, 2 + rand(i + 6) * 10);
+    }
+  }, [6, 2]);
+}
+function rug() {
+  return paint(1024, 704, (g, w, h) => {
+    g.fillStyle = "#6e2f2a";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#d9a441";
+    g.lineWidth = 10;
+    g.strokeRect(34, 34, w - 68, h - 68);
+    g.strokeStyle = "#efe6d2";
+    g.lineWidth = 4;
+    g.strokeRect(58, 58, w - 116, h - 116);
+    g.fillStyle = "#3d5c8a";
+    g.fillRect(90, 90, w - 180, h - 180);
+    // a field of small medallions
+    for (let x = 0; x < 7; x++) for (let y = 0; y < 4; y++) {
+      const cx = 140 + x * ((w - 280) / 6), cy = 150 + y * ((h - 300) / 3);
+      g.fillStyle = (x + y) % 2 ? "#d9a441" : "#c9714f";
+      g.beginPath();
+      g.moveTo(cx, cy - 30);
+      g.lineTo(cx + 22, cy);
+      g.lineTo(cx, cy + 30);
+      g.lineTo(cx - 22, cy);
+      g.fill();
+      g.fillStyle = "#efe6d2";
+      g.fillRect(cx - 4, cy - 4, 8, 8);
+    }
+  });
+}
+// the house's name over the rack: gilt letters on a dark board
+function nameBoard() {
+  return paint(1536, 220, (g, w, h) => {
+    g.fillStyle = "#24201c";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#b8904f";
+    g.lineWidth = 4;
+    g.strokeRect(14, 14, w - 28, h - 28);
+    g.fillStyle = "#e3c27f";
+    g.textAlign = "center";
+    g.letterSpacing = "14px";
+    g.font = `400 92px ${display()}`;
+    g.fillText("THE EDDY LIM CENTRE", w / 2, 118);
+    g.letterSpacing = "10px";
+    g.font = "500 30px ui-monospace, Menlo, monospace";
+    g.fillText("FRONT DESK  ·  POST & ENQUIRIES", w / 2, 176);
+  });
+}
+function clockFace() {
+  return paint(256, 256, (g, w) => {
+    g.fillStyle = "#f3eee3";
+    g.beginPath();
+    g.arc(128, 128, 126, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#23201d";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `400 30px ${display()}`;
+    ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"].forEach((n, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      g.fillText(n, w / 2 + Math.sin(a) * 92, w / 2 - Math.cos(a) * 92);
+    });
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2, r0 = i % 5 ? 116 : 110;
+      g.fillRect(128 + Math.sin(a) * r0 - 1, 128 - Math.cos(a) * r0 - 1, 2, 2);
+    }
+  });
+}
+// the rack's slot labels and the badge on the counter
+function rackLabels(row) {
+  return paint(1024, 40, (g, w, h) => {
+    g.fillStyle = "#b8904f";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#2b2622";
+    g.font = "700 22px ui-monospace, Menlo, monospace";
+    g.textAlign = "center";
+    for (let c = 0; c < RACK.cols; c++) g.fillText(`${String.fromCharCode(65 + row)}${c + 1}`, ((c + 0.5) / RACK.cols) * w, h * 0.7);
+  });
+}
+function badge() {
+  return paint(360, 520, (g, w) => {
+    g.fillStyle = "#f6f1e6";
+    g.fillRect(0, 0, w, 520);
+    g.fillStyle = "#6e2f2a";
+    g.fillRect(0, 0, w, 120);
+    g.fillStyle = "#f3e7cf";
+    g.textAlign = "center";
+    g.font = "700 26px ui-monospace, Menlo, monospace";
+    g.letterSpacing = "8px";
+    g.fillText("VISITOR", w / 2, 76);
+    g.letterSpacing = "0px";
+    g.fillStyle = "#2b2622";
+    g.font = `400 40px ${display()}`;
+    g.fillText("Write to Eddy", w / 2, 200);
+    g.font = "500 17px ui-monospace, Menlo, monospace";
+    ["eddylim095@protonmail.com", "github.com/Eddy3129", "linkedin.com/in/eddy-limfy"].forEach((t, i) => g.fillText(t, w / 2, 290 + i * 46));
+    g.fillStyle = "#b8904f";
+    g.fillRect(40, 440, w - 80, 3);
+    g.fillStyle = "#8a7f74";
+    g.font = "500 15px ui-monospace, Menlo, monospace";
+    g.fillText("THE EDDY LIM CENTRE", w / 2, 480);
+  });
+}
+function plate(text) {
+  return paint(512, 96, (g, w, h) => {
+    g.fillStyle = "#b8904f";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#2b2622";
+    g.textAlign = "center";
+    g.letterSpacing = "10px";
+    g.font = "700 40px ui-monospace, Menlo, monospace";
+    g.fillText(text, w / 2, 62);
+  });
+}
+
+const Box = ({ s, m, ...p }) => (
+  <mesh material={m} {...p}>
+    <boxGeometry args={s} />
+  </mesh>
+);
+const Cyl = ({ r, r2, h, m, seg = 20, ...p }) => (
+  <mesh material={m} {...p}>
+    <cylinderGeometry args={[r2 ?? r, r, h, seg]} />
+  </mesh>
+);
+
+function Plant({ big = false, m = M.pot, ...p }) {
+  const n = big ? 15 : 9, s = big ? 1 : 0.6;
+  return (
+    <group {...p}>
+      <Cyl r={0.2 * s} r2={0.25 * s} h={0.5 * s} m={m} position-y={0.25 * s} />
+      <Cyl r={0.23 * s} h={0.012} m={M.soil} position-y={0.49 * s} />
+      {Array.from({ length: n }, (_, k) => {
+        const a = k * 2.4, y = 0.55 * s + (big ? 0.15 + k * 0.085 : k * 0.06), r = (0.12 + (k % 3) * 0.06) * s;
+        return (
+          <group key={k}>
+            <mesh material={M.ink} position={[Math.cos(a) * r * 0.4, (y + 0.5 * s) / 2, Math.sin(a) * r * 0.4]} rotation={[0.2 * Math.sin(a), 0, 0.2 * Math.cos(a)]}>
+              <cylinderGeometry args={[0.005, 0.007, y - 0.5 * s, 4]} />
+            </mesh>
+            <mesh material={k % 2 ? M.leaf : M.leaf2} position={[Math.cos(a) * r, y, Math.sin(a) * r]} rotation={[0.5 * Math.cos(a), -a, 0.6 * Math.sin(a)]} scale={[1, 0.16, 0.72]}>
+              <sphereGeometry args={[0.15 * s, 12, 8]} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function Room() {
+  const floor = useRef();
+  const tex = useMemo(() => ({ floor: terrazzo(), plaster: plaster(), rug: rug() }), []);
+  const glow = useMemo(() => new THREE.Color("#ffb547"), []);
+  useFrame((_, dt) => {
+    const m = floor.current.material, on = getCentre().hoverRoom === "desk" ? 1 : 0;
+    m.userData.v = (m.userData.v ?? 0) + (on - (m.userData.v ?? 0)) * (1 - Math.exp(-dt / 0.18));
+    m.emissive.copy(glow).multiplyScalar(0.14 * m.userData.v);
+  });
+  const W = RX - WX, D = FZ - WZ, top = 4.6;
+  // wall faces: [centre x, centre z, length, rotation-y]
+  const walls = [
+    [(WX + 6) / 2, WZ + 0.002, 6 - WX, 0],
+    [(9.5 + RX) / 2, WZ + 0.002, RX - 9.5, 0],
+    [WX + 0.002, (WZ - 4) / 2, -4 - WZ, Math.PI / 2],
+    [WX + 0.002, (-0.5 + FZ) / 2, FZ + 0.5, Math.PI / 2],
+  ];
   return (
     <group>
-      {/* L-shaped front desk with a marble top */}
-      <mesh position={[11, 0.55, -6]}><boxGeometry args={[7, 1.1, 1.2]} /><meshStandardMaterial {...WOOD} /></mesh>
-      <mesh position={[11, 1.13, -6]}><boxGeometry args={[7.2, 0.07, 1.4]} /><meshStandardMaterial {...MARBLE} /></mesh>
-      <mesh position={[14.2, 0.55, -3.6]}><boxGeometry args={[1.2, 1.1, 3.6]} /><meshStandardMaterial {...WOOD} /></mesh>
-      <mesh position={[14.2, 1.13, -3.6]}><boxGeometry args={[1.4, 0.07, 3.8]} /><meshStandardMaterial {...MARBLE} /></mesh>
-      {/* brass letterbox with its slot */}
-      <mesh position={[9, 1.45, -6.1]}><boxGeometry args={[0.6, 0.55, 0.45]} /><meshStandardMaterial {...BRASS} /></mesh>
-      <mesh position={[9, 1.58, -5.87]}><boxGeometry args={[0.38, 0.04, 0.02]} /><meshStandardMaterial color="#111" /></mesh>
-      {/* paper, inkwell and a desk lamp */}
-      <mesh position={[11.6, 1.17, -6]} rotation-x={-Math.PI / 2} rotation-z={0.12}><planeGeometry args={[0.42, 0.6]} /><meshStandardMaterial color="#efe6d2" roughness={0.9} /></mesh>
-      <mesh position={[12.2, 1.22, -6.2]}><cylinderGeometry args={[0.06, 0.07, 0.1, 16]} /><meshStandardMaterial color="#0d1b2a" roughness={0.2} /></mesh>
-      <pointLight position={[10.5, 2.2, -5.4]} intensity={4} distance={6} color="#ffd9a8" />
-      {/* plant */}
-      <mesh position={[19.5, 0.4, -0.5]}><cylinderGeometry args={[0.35, 0.28, 0.8, 24]} /><meshStandardMaterial color="#2b2622" /></mesh>
-      <mesh position={[19.5, 1.3, -0.5]}><icosahedronGeometry args={[0.7, 1]} /><meshStandardMaterial color="#2f4a2a" roughness={0.8} flatShading /></mesh>
-      {/* entrance mat */}
-      <mesh position={[9, 0.04, 3]} rotation-x={-Math.PI / 2}><planeGeometry args={[3.6, 1.6]} /><meshStandardMaterial color="#141210" /></mesh>
+      <mesh ref={floor} position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[W, D]} />
+        <meshStandardMaterial map={tex.floor} roughness={0.32} metalness={0.05} emissive="#000" />
+      </mesh>
+      {walls.map(([x, z, len, ry], i) => (
+        <group key={i} position={[x, 0, z]} rotation-y={ry}>
+          <mesh position={[0, (top + 0.18) / 2 + 0.6, 0.001]}>
+            <planeGeometry args={[len, top - 1.02]} />
+            <meshStandardMaterial map={tex.plaster} roughness={0.95} />
+          </mesh>
+          {/* the green wainscot: a panelled dado with a brass chair rail */}
+          <Box s={[len, 1.1, 0.03]} m={M.wainscot} position={[0, 0.55, 0.015]} />
+          {Array.from({ length: Math.floor(len / 1.1) + 1 }, (_, k) => (
+            <Box key={k} s={[0.06, 0.82, 0.02]} m={M.wainscotDark} position={[-len / 2 + 0.05 + k * ((len - 0.1) / Math.floor(len / 1.1)), 0.56, 0.035]} />
+          ))}
+          <Box s={[len, 0.05, 0.06]} m={M.brass} position={[0, 1.12, 0.03]} />
+          <Box s={[len, 0.14, 0.045]} m={M.walnutDark} position={[0, 0.07, 0.03]} />
+        </group>
+      ))}
+      {/* walnut linings in the doorways to the museum and the study */}
+      {[6.03, 9.47].map((x) => <Box key={x} s={[0.06, top, 0.42]} m={M.walnut} position={[x, top / 2, R.z0]} />)}
+      {[-3.97, -0.53].map((z) => <Box key={z} s={[0.42, top, 0.06]} m={M.walnut} position={[R.x0, top / 2, z]} />)}
+      {/* the rug under the writing table */}
+      <mesh position={[TB.x, 0.03, TB.z + 0.3]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[2.9, 2.0]} />
+        <meshStandardMaterial map={tex.rug} roughness={1} />
+      </mesh>
+      {/* three opal globes on rods over the counter, and the room's light */}
+      {[-2, 0, 2].map((dx) => (
+        <group key={dx} position={[C.x + dx, 0, C.z]}>
+          <Cyl r={0.06} h={0.03} m={M.brass} position-y={top - 0.02} />
+          <Cyl r={0.008} h={top - 3.05} m={M.brass} position-y={(top + 3.05) / 2} />
+          <Cyl r={0.035} h={0.06} m={M.brass} position-y={3.03} />
+          <mesh material={M.opal} position-y={2.86}><sphereGeometry args={[0.17, 24, 16]} /></mesh>
+        </group>
+      ))}
+      <pointLight position={[C.x, 2.55, C.z + 0.6]} intensity={14} distance={10} color="#ffdcaa" />
+      <pointLight position={[TB.x + 1.2, 3.4, TB.z + 2.2]} intensity={9} distance={12} color="#ffe6c2" />
+      <Plant big position={[RX - 0.5, 0, WZ + 0.5]} />
+      <Plant big m={M.potTeal} position={[WX + 0.55, 0, WZ + 0.55]} />
+      <Plant position={[RX - 0.6, 0, 1.6]} />
+      {/* a coat stand by the street door */}
+      <group position={[5.2, 0, 2.9]}>
+        <Cyl r={0.2} r2={0.05} h={0.06} m={M.walnutDark} position-y={0.03} />
+        <Cyl r={0.022} h={1.8} m={M.walnut} position-y={0.92} />
+        <mesh material={M.walnut} position-y={1.85}><sphereGeometry args={[0.04, 12, 8]} /></mesh>
+        {[0, 1, 2, 3].map((k) => (
+          <Box key={k} s={[0.2, 0.018, 0.018]} m={M.brass} position={[Math.cos(k * 1.57) * 0.08, 1.72, Math.sin(k * 1.57) * 0.08]} rotation={[0, -k * 1.57, 0.5]} />
+        ))}
+      </group>
+    </group>
+  );
+}
+
+// the reception counter, the credenza, the pigeonhole rack, the name board and the clock
+function Reception() {
+  const tex = useMemo(() => ({ name: nameBoard(), clock: clockFace(), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
+  const hands = useRef([]);
+  const tick = useRef(1);
+  useFrame((_, dt) => {
+    // the clock keeps the visitor's own time, read once a second
+    if ((tick.current += dt) < 1) return;
+    tick.current = 0;
+    const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
+    if (hands.current[0]) hands.current[0].rotation.z = -(h / 12) * Math.PI * 2;
+    if (hands.current[1]) hands.current[1].rotation.z = -(m / 60) * Math.PI * 2;
+  });
+  const L = 6, Dp = 0.72, H = C.top;
+  const flutes = (el) => {
+    if (!el) return;
+    const o = new THREE.Object3D(), n = Math.floor(L / 0.075);
+    for (let i = 0; i < n; i++) {
+      o.position.set(C.x - L / 2 + 0.06 + i * ((L - 0.12) / (n - 1)), 0.56, C.z + Dp / 2 + 0.004);
+      o.updateMatrix();
+      el.setMatrixAt(i, o.matrix);
+    }
+    el.count = n;
+    el.instanceMatrix.needsUpdate = true;
+  };
+  // the letters waiting in the rack: about half the slots, each its own colour and set
+  const slots = useMemo(() => {
+    const out = [];
+    for (let r = 0; r < RACK.rows; r++) for (let c = 0; c < RACK.cols; c++) {
+      const k = r * RACK.cols + c;
+      if (rand(k) < 0.48) continue;
+      out.push({ r, c, m: [M.cream, M.kraft, M.blue, M.cream, M.rose][Math.floor(rand(k + 1) * 5)], tilt: (rand(k + 2) - 0.5) * 0.25, n: 1 + Math.floor(rand(k + 3) * 3) });
+    }
+    return out;
+  }, []);
+  const cw = RACK.w / RACK.cols, rh = RACK.h / RACK.rows, rz = WZ + RACK.d / 2 + 0.01;
+  return (
+    <group>
+      {/* the counter: walnut body, fluted front, kick plinth, marble top, brass foot rail and name plate */}
+      <Box s={[L, H - 0.1, Dp]} m={M.walnut} position={[C.x, (H - 0.1) / 2 + 0.06, C.z]} />
+      <Box s={[L - 0.04, 0.09, Dp - 0.06]} m={M.ink} position={[C.x, 0.045, C.z - 0.03]} />
+      <instancedMesh ref={flutes} args={[undefined, undefined, 90]} material={M.walnutDark}>
+        <cylinderGeometry args={[0.028, 0.028, 0.86, 10, 1, false, -Math.PI / 2, Math.PI]} />
+      </instancedMesh>
+      <Box s={[L, 0.04, 0.05]} m={M.walnutDark} position={[C.x, 1.0, C.z + Dp / 2 + 0.01]} />
+      <Box s={[L + 0.14, 0.05, Dp + 0.16]} m={M.marble} position={[C.x, H + 0.005, C.z + 0.03]} />
+      <mesh material={M.brass} position={[C.x, 0.18, C.z + Dp / 2 + 0.16]} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.022, 0.022, L - 0.3, 16]} /></mesh>
+      {[-2.6, -1.3, 0, 1.3, 2.6].map((dx) => <Box key={dx} s={[0.03, 0.03, 0.16]} m={M.brass} position={[C.x + dx, 0.18, C.z + Dp / 2 + 0.08]} />)}
+      <mesh position={[C.x, 0.78, C.z + Dp / 2 + 0.04]}>
+        <planeGeometry args={[0.56, 0.105]} />
+        <meshStandardMaterial map={tex.plate} roughness={0.35} metalness={0.5} />
+      </mesh>
+      {/* on the counter: the service bell, the visitor badges in their stand, the guest book and a fern */}
+      <group position={[C.x - 2.1, H + 0.03, C.z + 0.12]}>
+        <Cyl r={0.06} h={0.025} m={M.ink} position-y={0.0125} />
+        <mesh material={M.brass} position-y={0.025}><sphereGeometry args={[0.052, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+        <Cyl r={0.006} h={0.03} m={M.brass} position-y={0.085} />
+        <Cyl r={0.012} h={0.008} m={M.brass} position-y={0.1} />
+      </group>
+      <group position={[C.x - 1.15, H + 0.03, C.z + 0.14]} rotation-y={0.15}>
+        <Box s={[0.34, 0.025, 0.14]} m={M.oak} position-y={0.0125} />
+        {[0, 1, 2].map((k) => (
+          <mesh key={k} position={[-0.1 + k * 0.1, 0.085, -0.02 - k * 0.006]} rotation-x={-0.2}>
+            <planeGeometry args={[0.09, 0.13]} />
+            <meshStandardMaterial map={tex.badge} roughness={0.5} />
+          </mesh>
+        ))}
+        {[0, 1, 2].map((k) => <Box key={k} s={[0.02, 0.012, 0.004]} m={M.brass} position={[-0.1 + k * 0.1, 0.152, -0.033 - k * 0.006]} rotation-x={-0.2} />)}
+      </group>
+      <group position={[C.x + 0.6, H + 0.032, C.z + 0.08]} rotation-y={-0.12}>
+        <Box s={[0.52, 0.012, 0.36]} m={M.ink} position-y={0.006} />
+        {[-1, 1].map((s) => <Box key={s} s={[0.245, 0.016, 0.34]} m={M.cream} position={[s * 0.127, 0.02, 0]} rotation-z={-s * 0.06} />)}
+        {Array.from({ length: 6 }, (_, k) => <Box key={k} s={[0.17, 0.002, 0.004]} m={M.ink} position={[-0.13, 0.03, -0.1 + k * 0.04]} />)}
+        <mesh material={M.ink} position={[0.14, 0.035, 0.02]} rotation={[0, 0.5, Math.PI / 2]}><cylinderGeometry args={[0.006, 0.006, 0.15, 8]} /></mesh>
+      </group>
+      <Plant m={M.potTeal} position={[C.x + 2.6, H + 0.03, C.z - 0.05]} scale={0.55} />
+      {/* the credenza along the back wall, four doors with brass knobs */}
+      <Box s={[RACK.w + 0.4, 0.9, 0.5]} m={M.walnut} position={[RACK.x, 0.45, WZ + 0.25]} />
+      <Box s={[RACK.w + 0.46, 0.04, 0.54]} m={M.marble} position={[RACK.x, 0.92, WZ + 0.27]} />
+      {[-1.5, -0.5, 0.5, 1.5].map((k) => (
+        <group key={k} position={[RACK.x + k * ((RACK.w + 0.3) / 4), 0.47, WZ + 0.505]}>
+          <Box s={[(RACK.w + 0.3) / 4 - 0.04, 0.75, 0.02]} m={M.walnutDark} />
+          <mesh material={M.brass} position={[k < 0 ? 0.3 : -0.3, 0.1, 0.02]}><sphereGeometry args={[0.018, 10, 8]} /></mesh>
+        </group>
+      ))}
+      {/* the pigeonhole rack: oak boards, a slot for every letter, labelled by row and column */}
+      <group position={[RACK.x, 0.94, rz]}>
+        <Box s={[RACK.w, RACK.h, 0.02]} m={M.walnutDark} position={[0, RACK.h / 2, -RACK.d / 2]} />
+        {Array.from({ length: RACK.cols + 1 }, (_, c) => <Box key={c} s={[0.02, RACK.h, RACK.d]} m={M.oak} position={[-RACK.w / 2 + c * cw, RACK.h / 2, 0]} />)}
+        {Array.from({ length: RACK.rows + 1 }, (_, r) => <Box key={r} s={[RACK.w + 0.02, 0.02, RACK.d]} m={M.oak} position={[0, r * rh, 0]} />)}
+        {[0, 1, 2, 3, 4].map((r) => (
+          <mesh key={r} position={[0, r * rh + 0.012, RACK.d / 2 + 0.002]}>
+            <planeGeometry args={[RACK.w, 0.02]} />
+            <meshStandardMaterial map={tex.labels[r]} roughness={0.4} metalness={0.4} />
+          </mesh>
+        ))}
+        {slots.map(({ r, c, m, tilt, n }) =>
+          Array.from({ length: n }, (_, j) => (
+            <Box key={`${r}${c}${j}`} s={[cw - 0.06, 0.2, 0.004]} m={j ? M.cream : m} position={[-RACK.w / 2 + (c + 0.5) * cw, r * rh + 0.11, -0.04 - j * 0.03]} rotation={[-0.28 - j * 0.1, 0, tilt]} />
+          ))
+        )}
+      </group>
+      {/* the house's name, and the clock */}
+      <mesh position={[RACK.x, 3.05, WZ + 0.03]}>
+        <planeGeometry args={[3.6, 0.52]} />
+        <meshStandardMaterial map={tex.name} roughness={0.5} />
+      </mesh>
+      <group position={[RACK.x + 2.75, 2.45, WZ + 0.05]}>
+        <mesh material={M.brass} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.3, 0.3, 0.06, 40]} /></mesh>
+        <mesh position-z={0.031}>
+          <circleGeometry args={[0.27, 40]} />
+          <meshStandardMaterial map={tex.clock} roughness={0.5} />
+        </mesh>
+        <group ref={(el) => el && (hands.current[0] = el)} position-z={0.036}><Box s={[0.016, 0.15, 0.004]} m={M.ink} position-y={0.06} /></group>
+        <group ref={(el) => el && (hands.current[1] = el)} position-z={0.04}><Box s={[0.01, 0.22, 0.004]} m={M.ink} position-y={0.09} /></group>
+        <mesh material={M.brass} position-z={0.044} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.012, 0.012, 0.01, 12]} /></mesh>
+      </group>
+    </group>
+  );
+}
+
+// the visitors' writing table: turned legs, a leather top, a drawer; the lamp, envelopes and a pen; the chair
+function WritingTable() {
+  const W = 1.6, Dp = 0.82, H = TB.top;
+  const m = [MC.x - TB.x, MC.z - TB.z];
+  return (
+    <group position={[TB.x, 0, TB.z]}>
+      <Box s={[W, 0.04, Dp]} m={M.oak} position-y={H - 0.02} />
+      <mesh material={M.leather} position-y={H + 0.0008} rotation-x={-Math.PI / 2}><planeGeometry args={[W - 0.16, Dp - 0.16]} /></mesh>
+      <Box s={[W - 0.14, 0.11, Dp - 0.14]} m={M.walnut} position-y={H - 0.095} />
+      <Box s={[0.5, 0.07, 0.02]} m={M.oak} position={[0, H - 0.095, Dp / 2 - 0.06]} />
+      <mesh material={M.brass} position={[0, H - 0.095, Dp / 2 - 0.045]} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.008, 0.008, 0.12, 10]} /></mesh>
+      {[-1, 1].map((sx) => [-1, 1].map((sz) => (
+        <group key={`${sx}${sz}`} position={[sx * (W / 2 - 0.08), 0, sz * (Dp / 2 - 0.08)]}>
+          <Cyl r={0.018} r2={0.03} h={H - 0.15} m={M.walnut} position-y={(H - 0.15) / 2} />
+          <mesh material={M.walnut} position-y={H - 0.2}><sphereGeometry args={[0.035, 12, 8]} /></mesh>
+          <Cyl r={0.022} h={0.02} m={M.brass} position-y={0.01} />
+        </group>
+      )))}
+      {/* the banker's lamp: brass base and stem, green glass shade, pull chain */}
+      <group position={[m[0] - 0.56, H, m[1] - 0.16]} rotation-y={0.35}>
+        <Cyl r={0.075} r2={0.06} h={0.025} m={M.brass} position-y={0.0125} />
+        <Cyl r={0.009} h={0.28} m={M.brass} position-y={0.16} />
+        <Box s={[0.2, 0.012, 0.012]} m={M.brass} position-y={0.3} />
+        <mesh material={M.shade} position-y={0.33} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.075, 0.075, 0.27, 24, 1, true, 0, Math.PI]} /></mesh>
+        <mesh material={M.bulb} position-y={0.31}><sphereGeometry args={[0.022, 12, 8]} /></mesh>
+        <Cyl r={0.0012} h={0.08} m={M.brass} position={[0.04, 0.28, 0.04]} />
+        <pointLight position-y={0.24} intensity={1.4} distance={2.4} color="#ffd49a" />
+      </group>
+      {/* envelopes ready on the left, and a fountain pen */}
+      {[0, 1, 2, 3].map((k) => <Box key={k} s={[0.226, 0.0024, 0.112]} m={k % 2 ? M.kraft : M.cream} position={[m[0] - 0.47, H + 0.002 + k * 0.0026, m[1] + 0.24]} rotation-y={0.1 - k * 0.05} />)}
+      <group position={[m[0] - 0.33, H + 0.006, m[1] + 0.34]} rotation-y={0.6}>
+        <mesh material={M.ink} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.006, 0.005, 0.13, 10]} /></mesh>
+        <mesh material={M.brass} position-x={0.07} rotation-z={-Math.PI / 2}><coneGeometry args={[0.005, 0.02, 10]} /></mesh>
+        <Box s={[0.04, 0.002, 0.003]} m={M.brass} position={[-0.035, 0.006, 0]} />
+      </group>
+      {/* the bentwood chair, pulled up to the typewriter */}
+      <group position={[m[0], 0, Dp / 2 + 0.26]}>
+        <Cyl r={0.21} h={0.04} m={M.walnut} position-y={0.46} seg={28} />
+        <mesh material={M.walnutDark} position-y={0.43} rotation-x={Math.PI / 2}><torusGeometry args={[0.17, 0.012, 8, 28]} /></mesh>
+        {[0, 1, 2, 3].map((k) => {
+          const a = Math.PI / 4 + k * (Math.PI / 2);
+          return <Cyl key={k} r={0.016} r2={0.013} h={0.46} m={M.walnut} position={[Math.cos(a) * 0.17, 0.23, Math.sin(a) * 0.17]} rotation={[Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12]} />;
+        })}
+        <mesh material={M.walnut} position={[0, 0.78, 0.17]} rotation={[0.08, 0, 0]}><torusGeometry args={[0.18, 0.013, 8, 28, Math.PI]} /></mesh>
+        {[-1, 1].map((s) => <Cyl key={s} r={0.013} h={0.32} m={M.walnut} position={[s * 0.18, 0.62, 0.175]} />)}
+        {[-0.07, 0, 0.07].map((x) => <Cyl key={x} r={0.007} h={0.3} m={M.walnut} position={[x, 0.63, 0.18]} />)}
+      </group>
+    </group>
+  );
+}
+
+export default function Desk({ active = false, reduced = false }) {
+  return (
+    <group>
+      <Room />
+      <Reception />
+      <WritingTable />
+      <Typewriter active={active} reduced={reduced} />
     </group>
   );
 }

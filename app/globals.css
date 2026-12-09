@@ -165,17 +165,8 @@ canvas {
 
 /* --- UTILITY CLASSES --- */
 @layer components {
-  .input-field {
-    @apply w-full bg-black/50 border border-white/10 rounded-lg p-3 text-white focus:border-neon-green focus:ring-1 focus:ring-neon-green/50 focus:outline-none transition-all placeholder:text-gray-700;
-  }
 
-  .btn-primary {
-    @apply w-full py-3 bg-white/5 hover:bg-neon-green/10 text-neon-green border border-neon-green/30 hover:border-neon-green rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed;
-  }
 
-  .social-link {
-    @apply flex items-center gap-3 p-4 rounded-lg border border-white/5 bg-white/5 hover:bg-white/10 transition-all duration-300;
-  }
 
   .experience-container {
     @apply fixed inset-0 w-full bg-linear-to-b from-black/50 to-blue-400/20 overflow-hidden font-sans selection:bg-blue-500/30 flex flex-col;
@@ -1590,12 +1581,6 @@ canvas {
   height: 100svh;
   pointer-events: none;
 }
-.studio-label {
-  top: 96px;
-  bottom: 32px;
-  width: min(500px, 42vw);
-  animation-delay: 0.2s;
-}
 .studio-who {
   margin-top: 16px;
   display: flex;
@@ -1700,13 +1685,310 @@ canvas {
 }
 .studio-langs img { width: 30px; height: 30px; border-radius: 999px; object-fit: cover; }
 @media (max-width: 720px) {
-  .studio-label {
-    top: auto;
-    left: 12px;
-    right: 12px;
-    bottom: 16px;
-    width: auto;
-    height: 62svh;
-  }
   .studio-tabs { margin: 18px -11px 0; padding: 10px 11px 8px; top: -26px; }
 }
+
+/* --- FRONT DESK (contact): the room is in the 3D world; the page is its label, then the letter at the typewriter --- */
+.desk {
+  position: relative;
+  height: 100svh;
+  pointer-events: none;
+}
+.desk-label { width: min(440px, 38vw); }
+.desk-cta {
+  margin-top: 24px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 20px;
+  font: 400 22px var(--font-display), Georgia, serif;
+  color: #f4efe6;
+  background: #6e2f2a;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(110, 47, 42, 0.28);
+  transition: background 0.2s, transform 0.2s;
+}
+.desk-cta:hover { background: #823a33; }
+.desk-cta:active { transform: translateY(1px); }
+.desk-cta span { transition: transform 0.2s; }
+.desk-cta:hover span { transform: translateX(4px); }
+.desk-cta:focus-visible,
+.desk-stand:focus-visible,
+.copy-email button:focus-visible {
+  outline: 2px solid #8a6a3a;
+  outline-offset: 3px;
+}
+.copy-email {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.copy-email button {
+  padding: 2px 9px;
+  font: 500 10.5px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5a5048;
+  border: 1px solid rgba(43, 38, 34, 0.3);
+  border-radius: 999px;
+}
+.copy-email button:hover { color: #1d1916; border-color: #8a6a3a; }
+
+/* seated: the letter form, on the right; the typed letter itself is on the 3D sheet at the left */
+.desk-form { width: min(400px, 34vw); }
+.desk-form .hall-label-sheet { padding: 26px 30px 26px; }
+.desk-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.desk-stand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #2b2622;
+  border: 1px solid rgba(43, 38, 34, 0.3);
+  border-radius: 999px;
+}
+.desk-stand:hover { border-color: #8a6a3a; color: #8a6a3a; }
+.desk-stand kbd {
+  font: inherit;
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(43, 38, 34, 0.08);
+}
+.desk-field {
+  margin-top: 18px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font: 500 10.5px var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8a7f74;
+}
+.desk-salute {
+  font: 700 15px "Courier New", Courier, monospace;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #2b2622;
+}
+.desk-input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  font: 700 15px / 1.5 "Courier New", Courier, monospace;
+  color: #1d1916;
+  background: #fbf8f1;
+  border: 1px solid rgba(43, 38, 34, 0.22);
+  border-radius: 2px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.desk-input::placeholder { color: #a59a8e; }
+.desk-input:focus {
+  outline: none;
+  border-color: #8a6a3a;
+  box-shadow: 0 0 0 3px rgba(138, 106, 58, 0.18);
+}
+.desk-message { resize: vertical; min-height: 120px; }
+.desk-captcha { margin-top: 18px; min-height: 78px; }
+.desk-error {
+  margin-top: 14px;
+  padding: 10px 12px;
+  font: 500 13px / 1.45 var(--font-sans);
+  color: #7a2620;
+  background: #f6e3de;
+  border-left: 3px solid #a8392f;
+}
+.desk-done { animation-delay: 0.1s; }
+.desk-done-actions {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.desk-done-actions .desk-cta { margin-top: 0; flex: 1; }
+@media (max-width: 720px) {
+  .desk-label { top: auto; left: 12px; right: 12px; bottom: 16px; width: auto; height: auto; max-height: 52svh; }
+  .desk-label .hall-label-sheet { height: auto; max-height: 52svh; }
+  .desk-label .hall-label-lede { display: none; }
+  /* seated on a phone: the paper rides at the top, the form is a bottom sheet the keyboard pushes up */
+  .desk-form {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 54svh;
+  }
+  .desk-form .hall-label-sheet {
+    padding: 18px 18px 22px;
+    border-radius: 14px 14px 0 0;
+  }
+  .desk-message { min-height: 96px; }
+  .desk-input { font-size: 16px; } /* 16px keeps iOS from zooming into the field */
+  .desk-done { height: auto; }
+  .desk-done .hall-label-sheet { height: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-cta, .desk-cta span { transition: none; }
+}
+
+/* --- the about page's label as a hanging scroll (立軸) --- */
+.scroll {
+  --silk: #3f6b68; /* the teal brocade of the 大展宏圖 mount */
+  --silk-2: #2f5451;
+  --paper: #efe6cf;
+  --rod: #4a2c1c;
+  position: absolute;
+  top: 84px;
+  right: clamp(12px, 3vw, 40px);
+  bottom: 20px;
+  width: min(500px, 42vw);
+  pointer-events: auto;
+  filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.5));
+}
+/* the rods: turned wood with ivory knobs at both ends; the top one hangs from a cord */
+.scroll-rod {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  z-index: 2;
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #7a4a30, var(--rod) 55%, #2c1a10);
+}
+.scroll-rod i {
+  position: absolute;
+  top: -3px;
+  width: 18px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #d9ccb0, #f6efdf 45%, #b9ab8e);
+}
+.scroll-rod i:first-child { left: -10px; }
+.scroll-rod i:last-child { right: -10px; }
+.scroll-rod-top { top: 0; }
+.scroll-rod-top::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  width: 90px;
+  height: 30px;
+  transform: translateX(-50%);
+  border: 2px solid #b08a4a;
+  border-bottom: none;
+  border-radius: 45px 45px 0 0 / 30px 30px 0 0;
+}
+.scroll-rod-bottom {
+  height: 22px;
+  border-radius: 11px;
+  top: calc(100% - 22px);
+  animation: scroll-unroll-rod 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.scroll-rod-bottom i { top: -2px; height: 26px; }
+/* the two streamers (惊燕) hanging from the top rod */
+.scroll-ribbons {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 32%;
+  pointer-events: none;
+}
+.scroll-ribbons i {
+  width: 12px;
+  height: 92px;
+  background: linear-gradient(90deg, #8e7448, #c9a96a 50%, #8e7448);
+  opacity: 0.9;
+}
+/* the mount: brocade above (天頭) and below (地頭), a narrow border down the sides */
+.scroll-body {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  padding: 96px 18px 46px;
+  background:
+    radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.07) 1.2px, transparent 1.6px) 0 0 / 14px 14px,
+    radial-gradient(circle at 75% 75%, rgba(0, 0, 0, 0.12) 1.2px, transparent 1.6px) 0 0 / 14px 14px,
+    linear-gradient(180deg, var(--silk), var(--silk-2));
+  box-shadow: inset 0 0 0 3px rgba(201, 169, 106, 0.55);
+  animation: scroll-unroll 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* the rice paper (畫心), with a faint fibre, held in a thin gold line */
+.scroll-paper {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  padding: 30px 32px 26px;
+  color: #2b2622;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.25  0 0 0 0.09 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>"),
+    linear-gradient(180deg, #f3ead5, var(--paper));
+  box-shadow: 0 0 0 2px #c9a96a, inset 0 0 40px rgba(120, 90, 50, 0.12);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(43, 38, 34, 0.3) transparent;
+}
+/* the seal: cinnabar, carved in white */
+.scroll-seal {
+  position: absolute;
+  top: 26px;
+  right: 26px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 3px;
+  background: #b3261e;
+  color: #f6e9dc;
+  font: 400 26px/1 "Kaiti SC", "STKaiti", "KaiTi", serif;
+  box-shadow: inset 0 0 0 2px #f6e9dc, inset 0 0 0 3px #b3261e;
+  transform: rotate(-3deg);
+  opacity: 0.92;
+}
+.scroll .studio-tabs { background: var(--paper); margin: 22px -32px 0; padding: 12px 32px 10px; top: -30px; }
+.scroll .studio-langs li,
+.scroll .studio-icon { background: #f7f0de; }
+@keyframes scroll-unroll {
+  from { clip-path: inset(0 0 calc(100% - 24px) 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes scroll-unroll-rod {
+  from { top: 10px; }
+  to { top: calc(100% - 22px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-body,
+  .scroll-rod-bottom { animation: none; }
+}
+@media (max-width: 720px) {
+  .scroll {
+    top: auto;
+    left: 18px;
+    right: 18px;
+    bottom: 12px;
+    width: auto;
+    height: 64svh;
+  }
+  .scroll-body { padding: 70px 12px 36px; }
+  .scroll-ribbons i { height: 64px; }
+  .scroll-paper { padding: 24px 20px 20px; }
+  .scroll .studio-tabs { margin: 18px -20px 0; padding: 10px 20px 8px; top: -24px; }
+}
+.scroll .hall-label-no { padding-right: 52px; } /* clear of the seal */

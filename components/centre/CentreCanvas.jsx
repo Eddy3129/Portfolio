@@ -46,6 +46,7 @@ function CameraRig({ pathname, reduced }) {
   const exhibit = useCentre((s) => s.exhibit);
   const inspect = useCentre((s) => s.inspect);
   const studio = useCentre((s) => s.studio);
+  const desk = useCentre((s) => s.desk);
   const lastRoom = useRef(null);
   // inspecting a work: the close-up shot is the orbit's rest; drag turns round it, the wheel or a pinch zooms
   const orbit = useRef({ on: false, look: new THREE.Vector3(), off: new THREE.Vector3(), yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
@@ -55,7 +56,7 @@ function CameraRig({ pathname, reduced }) {
   useEffect(() => {
     const camera = get().camera;
     const aspect = size.width / size.height;
-    const shot = shotFor(pathname, aspect, exhibit, inspect, studio);
+    const shot = shotFor(pathname, aspect, exhibit, inspect, studio, desk);
     const to = { p: v3(shot.position), t: v3(shot.target), fov: shot.fov };
     Object.assign(orbit.current, { on: !!shot.orbit, yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
     orbit.current.look.copy(to.t);
@@ -85,7 +86,7 @@ function CameraRig({ pathname, reduced }) {
     if (sameRoom && dist > 0.5) for (let i = 0; i < Math.round(flight.current.dur / 0.42); i++) setTimeout(() => SFX.play("step"), 80 + i * 420);
     // the route and the museum's case drive flights; size changes are handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, exhibit, inspect, studio]);
+  }, [pathname, exhibit, inspect, studio, desk]);
 
   // the orbit's controls, live only while inspecting: drag to turn round the work, wheel or pinch to zoom
   useEffect(() => {
@@ -152,7 +153,7 @@ function CameraRig({ pathname, reduced }) {
   useEffect(() => {
     if (flight.current) return;
     const camera = get().camera;
-    const shot = shotFor(pathname, size.width / size.height, getCentre().exhibit, getCentre().inspect, getCentre().studio);
+    const shot = shotFor(pathname, size.width / size.height, getCentre().exhibit, getCentre().inspect, getCentre().studio, getCentre().desk);
     camera.position.set(...shot.position);
     look.current.set(...shot.target);
     camera.fov = shot.fov;
@@ -315,7 +316,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           <Cinema active={ROOM_OF_ROUTE[pathname] === "cinema"} />
           <Museum active={ROOM_OF_ROUTE[pathname] === "museum"} projects={collection} />
           <Studio />
-          <Desk />
+          <Desk active={ROOM_OF_ROUTE[pathname] === "desk"} reduced={reduced} />
           <CameraRig pathname={pathname} reduced={reduced} />
           {fx && <EffectComposer multisampling={4}>
             <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />

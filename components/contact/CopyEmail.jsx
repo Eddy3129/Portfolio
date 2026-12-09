@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-// Same look as the social links, but copies the address instead of opening a mail client.
-export default function CopyEmail({ email, icon, className }) {
+// The address as text you can read, with a button that copies it (or opens the mail client if the clipboard is blocked).
+export default function CopyEmail({ email }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -17,11 +17,11 @@ export default function CopyEmail({ email, icon, className }) {
   };
 
   return (
-    <button type="button" onClick={copy} className={`${className} w-full text-left`} title={email}>
-      <div className="text-gray-400 group-hover:text-inherit transition-colors">{icon}</div>
-      <span className="font-mono text-sm text-gray-300 group-hover:text-white" aria-live="polite">
-        {copied ? "Copied!" : "Email"}
-      </span>
-    </button>
+    <span className="copy-email">
+      <a href={`mailto:${email}`}>{email}</a>
+      <button type="button" onClick={copy} aria-label={`Copy ${email}`}>
+        <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+      </button>
+    </span>
   );
 }
