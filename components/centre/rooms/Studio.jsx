@@ -3,12 +3,13 @@
 // The scholar's study (書房, about), after a Qing hall: grey-green damask walls, dark red-brown hardwood, pierced
 // fretwork and brass, palace lanterns, a carved 落地罩 round the back doorway. The back wall is laid out as a 中堂,
 // strictly symmetric: the 大展宏圖 plaque above, an ink landscape (山水) hanging in the middle, Lin Zexu's couplet
-// either side, the long everted-flange table (翹頭案) below with its pairs of vases and cased books, two 太師椅 with a
-// square table between, and a 博古架 at each end. In front of it the Teochew gongfu tea set brews a pot, slowly, on a
-// loop (the story); the painting table under the lattice window holds the method as a hand scroll; the curio shelf on
-// the left wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere carries the spoken
-// languages; the folding screen, the notes from Copenhagen. Every word on a tablet, flag or slip comes from aboutData;
-// the tea follows the Chaozhou standard's fourteen steps.
+// either side, the long everted-flange table (翹頭案) below with its pairs of vases and cased books, and a 博古架 at
+// each end. In front of it stands the writing desk with Eddy's own account tied up as a hand scroll, a 太師椅 either
+// side (the story: click the desk and it unrolls); nearer the door the Teochew gongfu tea set brews a pot, slowly, on
+// a loop; the painting table under the lattice window holds the method as a hand scroll; the curio shelf on the left
+// wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere carries the spoken languages; the
+// folding screen, the notes from Copenhagen. The desk, the shelf and the sphere take the visitor's click. Every word
+// on a tablet, flag or slip comes from aboutData; the tea follows the Chaozhou standard's fourteen steps.
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -22,8 +23,10 @@ const WX = R.x0 + 0.175; // inner face of the left wall
 const WZ = R.z0 + 0.175; // inner face of the back partition
 const RX = R.x1 - 0.175; // inner face of the right partition
 const FZ = R.z1 - 0.175; // inner face of the street sill
-// the desk hand scroll: its paper's width, and how much shows unrolled at rest (the end of the brocade)
-const SCROLL_W = DESK_SCROLL.w, SCROLL_REST = 0.05;
+// the bio hand scroll on the writing desk: the head (stave) at the left, opening rightward. The tie loosens and the
+// head lifts off the roll (TIE s), then the roll travels right (UNROLL s). The roll is the bare roller (R_CORE) with
+// the whole scroll wound on it (R_FULL); WRAP is the wrapper silk (包首) at the head, all a rolled scroll shows
+const SCROLL_W = DESK_SCROLL.w, TIE = 0.35, UNROLL = 1.1, R_CORE = 0.011, R_FULL = 0.034, WRAP = 0.018, STRAP = 0.2;
 const T = STUDIO.table, P = STUDIO.pegboard, G = STUDIO.globe, C = STUDIO.cork, TEA = STUDIO.tea, HX = STUDIO.hall.x;
 const BEAM_Y = 4.3; // the lantern beam: nothing in the room stands above 4.4 m
 
@@ -131,6 +134,8 @@ const M = {
   feather: S("#a99f8f", 0.9, { side: THREE.DoubleSide }),
   teaLeaf: S("#4b4a2c", 0.9),
   tassel: S("#a32c26", 0.8),
+  joss: S("#3a1a12", 0.9, { emissive: "#ff5a1a", emissiveIntensity: 1.6 }), // the incense stick's lit tip
+  lacquerRed: S("#6e1c16", 0.28), // cinnabar lacquer: the seal box
   lacquer: S("#151110", 0.25), // the qin's black lacquer
   water: new THREE.MeshStandardMaterial({ color: "#dfe9e4", roughness: 0.05, transparent: true, opacity: 0.5, depthWrite: false }),
   // the olive-pit charcoal: fanning brings it up (its glow is set every frame from the fire's heat)
@@ -172,6 +177,15 @@ function paintWith(srcs, w, h, draw) {
   });
   return t;
 }
+// a soft round pool of warm light: the halo that lifts whatever in the study is under the pointer
+const GLOW = typeof document === "undefined" ? null : paint(256, 256, (g, w) => {
+  const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  gr.addColorStop(0, "rgba(255,214,150,1)");
+  gr.addColorStop(0.55, "rgba(255,190,110,0.45)");
+  gr.addColorStop(1, "rgba(255,170,80,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, w, w);
+});
 const SANS = "ui-sans-serif, system-ui, -apple-system, Helvetica, Arial, sans-serif";
 const SERIF = "Baskerville, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
 const BRUSH = '"Xingkai TC", "Xingkai SC", "STXingkai", "Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", serif'; // running script
@@ -819,36 +833,43 @@ function handScroll() {
   });
 }
 
-// Eddy's own account (自述) as a hand scroll: the frontispiece at the right, read first, then the bio in narrow
-// columns from right to left as a hand scroll unrolls, and the name seal at the end. The HTML scroll beside it
-// carries the same words at a readable size.
+// Eddy's own account (自述) as a hand scroll mounted to open from the left, in the order a scroll is mounted: the
+// wrapper silk (包首) at the head, a pale silk separator (隔水), the frontispiece 自述 with EDDY LIM under it, another
+// separator, the text field ruled in faint columns (烏絲欄) for the HTML bio to sit on, a third separator, and the
+// colophon with the name seal at the tail, by the roller. No body text: the page sets the words on the field.
 function bioScroll() {
   const D = DESK_SCROLL;
   return paint(3200, Math.round(3200 * (D.h / D.w)), (g, w, h) => {
     const bt = Math.round(h * D.band), fw = Math.round(w * D.front), cw = Math.round(w * D.colophon);
+    const wrap = Math.round(w * WRAP), sep = 18, x1 = w - cw; // the text field runs from fw to x1
     brocade(g, 0, 0, w, h, "#4c6670", "rgba(214,192,140,0.22)", 18);
     ricePaper(g, 0, bt, w, h - 2 * bt, "#ece0c4", 7);
+    brocade(g, 0, 0, wrap, h, "#b39a62", "rgba(120,80,40,0.3)", 14);
+    g.fillStyle = "#d8ccae";
+    for (const x of [wrap, fw - sep, x1]) g.fillRect(x, bt, sep, h - 2 * bt);
     g.fillStyle = "#b79b5d";
     g.fillRect(0, bt - 5, w, 5);
     g.fillRect(0, h - bt, w, 5);
+    g.fillStyle = "rgba(120,90,50,0.35)";
+    for (const x of [wrap, wrap + sep, fw - sep, fw, x1, x1 + sep]) g.fillRect(x - 1, bt, 2, h - 2 * bt);
+    // the column rules, cinnabar hairlines, barely there
+    g.fillStyle = "rgba(150,60,40,0.07)";
+    for (let k = 1; k < 24; k++) g.fillRect(fw + ((x1 - fw) * k) / 24, bt + 12, 2, h - 2 * bt - 24);
     g.textAlign = "center";
     g.textBaseline = "middle";
-    // the frontispiece at the right, read first: 自述, "in his own words"
+    // the frontispiece at the left, read first: 自述, "in his own words"
+    const fx = (wrap + fw) / 2;
     g.fillStyle = "#17120f";
-    g.font = `250px ${BRUSH}`;
-    g.fillText("自", w - fw / 2, h * 0.32);
-    g.fillText("述", w - fw / 2, h * 0.62);
-    g.font = `600 28px ${SERIF}`;
-    g.fillText("EDDY LIM", w - fw / 2, h - bt - 40);
-    seal(g, w - 46, bt + 70, 40, 74, "如意", false);
-    g.fillStyle = "rgba(120,90,50,0.35)";
-    g.fillRect(w - fw, bt, 3, h - 2 * bt);
-    g.fillRect(cw, bt, 3, h - 2 * bt);
-    // the colophon at the left end: the name and its seal
-    g.fillStyle = "#17120f";
-    g.font = `600 30px ${SERIF}`;
-    g.fillText("E. LIM", cw / 2, h * 0.36);
-    seal(g, cw / 2, h * 0.56, 110, 190, "林印");
+    g.font = `190px ${BRUSH}`;
+    g.fillText("自", fx, h * 0.31);
+    g.fillText("述", fx, h * 0.57);
+    g.font = `600 26px ${SERIF}`;
+    g.fillText("EDDY LIM", fx, h - bt - 44);
+    seal(g, wrap + sep + 30, bt + 66, 34, 64, "如意", false);
+    // the colophon at the right end: the name and its seal
+    const cx = (x1 + sep + w) / 2;
+    g.fillText("E. LIM", cx, h * 0.34);
+    seal(g, cx, h * 0.56, 104, 180, "林印");
   });
 }
 
@@ -918,9 +939,58 @@ function Brush({ len = 0.22, ...p }) {
   );
 }
 
+// many small boxes of one material in one draw call (rails, brass mounts): each [x, y, z, w, h, d, ry?]
+function Boxes({ list, m }) {
+  const fill = (mesh) => {
+    if (!mesh) return;
+    list.forEach(([x, y, z, w, h, d, ry = 0], i) => mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, ry, 0)), _s.set(w, h, d))));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  };
+  return (
+    <instancedMesh ref={fill} args={[undefined, m, list.length]}>
+      <boxGeometry />
+    </instancedMesh>
+  );
+}
+// The study is explored by clicking it: the desk opens the story, the curio shelf the toolkit, the sphere the
+// languages. On the about page only, the pointer turns to a hand over the thing and `hot` lifts its halo; a click
+// turns the camera to it. Clicking anywhere else does nothing (the page has Esc and "Roll it up").
+const onAbout = () => location.pathname.startsWith("/about");
+function useHotspot(focus) {
+  const hot = useRef(0);
+  const bind = {
+    onPointerOver: (e) => {
+      if (!onAbout() || getCentre().studio === focus) return;
+      e.stopPropagation();
+      hot.current = 1;
+      document.body.style.cursor = "pointer";
+    },
+    onPointerOut: () => {
+      if (!hot.current) return;
+      hot.current = 0;
+      document.body.style.cursor = "";
+    },
+    onClick: (e) => {
+      if (!onAbout()) return;
+      e.stopPropagation();
+      hot.current = 0;
+      document.body.style.cursor = "";
+      if (getCentre().studio === focus) return;
+      SFX.play("tick");
+      setCentre({ studio: focus });
+    },
+  };
+  return { hot, bind };
+}
+// ease a halo's opacity toward a target
+const easeTo = (m, want, dt) => (m.opacity += (want - m.opacity) * (1 - Math.exp(-dt / 0.15)));
+
 // the shapes made once: the mountain brush rest, the qin, the vessels on lathes
 const GEO = {
-  scrollPaper: new THREE.PlaneGeometry(SCROLL_W, DESK_SCROLL.h).translate(-SCROLL_W / 2, 0, 0), // right edge at the stave
+  scrollPaper: new THREE.PlaneGeometry(SCROLL_W, DESK_SCROLL.h).translate(SCROLL_W / 2, 0, 0), // left edge at the head
+  // incense smoke: a thread rising and wandering, turned slowly so it seems to drift
+  smoke: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0.004, 0.06, 0.002], [-0.006, 0.12, 0.004], [0.008, 0.19, -0.004], [-0.004, 0.26, 0.01], [0.016, 0.33, 0.004]].map((p) => new THREE.Vector3(...p))), 48, 0.0011, 4),
   ridge: (() => {
     const s = new THREE.Shape();
     const pts = [[-0.1, 0], [-0.1, 0.026], [-0.083, 0.05], [-0.062, 0.032], [-0.036, 0.07], [-0.013, 0.042], [0, 0.086], [0.013, 0.042], [0.036, 0.07], [0.062, 0.032], [0.083, 0.05], [0.1, 0.026], [0.1, 0]];
@@ -1018,6 +1088,10 @@ function floorTexture() {
         for (let gr = 0; gr < 6; gr++) g.fillRect(c * bw + 8 + rand(k + gr) * (bw - 16), y, 1.5, len);
         g.fillStyle = "rgba(10,5,2,0.6)";
         g.fillRect(c * bw, y, bw, 2);
+        // the two square pegs that pin each board's end to the joist
+        g.fillStyle = "rgba(8,4,2,0.75)";
+        g.fillRect(c * bw + bw * 0.28, y + 6, 5, 5);
+        g.fillRect(c * bw + bw * 0.68, y + 6, 5, 5);
         y += len;
       }
       g.fillStyle = "rgba(10,5,2,0.55)";
@@ -1285,6 +1359,27 @@ const WALLS = [
   [RX - 0.002, (-0.5 + FZ) / 2, FZ + 0.5, -Math.PI / 2, 4.42],
   [(WX + RX) / 2, FZ - 0.002, RX - WX, Math.PI, 0.92],
 ];
+// the frame of the wall panels: a dado rail and a frieze rail along each tall wall and stiles between them every
+// bay or so, a few millimetres proud, all one instanced mesh; the window, the curio shelf and the 中堂 kept clear of
+// stiles. Each is [x, y, z, w, h, d, ry]
+const RAIL_Y = [0.95, 3.92];
+const WAINSCOT = [];
+WALLS.slice(0, 5).forEach(([cx, cz, len, ry], i) => {
+  const alongX = Math.abs(ry) < 0.1, c = alongX ? cx : cz, n = Math.sign(ry) || 1, a = c - len / 2, b = c + len / 2;
+  const put = (t, y, w, h) => WAINSCOT.push(alongX ? [t, y, cz + 0.013, w, h, 0.026, ry] : [cx + n * 0.013, y, t, w, h, 0.026, ry]);
+  const rail = (t0, t1, y) => put((t0 + t1) / 2, y, t1 - t0, 0.035);
+  if (i === 2) {
+    rail(a, -7.65, RAIL_Y[0]);
+    rail(-2.75, b, RAIL_Y[0]);
+  } else rail(a, b, RAIL_Y[0]);
+  rail(a, b, RAIL_Y[1]);
+  const clear = [[2, -7.7, -2.7], [0, -6.1, -2.3], [1, -20.7, -15.1]]; // window, curio shelf, 中堂
+  const k = Math.round(len / 1.6);
+  for (let j = 1; j < k; j++) {
+    const t = a + (j * len) / k;
+    if (!clear.some(([w, lo, hi]) => w === i && t > lo && t < hi)) put(t, (RAIL_Y[0] + RAIL_Y[1]) / 2, 0.03, RAIL_Y[1] - RAIL_Y[0]);
+  }
+});
 // the damask, repeated at its true size (1.1 m a tile) on a wall of any length: a clone shares the painted canvas
 const wallMap = (t, len, h) => {
   const c = t.clone();
@@ -1344,6 +1439,7 @@ function Room() {
       <Box s={[RX + 10.5, 0.14, 0.04]} m={M.zitan} position={[(-10.5 + RX) / 2, 0.07, WZ + 0.02]} />
       <Box s={[0.04, 0.14, D]} m={M.zitan} position={[WX + 0.02, 0.07, (WZ + FZ) / 2]} />
       <Box s={[0.04, 0.14, -4 - WZ]} m={M.zitan} position={[RX - 0.02, 0.07, (WZ - 4) / 2]} />
+      <Boxes list={WAINSCOT} m={M.zitan} />
 
       {/* the lattice window and its garden */}
       <mesh position={[win.x, win.y, WZ + 0.01]}>
@@ -1449,10 +1545,15 @@ function Lantern({ silk, light = 0, ...p }) {
             <Box s={[0.022, 0.44, 0.022]} m={M.zitan} />
             {/* the carved hook at each top corner, and a red silk tassel under each bottom one */}
             <Box s={[0.07, 0.02, 0.02]} m={M.zitan} position={[Math.cos(a) * 0.04, 0.3, Math.sin(a) * 0.04]} rotation={[0, -a, 0.6]} />
-            {k % 2 === 0 && <Cyl r={0.012} r2={0.004} h={0.22} seg={6} m={M.tassel} position-y={-0.38} />}
+            {/* under every other bottom corner a gilt bead and a red silk tassel, flaring as the threads hang */}
+            {k % 2 === 0 && <mesh material={M.gold} position-y={-0.285}><sphereGeometry args={[0.012, 8, 6]} /></mesh>}
+            {k % 2 === 0 && <Cyl r={0.004} r2={0.014} h={0.2} seg={6} m={M.tassel} position-y={-0.4} />}
           </group>
         );
       })}
+      {/* under the finial, the long centre tassel hung from a knot (盤長結) */}
+      <Box s={[0.05, 0.05, 0.012]} m={M.tassel} position-y={-0.38} rotation-z={Math.PI / 4} />
+      <Cyl r={0.006} r2={0.024} h={0.34} seg={8} m={M.tassel} position-y={-0.6} />
       {light > 0 && <pointLight intensity={light} distance={10} color="#ffcf94" position-y={-0.05} />}
     </group>
   );
@@ -1483,39 +1584,13 @@ function Lanterns() {
   );
 }
 
-// ---- the painting table (畫案) under the lattice window, for its light: the method as a hand scroll, the four
-// treasures, the chair on the room side ----
+// ---- the painting table (畫案) under the lattice window, for its light: the method laid out as a hand scroll, the
+// four treasures, an orchid, the chair on the room side ----
 function PaintingTable() {
-  const tex = useMemo(() => ({ scroll: bioScroll() }), []);
-  const H = 0.82;
-  const paper = useRef(), roll = useRef(), glow = useRef(), open = useRef(SCROLL_REST);
-  // unroll while the visitor reads the story (right to left, as a hand scroll opens), roll up again after
-  useFrame((_, dt) => {
-    const want = getCentre().studio === "story" ? 1 : SCROLL_REST;
-    open.current += (want - open.current) * (1 - Math.exp(-dt / (want > open.current ? 0.55 : 0.35)));
-    const u = open.current, m = paper.current.material.map;
-    paper.current.scale.x = u;
-    m.repeat.x = u;
-    m.offset.x = 1 - u; // reveal from the right edge, never squash
-    roll.current.position.x = DESK_SCROLL.stave - SCROLL_W * u;
-    const r = 0.022 + 0.014 * (1 - u); // the roll thins as it unwinds
-    roll.current.scale.set(r / 0.034, DESK_SCROLL.h / 0.34, r / 0.034);
-    glow.current.material.opacity = getCentre().studio === "story" ? 0 : 0.18 + 0.1 * Math.sin(performance.now() / 600);
-  });
-  const read = (e) => {
-    if (!location.pathname.startsWith("/about")) return; // seen from the lobby, the desk is just a desk
-    e.stopPropagation();
-    if (getCentre().studio !== "story") {
-      SFX.play("tick");
-      setCentre({ studio: "story" });
-    }
-  };
+  const tex = useMemo(() => ({ method: handScroll() }), []);
+  const H = 0.82, MW = 1.5, MH = 0.33, MX = -0.08, MZ = 0.1; // the method scroll, fully open: read right to left
   return (
-    <group
-      onClick={read}
-      onPointerOver={(e) => { if (location.pathname.startsWith("/about")) { e.stopPropagation(); document.body.style.cursor = "pointer"; } }}
-      onPointerOut={() => { document.body.style.cursor = ""; }}
-    >
+    <group>
       <group position={[T.x, 0, T.z]}>
         {/* the table: a thick top on recessed legs, aprons with spandrels, paired side stretchers */}
         <Box s={[2.1, 0.05, 0.85]} m={M.hua} position-y={H - 0.025} />
@@ -1532,23 +1607,19 @@ function PaintingTable() {
         {[-1, 1].map((sz) => <Box key={sz} s={[1.96, 0.06, 0.025]} m={M.hua} position={[0, H - 0.1, sz * 0.375]} />)}
 
         <group position-y={H}>
-          {/* Eddy's account as a hand scroll: its stave at the right, the paper unwinding leftward off the roll */}
-          <mesh ref={paper} geometry={GEO.scrollPaper} position={[DESK_SCROLL.stave, 0.002, DESK_SCROLL.z]} rotation-x={-Math.PI / 2}>
-            <meshStandardMaterial map={tex.scroll} roughness={0.85} />
+          {/* the method, open end to end: the head at the right where it is read from, the bare roller at the left */}
+          <mesh position={[MX, 0.002, MZ]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[MW, MH]} />
+            <meshStandardMaterial map={tex.method} roughness={0.85} />
           </mesh>
-          <mesh ref={glow} position={[DESK_SCROLL.stave - 0.1, 0.003, DESK_SCROLL.z]} rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[0.3, DESK_SCROLL.h + 0.1]} />
-            <meshBasicMaterial color="#ffd89a" transparent opacity={0.2} depthWrite={false} blending={THREE.AdditiveBlending} />
-          </mesh>
-          <Box s={[0.014, 0.01, DESK_SCROLL.h + 0.01]} m={M.zitan} position={[DESK_SCROLL.stave, 0.006, DESK_SCROLL.z]} />
-          <group ref={roll} position={[-0.78, 0.035, DESK_SCROLL.z]} rotation-x={Math.PI / 2}>
-            <Cyl r={0.034} h={0.34} m={M.paper} />
-            <Cyl r={0.036} h={0.012} m={col("#4c6670", 0.8)} position-y={0.165} />
-            <Cyl r={0.036} h={0.012} m={col("#4c6670", 0.8)} position-y={-0.165} />
-            {[-1, 1].map((s) => <Cyl key={s} r={0.022} h={0.03} m={M.jade} position-y={s * 0.185} />)}
+          <Box s={[0.014, 0.01, MH + 0.01]} m={M.zitan} position={[MX + MW / 2, 0.006, MZ]} />
+          <group position={[MX - MW / 2 - R_CORE, R_CORE, MZ]} rotation-x={Math.PI / 2}>
+            <Cyl r={R_CORE} h={MH} seg={12} m={M.paper} />
+            {[-1, 1].map((s) => <Cyl key={s} r={0.012} h={0.026} seg={12} m={M.jade} position-y={s * (MH / 2 + 0.013)} />)}
           </group>
-          {/* two zitan paperweights hold the far edge */}
-          {[-0.5, 0.35].map((x) => <Box key={x} s={[0.3, 0.02, 0.028]} m={M.zitan} position={[x, 0.012, DESK_SCROLL.z - DESK_SCROLL.h / 2 + 0.02]} />)}
+          {/* two zitan paperweights hold its far edge */}
+          {[-0.45, 0.3].map((x) => <Box key={x} s={[0.3, 0.02, 0.028]} m={M.zitan} position={[x, 0.012, MZ - MH / 2 + 0.02]} />)}
+          <Orchid position={[0.86, 0, 0.24]} scale={0.85} />
 
           {/* the Duan inkstone with its ink well, and the ink stick */}
           <group position={[-0.78, 0, -0.24]} rotation-y={0.15}>
@@ -1686,8 +1757,15 @@ const BAYS = aboutData.techStack.map((grp, k) => {
 function CurioShelf() {
   const tex = useMemo(() => BAYS.map((b, k) => ({ label: bayLabel(b.grp, k), tablets: b.grp.items.map(tabletTexture) })), []);
   const { w, h, d } = SH;
+  const { hot, bind } = useHotspot("tools"), halo = useRef();
+  useFrame((_, dt) => easeTo(halo.current.material, hot.current ? 0.28 : 0, dt));
   return (
-    <group position={[WX, P.y, P.z]} rotation-y={Math.PI / 2}>
+    <group position={[WX, P.y, P.z]} rotation-y={Math.PI / 2} {...bind}>
+      {/* the halo that lifts the shelf under the pointer */}
+      <mesh ref={halo} position-z={d + 0.04} raycast={() => null}>
+        <planeGeometry args={[w + 0.4, h + 0.4]} />
+        <meshBasicMaterial map={GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
       {/* the carcase: sides, top crest, plinth, the back, three row boards */}
       <Box s={[w, h, 0.02]} m={M.huaDark} position-z={0.01} />
       {[-1, 1].map((s) => <Box key={s} s={[0.05, h, d]} m={M.zitan} position={[s * (w / 2 - 0.025), 0, d / 2]} />)}
@@ -1793,7 +1871,7 @@ function Curios({ k, x0, x1, y0 }) {
 }
 
 // ---- the hall (中堂): the back wall laid out symmetrically about HX, as in a Qing reception hall ----
-const TABLE_H = 0.95, TABLE_Z = WZ + 0.3, CHAIR_DX = 1.0, CHAIR_Z = WZ + 1.45, SHELF_DX = 1.92;
+const TABLE_H = 0.95, TABLE_Z = WZ + 0.3, SHELF_DX = 1.92;
 // the curio shelves (博古架) either side, irregular compartments; drawn for the left one in its own frame (x from its
 // outer side, −0.75, to its inner side, +0.75; y up from the floor), the right one is its mirror
 const CELLS_H = [[-0.75, 0.15, 1.12], [0.15, 0.75, 1.36], [-0.75, -0.2, 1.8], [-0.2, 0.75, 1.98]];
@@ -1883,12 +1961,40 @@ function plateTexture() {
     }
   });
 }
+// a silk cushion: red brocade, a gold border, and embroidered in gold thread a round 壽 medallion ringed with petals
+// and a cloud scroll in each corner
 function cushionTexture() {
-  return paint(256, 256, (g, w, h) => {
-    brocade(g, 0, 0, w, h, "#7a1f19", "rgba(220,170,80,0.35)", 20);
-    g.strokeStyle = "#c9a050";
-    g.lineWidth = 10;
-    g.strokeRect(14, 14, w - 28, h - 28);
+  return paint(512, 512, (g, w, h) => {
+    brocade(g, 0, 0, w, h, "#7a1f19", "rgba(220,170,80,0.3)", 28);
+    const gold = "#d1a957", c = w / 2;
+    g.strokeStyle = gold;
+    g.lineWidth = 16;
+    g.strokeRect(22, 22, w - 44, h - 44);
+    g.lineWidth = 3;
+    g.strokeRect(44, 44, w - 88, h - 88);
+    g.fillStyle = "rgba(209,169,87,0.85)";
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.beginPath();
+      g.ellipse(c + Math.cos(a) * 104, c + Math.sin(a) * 104, 26, 11, a, 0, 7);
+      g.fill();
+    }
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(c, c, 78, 0, 7);
+    g.stroke();
+    g.fillStyle = gold;
+    g.font = `112px ${KAI}`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("壽", c, c + 4);
+    g.lineWidth = 4;
+    for (const [x, y] of [[90, 90], [w - 90, 90], [90, h - 90], [w - 90, h - 90]]) {
+      g.beginPath();
+      g.arc(x, y, 18, 0, Math.PI * 1.6);
+      g.arc(x + (x < c ? 22 : -22), y + (y < c ? 22 : -22), 12, Math.PI, Math.PI * 2.6);
+      g.stroke();
+    }
   });
 }
 
@@ -1942,6 +2048,11 @@ function TaiShiChair({ mats, ...p }) {
   );
 }
 
+// the brass on the cabinet doors of the hall's shelves: an angle plate at each corner of each door
+const SHELF_BRASS = [-1, 1].flatMap((s) => [-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => {
+  const x = s * 0.37 + sx * 0.33, y = 0.35 + sy * 0.21, z = 0.38;
+  return [[x, y, z, 0.05, 0.012, 0.004], [x + sx * 0.019, y - sy * 0.019, z, 0.012, 0.05, 0.004]];
+})));
 function Shelf({ mats, ...p }) {
   const d = 0.38, zc = d / 2;
   return (
@@ -1965,6 +2076,7 @@ function Shelf({ mats, ...p }) {
           </mesh>
         </group>
       ))}
+      <Boxes list={SHELF_BRASS} m={M.brass} />
       {/* the boards: whole above the cabinet and at the top, staggered between */}
       {CELLS_H.map(([x0, x1, y]) => <Box key={x0 + "," + y} s={[x1 - x0, 0.035, d]} m={M.hua} position={[(x0 + x1) / 2, y, zc]} />)}
       {CELLS_V.map(([x, y0, y1]) => <Box key={x + "," + y0} s={[0.035, y1 - y0, d]} m={M.hua} position={[x, (y0 + y1) / 2, zc]} />)}
@@ -1984,6 +2096,219 @@ function Shelf({ mats, ...p }) {
         {[-1, 1].map((s) => <Box key={s} s={[0.018, 0.04, 0.012]} m={M.bronze} position={[s * 0.08, 0.1, 0]} />)}
       </group>
       <mesh geometry={GEO.vase} material={M.celadon} position={[0.56, 2.0, zc]} scale={0.75} />
+    </group>
+  );
+}
+
+// ---- the writing desk (書案) at the centre of the hall, where the story is read ----
+// A Qing painting table on the hall's axis: a framed top with a beaded edge and brass angle mounts at its corners,
+// over a recessed waist; aprons with two shallow drawers in front (brass backplates, bail pulls) and pierced fret
+// between them; cloud-scroll spandrels where the aprons meet the square legs; horse-hoof feet; paired stretchers at
+// the ends. On it Eddy's account lies tied up as a hand scroll; the scholar's things stand along its far side; the
+// pair of 太師椅 flank it, turned a little in. Desk, scroll and chairs all take the click that opens the story.
+const DK = STUDIO.desk, DH = DESK_SCROLL.top - 0.003, DW = 2.3, DD = 0.96;
+const DESK_BRASS = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sz) => {
+  const x = (sx * DW) / 2, z = (sz * DD) / 2, a = 0.075, t = 0.0016;
+  return [
+    [x - (sx * a) / 2, DH + t / 2, z - sz * 0.012, a, t, 0.024],
+    [x - sx * 0.012, DH + t / 2, z - (sz * a) / 2, 0.024, t, a],
+    [x - (sx * a) / 2, DH - 0.0225, z + (sz * t) / 2, a, 0.045, t],
+    [x + (sx * t) / 2, DH - 0.0225, z - (sz * a) / 2, t, 0.045, a],
+  ];
+}));
+function StudyDesk({ mats, spandrel }) {
+  const { hot, bind } = useHotspot("story"), halo = useRef();
+  // at rest a slow warm pulse on the desk says "here"; under the pointer it brightens; once open it goes
+  useFrame((_, dt) => {
+    const want = getCentre().studio === "story" ? 0 : hot.current ? 0.55 : 0.22 + 0.1 * Math.sin(performance.now() / 650);
+    easeTo(halo.current.material, want, dt);
+  });
+  const LX = DW / 2 - 0.09, LZ = DD / 2 - 0.07, AY = DH - 0.115, AZ = DD / 2 - 0.06; // legs; the aprons' middle
+  return (
+    <group position={[DK.x, 0, DK.z]} {...bind}>
+      {/* the top: a frame round a darker panel, the bead run under its long edges, the brass at its corners */}
+      <Box s={[DW, 0.045, DD]} m={M.hua} position-y={DH - 0.0225} />
+      <Box s={[DW - 0.16, 0.001, DD - 0.16]} m={col("#4a2117", 0.36)} position-y={DH + 0.0005} />
+      {[-1, 1].map((s) => <Rod key={"x" + s} a={[-DW / 2, DH - 0.045, s * (DD / 2 - 0.004)]} b={[DW / 2, DH - 0.045, s * (DD / 2 - 0.004)]} r={0.006} m={M.hua} seg={6} />)}
+      <Boxes list={DESK_BRASS} m={M.brass} />
+      <Box s={[DW - 0.08, 0.03, DD - 0.08]} m={M.zitan} position-y={DH - 0.06} />
+      {/* the aprons; in front two drawers and the pierced fret between, the back pierced end to end */}
+      {[-1, 1].map((s) => <Box key={"a" + s} s={[DW - 0.16, 0.08, 0.022]} m={M.hua} position={[0, AY, s * AZ]} />)}
+      {[-1, 1].map((s) => <Box key={"b" + s} s={[0.022, 0.08, DD - 0.16]} m={M.hua} position={[s * (DW / 2 - 0.06), AY, 0]} />)}
+      <mesh material={mats.apron} position={[0, AY, AZ + 0.012]}>
+        <planeGeometry args={[0.56, 0.06]} />
+      </mesh>
+      <mesh material={mats.apron} position={[0, AY, -AZ - 0.012]}>
+        <planeGeometry args={[DW - 0.42, 0.06]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={"d" + s} position={[s * 0.62, AY, AZ + 0.012]}>
+          <Box s={[0.56, 0.062, 0.012]} m={M.huaDark} />
+          <Cyl r={0.022} h={0.003} seg={16} m={M.brass} position-z={0.0075} rotation-x={Math.PI / 2} />
+          <mesh material={M.brass} position={[0, 0.006, 0.011]} rotation-z={Math.PI}>
+            <torusGeometry args={[0.016, 0.0026, 5, 12, Math.PI]} />
+          </mesh>
+        </group>
+      ))}
+      {/* the legs on horse-hoof feet turned in, the spandrels at their heads, paired stretchers at the ends */}
+      {[-1, 1].map((sx) =>
+        [-1, 1].map((sz) => (
+          <group key={sx + "," + sz} position={[sx * LX, 0, sz * LZ]}>
+            <Box s={[0.06, DH - 0.075, 0.06]} m={M.hua} position-y={(DH - 0.075) / 2} />
+            <Box s={[0.074, 0.045, 0.074]} m={M.hua} position={[-sx * 0.008, 0.0225, -sz * 0.008]} />
+            <mesh position={[-sx * 0.115, DH - 0.24, sz * 0.012]} scale-x={-sx}>
+              <planeGeometry args={[0.17, 0.17]} />
+              <meshStandardMaterial map={spandrel} alphaTest={0.5} roughness={0.5} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
+        ))
+      )}
+      {[-1, 1].map((sx) => [0.17, 0.29].map((y) => <Box key={sx + "," + y} s={[0.035, 0.04, DD - 0.2]} m={M.hua} position={[sx * LX, y, 0]} />))}
+
+      <group position-y={DH}>
+        <DeskScroll />
+        <DeskThings />
+        {/* the halo: a soft pool of lamplight on the top */}
+        <mesh ref={halo} position={[0, 0.004, DESK_SCROLL.z]} rotation-x={-Math.PI / 2} raycast={() => null}>
+          <planeGeometry args={[DW + 0.3, DD + 0.3]} />
+          <meshBasicMaterial map={GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </mesh>
+      </group>
+      {[-1, 1].map((s) => <TaiShiChair key={s} mats={mats} position={[s * 1.62, 0, 0]} rotation-y={-s * 0.3} />)}
+    </group>
+  );
+}
+
+// The bio hand scroll, in the desk top's frame (x right, z toward the visitor). Tied up it is a roll of wrapper silk
+// at the left with the head (天杆) lying on it under the silk tie, the jade toggle (別子) tucked in. Opening, the tie
+// slips off and lies out leftward with its toggle, the head rolls off onto the desk and stays there, and the roll
+// travels right, thinning as the paper comes off it; the paper's texture is revealed from the head, never squashed.
+// Rolling up runs the same film backward.
+function DeskScroll() {
+  const map = useMemo(() => bioScroll(), []);
+  const r = useRef({}), t = useRef(0);
+  useFrame((_, dt) => {
+    const o = r.current, D = DESK_SCROLL, end = TIE + UNROLL, step = Math.min(dt, 0.1);
+    t.current = getCentre().studio === "story" ? Math.min(end, t.current + step) : Math.max(0, t.current - step * 1.3);
+    const a = ss(0, TIE, t.current), u = ss(TIE, end, t.current);
+    const w = Math.max(u, 0.0005);
+    o.paper.visible = u > 0.0005;
+    o.paper.scale.x = w;
+    o.paper.material.map.repeat.x = w;
+    // the roll keeps the paper's area: its radius falls as the square root of what is left on it
+    const rr = Math.sqrt(R_CORE ** 2 + (R_FULL ** 2 - R_CORE ** 2) * (1 - u));
+    o.roll.position.set(D.stave + D.w * u + rr, rr, D.z);
+    o.body.scale.set(rr, 1, rr);
+    o.wrap.visible = u < WRAP;
+    // the head: on top of the roll while tied, then round its left side and down onto the desk at the stave line
+    const ph = (Math.PI / 2) * (1 + a), dn = ss(0.6, 1, a), cx = D.stave + R_FULL, ro = R_FULL + 0.005;
+    o.head.position.set(lerp(cx + ro * Math.cos(ph), D.stave, dn), lerp(R_FULL + ro * Math.sin(ph), 0.005, dn), D.z);
+    o.head.rotation.z = (ph - Math.PI / 2) * (1 - dn);
+    // the tie: the wrapped band slackens and is gone; the strap lies out from the head; the toggle hops across
+    const k = 1 + 0.45 * ss(0, 0.45, a);
+    o.band.visible = a < 0.45;
+    o.band.scale.set(k, 1, k);
+    o.strap.visible = a > 0.3;
+    o.strap.position.set(o.head.position.x, 0.0012, D.z);
+    o.strap.scale.x = Math.max(0.001, ss(0.3, 1, a));
+    const g = ss(0.25, 1, a);
+    o.toggle.position.set(lerp(cx + 0.026, D.stave - STRAP - 0.014, g), lerp(R_FULL + 0.026, 0.004, g) + Math.sin(Math.PI * g) * 0.03, D.z);
+    o.toggle.rotation.z = (1 - g) * -0.8;
+  });
+  const D = DESK_SCROLL, BAND = D.h * D.band;
+  const silk = col("#4c6670", 0.8), wrapper = col("#b39a62", 0.6), tie = col("#8c6a3c", 0.7);
+  return (
+    <group>
+      <mesh ref={(el) => el && (r.current.paper = el)} geometry={GEO.scrollPaper} position={[D.stave, 0.002, D.z]} rotation-x={-Math.PI / 2} visible={false}>
+        <meshStandardMaterial map={map} roughness={0.85} />
+      </mesh>
+      {/* the head: a half-round stave faced in silk */}
+      <group ref={(el) => el && (r.current.head = el)} position={[D.stave + R_FULL, 2 * R_FULL + 0.005, D.z]}>
+        <Box s={[0.016, 0.009, D.h + 0.01]} m={M.zitan} />
+        <Box s={[0.012, 0.002, D.h]} m={wrapper} position-y={0.0055} />
+      </group>
+      {/* the roll: the roller's jade knobs, and wound on it the paper's back with the brocade bands at its edges and,
+          while it is shut, the wrapper silk outermost; the tie round its middle */}
+      <group ref={(el) => el && (r.current.roll = el)} position={[D.stave + R_FULL, R_FULL, D.z]} rotation-x={Math.PI / 2}>
+        <group ref={(el) => el && (r.current.body = el)} scale={[R_FULL, 1, R_FULL]}>
+          <Cyl r={1} h={D.h - 2 * BAND} seg={20} m={M.paper} />
+          {[-1, 1].map((s) => <Cyl key={s} r={1} h={BAND} seg={20} m={silk} position-y={s * (D.h - BAND) / 2} />)}
+          <Cyl ref={(el) => el && (r.current.wrap = el)} r={1.03} h={D.h} seg={20} m={wrapper} />
+        </group>
+        {[-1, 1].map((s) => <Cyl key={s} r={0.012} h={0.026} seg={12} m={M.jade} position-y={s * (D.h / 2 + 0.013)} />)}
+        <mesh ref={(el) => el && (r.current.band = el)} material={tie}>
+          <cylinderGeometry args={[R_FULL * 1.06, R_FULL * 1.06, 0.018, 20, 1, true]} />
+        </mesh>
+      </group>
+      <group ref={(el) => el && (r.current.strap = el)} visible={false}>
+        <Box s={[STRAP, 0.0015, 0.016]} m={tie} position-x={-STRAP / 2} />
+      </group>
+      <group ref={(el) => el && (r.current.toggle = el)}>
+        <Box s={[0.01, 0.007, 0.036]} m={M.jade} />
+      </group>
+    </group>
+  );
+}
+
+// the scholar's things along the far side of the desk, left to right: the brush pot, the Duan inkstone and its ink
+// stick, the mountain brush rest with two brushes, a pair of paperweights, the seal-paste box in cinnabar lacquer with
+// a seal beside it, and a tripod censer with a stick of incense burning
+function DeskThings() {
+  const smoke = useRef();
+  useFrame((_, dt) => {
+    smoke.current.rotation.y += Math.min(dt, 0.05) * 0.35;
+  });
+  const z = -0.33;
+  return (
+    <group>
+      <group position={[-0.98, 0, z + 0.03]}>
+        <Cyl r={0.062} r2={0.058} h={0.15} seg={20} m={M.huaDark} position-y={0.075} />
+        <Cyl r={0.064} h={0.012} seg={20} m={M.hua} position-y={0.006} />
+        <Cyl r={0.056} h={0.004} seg={20} m={M.ink} position-y={0.149} />
+        {[[0.018, 0.01, 0.24], [-0.02, 0.016, 0.27], [0.004, -0.022, 0.22]].map(([x, zz, l], i) => (
+          <Brush key={i} len={l} position={[x * 2.2, 0.06 + l + 0.03, zz * 2.2]} rotation={[Math.PI + zz * 2, 0, x * 2]} />
+        ))}
+      </group>
+      <group position={[-0.66, 0, z]} rotation-y={0.12}>
+        <Box s={[0.16, 0.032, 0.23]} m={M.duan} position-y={0.016} />
+        <Box s={[0.12, 0.002, 0.12]} m={M.duanLight} position={[0, 0.033, 0.035]} />
+        <Box s={[0.12, 0.002, 0.055]} m={M.inkPool} position={[0, 0.033, -0.07]} />
+        <group position={[0.02, 0.042, 0.03]} rotation={[0, 0.6, 0.12]}>
+          <Box s={[0.022, 0.015, 0.095]} m={M.ink} />
+          <Box s={[0.016, 0.016, 0.03]} m={M.gold} position-z={0.01} />
+        </group>
+      </group>
+      <group position={[-0.34, 0, z + 0.02]}>
+        <mesh geometry={GEO.ridge} material={M.zitan} />
+        {[-0.05, 0.05].map((x) => <Brush key={x} position={[x, 0.044, 0.1]} rotation={[-Math.PI / 2, 0, 0]} len={0.18} />)}
+      </group>
+      {[-0.025, 0.025].map((dz) => (
+        <group key={dz} position={[0.14, 0, z + 0.04 + dz]}>
+          <Box s={[0.28, 0.018, 0.03]} m={M.zitan} position-y={0.009} />
+          <Box s={[0.05, 0.008, 0.012]} m={M.brass} position-y={0.022} />
+        </group>
+      ))}
+      <group position={[0.55, 0, z + 0.01]}>
+        <Box s={[0.085, 0.03, 0.085]} m={M.lacquerRed} position-y={0.015} />
+        <Box s={[0.07, 0.002, 0.07]} m={M.cinnabar} position-y={0.031} />
+        <Box s={[0.09, 0.014, 0.09]} m={M.lacquerRed} position={[0.105, 0.007, 0.02]} rotation-y={0.35} />
+        <Box s={[0.024, 0.05, 0.024]} m={col("#c98d5a", 0.35)} position={[-0.075, 0.025, 0.04]} />
+        <mesh material={col("#c98d5a", 0.35)} position={[-0.075, 0.056, 0.04]}><sphereGeometry args={[0.012, 10, 8]} /></mesh>
+      </group>
+      <group position={[0.96, 0, z + 0.02]}>
+        {[0, 1, 2].map((i) => {
+          const a = (i / 3) * Math.PI * 2 + 0.5;
+          return <Cyl key={i} r={0.006} r2={0.004} h={0.02} seg={6} m={M.bronze} position={[Math.cos(a) * 0.03, 0.01, Math.sin(a) * 0.03]} />;
+        })}
+        <mesh geometry={GEO.censer} material={M.bronze} position-y={0.018} scale={0.7} />
+        {[-1, 1].map((s) => <Box key={s} s={[0.012, 0.026, 0.004]} m={M.bronze} position={[s * 0.043, 0.08, 0]} />)}
+        <Cyl r={0.042} h={0.002} seg={16} m={col("#cfc8bb", 0.95)} position-y={0.071} />
+        <Rod a={[0, 0.07, 0]} b={[0.004, 0.18, 0]} r={0.0014} m={col("#7a3b26", 0.9)} seg={4} />
+        <mesh material={M.joss} position={[0.004, 0.181, 0]}><sphereGeometry args={[0.0022, 6, 4]} /></mesh>
+        <mesh ref={smoke} geometry={GEO.smoke} position={[0.004, 0.183, 0]} raycast={() => null}>
+          <meshBasicMaterial color="#d9d4cc" transparent opacity={0.28} depthWrite={false} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -2064,6 +2389,7 @@ function Hall() {
       {/* the long table (翹頭案): everted flanges, pierced aprons with spandrels, end panels of fret, runners */}
       <group position={[HX, 0, TABLE_Z]}>
         <Box s={[2.5, 0.06, 0.48]} m={M.hua} position-y={TABLE_H - 0.03} />
+        <Rod a={[-1.25, TABLE_H - 0.058, 0.238]} b={[1.25, TABLE_H - 0.058, 0.238]} r={0.007} m={M.hua} seg={6} />
         {[-1, 1].map((s) => <mesh key={s} geometry={GEO.flange} material={M.hua} position={[s * 1.25, TABLE_H, 0]} scale-x={s} />)}
         <Box s={[2.42, 0.03, 0.44]} m={M.huaDark} position-y={TABLE_H - 0.075} />
         <mesh material={mats.apron} position={[0, TABLE_H - 0.15, 0.226]}>
@@ -2098,25 +2424,8 @@ function Hall() {
         </group>
       </group>
 
-      {/* the pair of 太師椅, a square table between with an orchid */}
-      {[-1, 1].map((s) => <TaiShiChair key={s} mats={mats} position={[HX + s * CHAIR_DX, 0, CHAIR_Z]} />)}
-      <group position={[HX, 0, CHAIR_Z - 0.1]}>
-        <Box s={[0.56, 0.04, 0.56]} m={M.hua} position-y={0.78} />
-        <Box s={[0.5, 0.03, 0.5]} m={M.zitan} position-y={0.745} />
-        <mesh material={mats.apron} position={[0, 0.68, 0.252]}>
-          <planeGeometry args={[0.44, 0.09]} />
-        </mesh>
-        {[-1, 1].map((sx) =>
-          [-1, 1].map((sz) => (
-            <group key={sx + "," + sz} position={[sx * 0.25, 0, sz * 0.25]}>
-              <Box s={[0.045, 0.73, 0.045]} m={M.hua} position-y={0.365} />
-              <Box s={[0.058, 0.035, 0.058]} m={M.hua} position={[sx * 0.006, 0.018, sz * 0.006]} />
-            </group>
-          ))
-        )}
-        <Box s={[0.5, 0.02, 0.5]} m={M.huaDark} position-y={0.14} />
-        <Orchid position-y={0.8} scale={1.15} />
-      </group>
+      {/* the writing desk on the hall's axis, the pair of 太師椅 flanking it */}
+      <StudyDesk mats={mats} spandrel={tex.spandrel} />
 
       {/* the 博古架 at either end, mirrored */}
       {[-1, 1].map((s) => <Shelf key={s} mats={mats} position={[HX + s * SHELF_DX, 0, z]} scale-x={-s} />)}
@@ -2241,12 +2550,17 @@ function Armillary() {
       }),
     []
   );
+  const { hot, bind } = useHotspot("languages"), halo = useRef();
   useFrame((_, dt) => {
     spin.current.rotation.y += Math.min(dt, 0.05) * 0.2;
+    easeTo(halo.current.material, hot.current ? 0.5 : 0, dt);
   });
   const Y0 = 1.15, RO = 0.72, RI = 0.62;
   return (
-    <group position={[G.x, 0, G.z]}>
+    <group position={[G.x, 0, G.z]} {...bind}>
+      <sprite ref={halo} position-y={Y0} scale={2.2} raycast={() => null}>
+        <spriteMaterial map={GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </sprite>
       {/* the cross base with cloud feet, four bronze pillars to the horizon ring, a column under the meridian */}
       <group rotation-y={Math.PI / 4}>
         {[0, Math.PI / 2].map((r) => <Box key={r} s={[1.36, 0.07, 0.11]} m={M.bronzeDark} position-y={0.07} rotation-y={r} />)}

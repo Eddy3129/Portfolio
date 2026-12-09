@@ -77,11 +77,11 @@ export default function StudioLabel() {
     <section className="studio" aria-label="About Eddy Lim, in the scholar’s study">
       {/* in the room, only a bar: the story is the scroll on the desk, rolled up until the visitor opens it */}
       {/* the story, laid out on the unrolled hand scroll: the rig pins this box onto the paper's text field
-          (CSS matrix3d) every frame; it reads from the right, as the scroll opened */}
+          (CSS matrix3d) every frame; it reads from the left, as the scroll opened */}
       {onDesk && rect && (
         <div className="desk-quad" data-screen-quad style={{ width: rect.width, height: rect.height }}>
-          {/* the wheel reads on: down moves leftward along the scroll, the way it unrolled */}
-          <div className="desk-text" style={{ fontSize: Math.max(12, Math.min(19, rect.height / 21)) }} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft -= e.deltaY; }}>
+          {/* the wheel reads on: down moves rightward along the scroll, the way it unrolled */}
+          <div className="desk-text" style={{ fontSize: Math.max(12, Math.min(19, rect.height / 21)) }} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
             <p className="desk-lede">{opening}</p>
             {rest.map((p, i) => <p key={i}>{withLinks(p)}</p>)}
           </div>
@@ -90,20 +90,22 @@ export default function StudioLabel() {
       {onDesk && (
         <nav className="studio-bar" aria-label="The story">
           <button className="studio-bar-read" onClick={() => pick("room")}>Roll it up</button>
-          <button className="hall-link" onClick={() => pick("tools")}>Toolkit</button>
-          <button className="hall-link" onClick={() => pick("languages")}>Languages</button>
-          <span className="hall-tip" aria-hidden="true">Scroll sideways to read on · Esc to roll up</span>
+          <span className="hall-tip" aria-hidden="true">Scroll to read on · Esc to roll up</span>
         </nav>
       )}
+      {/* in the room the study is explored by clicking it: the desk opens the story, the shelf the toolkit, the
+          sphere the languages; a quiet hint says so, and real buttons stay for keyboards and screen readers */}
       {!open && !onDesk && (
-        <nav className="studio-bar" aria-label="The study">
-          <span className="studio-bar-who"><b>Eddy Lim</b> <i>{profile.role}</i></span>
-          <span className="hall-sep" aria-hidden="true" />
-          <button className="studio-bar-read" onClick={() => pick("story")}>Read my story</button>
-          <button className="hall-link" onClick={() => pick("tools")}>Toolkit</button>
-          <button className="hall-link" onClick={() => pick("languages")}>Languages</button>
-          <span className="hall-tip" aria-hidden="true">or click the desk by the window</span>
-        </nav>
+        <>
+          {/* the shelf and the sphere stand off to the sides, out of this view, so they're named here as quiet links */}
+          <nav className="studio-hint" aria-label="The study">
+            <button className="sr-only" onClick={() => pick("story")}>Read my story</button>
+            <span aria-hidden="true">Click the desk to read my story</span>
+            <span className="studio-hint-sep" aria-hidden="true">·</span>
+            <button onClick={() => pick("tools")}>Toolkit</button>
+            <button onClick={() => pick("languages")}>Languages</button>
+          </nav>
+        </>
       )}
       {/* a hanging scroll (立軸): top rod on its cord, brocade mount with the two silk streamers, the rice-paper
           panel with the text, bottom roller with ivory knobs; it unrolls downward once the desk scroll is open */}
