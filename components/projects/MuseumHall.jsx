@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { entityOf, shortName } from "@/components/centre/exhibits";
 
 const no = (i) => `No. ${String(i + 1).padStart(2, "0")}`;
 const year = (d) => (d ? new Date(d).getFullYear() : "");
@@ -81,7 +82,7 @@ export default function MuseumHall({ projects = [] }) {
           {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
           {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
           {/* the board in the hall opens the details; this button is the same door for keyboards and screen readers */}
-          <button className="sr-only" aria-expanded={details} aria-controls="hall-drawer" onClick={() => setDetails((d) => !d)}>Details and photos</button>
+          <button className="sr-only" aria-expanded={details} aria-controls="hall-label" onClick={() => setDetails((d) => !d)}>Details and photos</button>
           <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit · scroll or pinch to zoom" : "Click the board for details"}</span>
         </nav>
       )}
@@ -99,39 +100,49 @@ export default function MuseumHall({ projects = [] }) {
         </button>
       )}
 
-      {/* the work's full label: what it is, what it's made of, and every photograph the project has */}
+      {/* the work's wall label, set like a museum's: a tombstone block of facts, the interpretation, the plates */}
       {here && details && (
-        <aside id="hall-drawer" className="hall-drawer" aria-label={`${here.title}: details`}>
-          <button className="hall-drawer-x" onClick={() => setDetails(false)} aria-label="Close details">×</button>
-          <p className="hall-kicker">{no(at)} · {year(here.date)}</p>
-          <h2 className="hall-drawer-title">{here.title}</h2>
-          {here.summary && <p className="hall-drawer-lede">{here.summary}</p>}
-          {here.tags?.length > 0 && (
-            <ul className="hall-tags">{here.tags.map((t) => <li key={t}>{t}</li>)}</ul>
-          )}
-          {photos.length > 0 && (
-            <div className="hall-gallery">
-              {photos.map((ph, i) => (
-                <button key={ph.id ?? ph.url} className="hall-thumb" onClick={() => setShown(i)} aria-label={`Open image ${i + 1} of ${photos.length}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={sized(ph.url, 480)} alt="" loading="lazy" />
-                </button>
-              ))}
+        <aside id="hall-label" className="hall-label" aria-label={`${here.title}: label`}>
+          <button className="hall-label-x" onClick={() => setDetails(false)} aria-label="Close the label">×</button>
+          <div className="hall-label-sheet">
+            <p className="hall-label-no">{no(at)}</p>
+            <h2 className="hall-label-title">{shortName(here.title)}</h2>
+            {shortName(here.title) !== here.title && <p className="hall-label-sub">{here.title.slice(shortName(here.title).length).replace(/^\s*[-–:]\s*/, "")}</p>}
+            <dl className="hall-label-facts">
+              <dt>Date</dt>
+              <dd>{here.date ? new Date(here.date).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "—"}</dd>
+              {entityOf(here.title) && (<><dt>Made for</dt><dd>{entityOf(here.title)}</dd></>)}
+              {here.stack?.length > 0 && (<><dt>Medium</dt><dd>{here.stack.join(", ")}</dd></>)}
+              {here.tags?.length > 0 && (<><dt>Notes</dt><dd>{here.tags.join(" · ")}</dd></>)}
+            </dl>
+            {here.summary && <p className="hall-label-lede">{here.summary}</p>}
+            <div className="hall-label-text">
+              {here.description && here.description.split(/\n\s*\n/).map((para, i) => <p key={i}>{para}</p>)}
             </div>
-          )}
-          {here.description && here.description.split(/\n\s*\n/).map((para, i) => <p key={i} className="hall-drawer-text">{para}</p>)}
-          {here.stack?.length > 0 && (
-            <>
-              <p className="hall-drawer-label">Medium</p>
-              <p className="hall-drawer-text">{here.stack.join(" · ")}</p>
-            </>
-          )}
-          {(here.demo || here.github) && (
-            <p className="hall-drawer-links">
-              {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
-              {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
-            </p>
-          )}
+            {photos.length > 0 && (
+              <>
+                <p className="hall-label-head">Plates</p>
+                <div className="hall-label-plates">
+                  {photos.map((ph, i) => (
+                    <figure key={ph.id ?? ph.url}>
+                      <button className="hall-plate" onClick={() => setShown(i)} aria-label={`Open plate ${i + 1} of ${photos.length}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={sized(ph.url, 560)} alt="" loading="lazy" />
+                      </button>
+                      <figcaption>Pl. {i + 1}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </>
+            )}
+            {(here.demo || here.github) && (
+              <p className="hall-label-links">
+                {here.demo && <a href={here.demo} target="_blank" rel="noopener noreferrer">See the work live ↗</a>}
+                {here.github && <a href={here.github} target="_blank" rel="noopener noreferrer">Read the source ↗</a>}
+              </p>
+            )}
+            <p className="hall-label-credit">The Eddy Lim Centre · Museum · {no(at)}</p>
+          </div>
         </aside>
       )}
 
@@ -145,7 +156,7 @@ export default function MuseumHall({ projects = [] }) {
               <button className="hall-lb-arrow" style={{ right: 16 }} aria-label="Next image" onClick={(e) => { e.stopPropagation(); setShown((shown + 1) % photos.length); }}>›</button>
             </>
           )}
-          <p className="hall-lb-count">{shown + 1} / {photos.length} · Esc to close</p>
+          <p className="hall-lb-count">{shortName(here.title)} · Plate {shown + 1} of {photos.length} · Esc to close</p>
         </div>
       )}
 
