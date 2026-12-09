@@ -1984,10 +1984,10 @@ canvas {
     right: 18px;
     bottom: 12px;
     width: auto;
-    height: 64svh;
+    height: 56svh;
   }
-  .scroll-body { padding: 70px 12px 36px; }
-  .scroll-ribbons i { height: 64px; }
+  .scroll-body { padding: 52px 12px 34px; }
+  .scroll-ribbons i { height: 46px; }
   .scroll-paper { padding: 24px 20px 20px; }
   .scroll .studio-tabs { margin: 18px -20px 0; padding: 10px 20px 8px; top: -24px; }
 }

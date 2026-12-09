@@ -1,12 +1,14 @@
 "use client";
 
-// The scholar's study (書房, about), after a Ming study: dark hardwood and warm plaster, an ice-crackle lattice
-// window on a painted garden, a carved 落地罩 round the back doorway, silk lanterns. Its parts are the about page:
-// the painting table under the 大展宏圖 scroll, with the method written out as a hand scroll and the four treasures
-// beside it (the story); the 博古架 curio shelf, its hanging tablets the tech stack, one lacquered bay per group (the
-// toolkit); the bronze armillary sphere by the window, its globe pinned with the spoken languages; the folding screen
-// of notes from Copenhagen; and the Teochew gongfu tea set, which brews a pot, slowly, on a loop. Every word on a
-// tablet, flag or slip comes from aboutData; the tea follows the Chaozhou standard's fourteen steps.
+// The scholar's study (書房, about), after a Qing hall: grey-green damask walls, dark red-brown hardwood, pierced
+// fretwork and brass, palace lanterns, a carved 落地罩 round the back doorway. The back wall is laid out as a 中堂,
+// strictly symmetric: the 大展宏圖 plaque above, an ink landscape (山水) hanging in the middle, Lin Zexu's couplet
+// either side, the long everted-flange table (翹頭案) below with its pairs of vases and cased books, two 太師椅 with a
+// square table between, and a 博古架 at each end. In front of it the Teochew gongfu tea set brews a pot, slowly, on a
+// loop (the story); the painting table under the lattice window holds the method as a hand scroll; the curio shelf on
+// the left wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere carries the spoken
+// languages; the folding screen, the notes from Copenhagen. Every word on a tablet, flag or slip comes from aboutData;
+// the tea follows the Chaozhou standard's fourteen steps.
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -19,7 +21,7 @@ const WX = R.x0 + 0.175; // inner face of the left wall
 const WZ = R.z0 + 0.175; // inner face of the back partition
 const RX = R.x1 - 0.175; // inner face of the right partition
 const FZ = R.z1 - 0.175; // inner face of the street sill
-const T = STUDIO.table, P = STUDIO.pegboard, G = STUDIO.globe, C = STUDIO.cork, TEA = STUDIO.tea;
+const T = STUDIO.table, P = STUDIO.pegboard, G = STUDIO.globe, C = STUDIO.cork, TEA = STUDIO.tea, HX = STUDIO.hall.x;
 const BEAM_Y = 4.3; // the lantern beam: nothing in the room stands above 4.4 m
 
 // ---- shared materials: the whole room costs a few dozen ----
@@ -27,9 +29,10 @@ const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial
 const CACHE = {};
 const col = (hex, r = 0.7) => (CACHE[hex + r] ??= S(hex, r));
 const M = {
-  hua: S("#8a5832", 0.42), // huanghuali: the tables, the chair, the shelf
-  huaDark: S("#5c381f", 0.5),
-  zitan: S("#2c1a14", 0.38), // zitan: posts, frames, the lattice
+  hua: S("#5a2a1d", 0.42), // hongmu (紅木), dark red-brown: the tables, chairs, shelves
+  huaDark: S("#3b1a12", 0.5),
+  zitan: S("#24130f", 0.38), // zitan (紫檀), near black: posts, frames, the lattice
+  brass: S("#b08a4e", 0.32, { metalness: 0.8 }), // the hardware: plates, pulls, corner mounts
   bronze: S("#9a7444", 0.34, { metalness: 0.75 }),
   bronzeDark: S("#5c4529", 0.45, { metalness: 0.6 }),
   patina: S("#6b8a76", 0.6, { metalness: 0.2 }),
@@ -41,7 +44,11 @@ const M = {
   zhuni: S("#a8482c", 0.48), // Chaozhou red clay: the pot
   zhuniIn: S("#a8482c", 0.48, { side: THREE.DoubleSide }),
   stove: S("#b55a3d", 0.85), // the red clay stove
+  stoveDark: S("#6e2f1f", 0.9),
+  tile: S("#5d4a40", 0.9),
   kettle: S("#6e3424", 0.55), // the sand kettle
+  kettleIn: S("#6e3424", 0.55, { side: THREE.DoubleSide }),
+  cup: S("#f6f3ec", 0.12, { side: THREE.DoubleSide }), // eggshell porcelain
   ink: S("#1a1715", 0.35),
   inkPool: S("#0b0a0a", 0.06),
   duan: S("#3e3036", 0.55), // Duan stone, purple-black
@@ -109,8 +116,8 @@ function paintWith(srcs, w, h, draw) {
 }
 const SANS = "ui-sans-serif, system-ui, -apple-system, Helvetica, Arial, sans-serif";
 const SERIF = "Baskerville, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
-const BRUSH = '"Xingkai SC", "STXingkai", "Kaiti SC", "STKaiti", "KaiTi", serif'; // running script, for the brushwork
-const KAI = '"Kaiti SC", "STKaiti", "KaiTi", "Songti SC", serif';
+const BRUSH = '"Xingkai TC", "Xingkai SC", "STXingkai", "Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", serif'; // running script
+const KAI = '"Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", "Songti TC", "Songti SC", serif';
 // write text no wider than maxW, shrinking the type until it fits
 function fitText(g, text, x, y, maxW, size, weight = 600, family = SANS) {
   let s = size;
@@ -202,33 +209,483 @@ function seal(g, x, y, w, h, chars, white = true) {
   g.restore();
 }
 
-// ---- the calligraphy: 大展宏圖, a horizontal piece in a two-colour mount, read right to left ----
-function calligraphy() {
-  return paint(2400, 860, (g, w, h) => {
-    brocade(g, 0, 0, w, h, "#3d585e", "rgba(214,192,140,0.2)");
-    const b1 = 74, b2 = 20;
-    brocade(g, b1, b1, w - 2 * b1, h - 2 * b1, "#c9b37c", "rgba(150,120,60,0.18)", 14);
-    const px = b1 + b2, py = b1 + b2, pw = w - 2 * px, ph = h - 2 * py;
-    ricePaper(g, px, py, pw, ph, "#e8d8b5", 3);
-    // the four characters from the right: 大 展 宏 圖
+// one character, boldly brushed: the glyph filled and then stroked again in the same ink with a fat round pen (about
+// a tenth of the type size, so every stroke is several times the font's own weight), then a few dry-brush streaks
+// (飛白) scraped out where the brush ran short of ink
+function brushChar(g, ch, x, y, fs, ink, seed, weight = 0.11, dry = 1) {
+  const s = Math.ceil(fs * 1.45), c = document.createElement("canvas");
+  c.width = c.height = s;
+  const k = c.getContext("2d");
+  k.font = `${fs}px ${BRUSH}`;
+  k.textAlign = "center";
+  k.textBaseline = "middle";
+  k.fillStyle = k.strokeStyle = ink;
+  k.lineJoin = k.lineCap = "round";
+  k.lineWidth = fs * weight;
+  k.fillText(ch, s / 2, s / 2);
+  k.strokeText(ch, s / 2, s / 2);
+  k.globalCompositeOperation = "destination-out";
+  k.lineCap = "butt";
+  for (let i = 0; i < 7 * dry; i++) {
+    const q = seed * 31 + i * 7, a = -0.5 + (rand(q) - 0.5) * 0.5, cx = s * (0.22 + rand(q + 1) * 0.56), cy = s * (0.22 + rand(q + 2) * 0.56), L = fs * (0.12 + rand(q + 3) * 0.2);
+    for (let j = 0; j < 4; j++) {
+      k.globalAlpha = 0.25 + rand(q + j + 4) * 0.45;
+      k.lineWidth = 1 + rand(q + j + 9) * fs * 0.008;
+      const o = (j - 1.5) * fs * 0.014;
+      k.beginPath();
+      k.moveTo(cx - Math.cos(a) * L - Math.sin(a) * o, cy - Math.sin(a) * L + Math.cos(a) * o);
+      k.lineTo(cx + Math.cos(a) * L * (0.5 + rand(q + j)) - Math.sin(a) * o, cy + Math.sin(a) * L + Math.cos(a) * o);
+      k.stroke();
+    }
+  }
+  g.drawImage(c, x - s / 2, y - s / 2);
+}
+
+// ---- the plaque: 大展宏圖 on old paper in a carved frame, read right to left, the traditional 圖 ----
+function plaqueTexture() {
+  return paint(2400, 760, (g, w, h) => {
+    brocade(g, 0, 0, w, h, "#7c6a44", "rgba(40,28,12,0.25)", 16);
+    const px = 34, py = 34, pw = w - 68, ph = h - 68;
+    ricePaper(g, px, py, pw, ph, "#e2cfa4", 3);
+    // a faint tea-stain of age toward the edges
+    const vg = g.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.6);
+    vg.addColorStop(0, "rgba(120,80,30,0)");
+    vg.addColorStop(1, "rgba(120,80,30,0.22)");
+    g.fillStyle = vg;
+    g.fillRect(px, py, pw, ph);
+    // the pen's weight eases off as the character gets denser, so 圖 keeps its counters open
+    const fs = 430, step = 492, right = w - 250, weight = [0.13, 0.1, 0.1, 0.06];
+    ["大", "展", "宏", "圖"].forEach((c, i) => brushChar(g, c, right - step / 2 - i * step + (rand(i) - 0.5) * 20, h / 2 + 8 + (rand(i + 4) - 0.5) * 28, fs, "#120e0b", i + 1, weight[i]));
+    // the leisure seal opens the piece at the right; the date and the name seals close it at the left
+    seal(g, w - 120, 150, 66, 124, "長樂", false);
+    g.fillStyle = "#1a1410";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = "#15110e";
-    const fs = 450, right = px + pw - 210, step = 445;
-    g.font = `${fs}px ${BRUSH}`;
-    ["大", "展", "宏", "圖"].forEach((c, i) => {
+    g.font = `58px ${BRUSH}`;
+    "丙午冬月林書".split("").forEach((c, i) => g.fillText(c, 140, 110 + i * 64));
+    seal(g, 140, 540, 88, 88, "林印");
+    seal(g, 140, 650, 70, 70, "宏", false);
+  });
+}
+
+// ---- the couplet (對聯): Lin Zexu's lines in gold on red paper flecked with gold (灑金), read top to bottom ----
+const COUPLET = { right: "海納百川有容乃大", left: "壁立千仞無欲則剛" }; // 上聯 hangs at the right, 下聯 at the left
+function coupletTexture(side) {
+  return paint(320, 2240, (g, w, h) => {
+    brocade(g, 0, 0, w, h, "#3e2a1e", "rgba(200,160,90,0.16)", 14);
+    const px = 20, py = 150, pw = w - 40, ph = h - 260;
+    g.fillStyle = "#6d1d15";
+    g.fillRect(px, py, pw, ph);
+    for (let i = 0; i < 900; i++) {
+      const k = side.length * 1000 + i;
+      g.fillStyle = `rgba(${rand(k) > 0.3 ? "222,180,90" : "90,20,12"},${0.25 + rand(k + 1) * 0.5})`;
+      g.fillRect(px + rand(k + 2) * pw, py + rand(k + 3) * ph, 1 + rand(k + 4) * 5, 1 + rand(k + 5) * 4);
+    }
+    const text = COUPLET[side], fs = 196, step = (ph - 120) / 8;
+    [...text].forEach((c, i) => {
       g.save();
-      g.shadowColor = "rgba(20,14,10,0.4)";
-      g.shadowBlur = 5;
-      g.fillText(c, right - step / 2 - i * step + (rand(i) - 0.5) * 18, py + ph / 2 + 10 + (rand(i + 4) - 0.5) * 30);
+      g.shadowColor = "rgba(40,8,4,0.55)";
+      g.shadowBlur = 6;
+      brushChar(g, c, w / 2 + (rand(i + side.length) - 0.5) * 8, py + 70 + step * (i + 0.5), fs, "#d9b35a", i + (side === "left" ? 20 : 0), 0.1, 0.6);
       g.restore();
     });
-    // the leisure seal opens the piece at the right; the date and the name seal close it at the left
-    seal(g, px + pw - 92, py + 140, 62, 118, "長樂", false);
-    g.font = `64px ${BRUSH}`;
-    "丙午冬月".split("").forEach((c, i) => g.fillText(c, px + 118, py + 120 + i * 70));
-    seal(g, px + 118, py + 470, 96, 96, "林印");
-    seal(g, px + 118, py + 584, 78, 78, "宏", false);
+    g.fillStyle = "#d9b35a";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `26px ${KAI}`;
+    // the 上聯 names the lines' author at its head; the 下聯 is signed at its foot, with the name seals
+    if (side === "right") [..."林文忠公句"].forEach((c, i) => g.fillText(c, w - 36, py + 34 + i * 28));
+    else {
+      [..."後學林書"].forEach((c, i) => g.fillText(c, 36, py + ph - 230 + i * 28));
+      seal(g, 36, py + ph - 92, 34, 34, "林");
+      seal(g, 36, py + ph - 50, 30, 30, "宏", false);
+    }
+  });
+}
+
+// ---- the 中堂: an ink landscape (山水) on old silk, mounted with a tall heaven band and two 驚燕 ribbons ----
+const INK = (a) => `rgba(24,24,22,${a})`;
+// a range of peaks: the ridge is the highest of several pointed humps, roughened; filled in ink graded from the
+// crest down into a band of blank mist, worked over with hemp-fibre texture strokes (披麻皴) and moss dots (苔點)
+function range(g, x0, x1, base, peaks, seed, o = {}) {
+  const { ink = 0.5, cun = 1, tint = null, mist = 90, dots = 1 } = o;
+  const top = (x) => {
+    let hh = 0;
+    for (const [px, ph, half] of peaks) hh = Math.max(hh, ph * Math.pow(Math.max(0, 1 - Math.abs(x - px) / half), 1.25));
+    return base - hh * (1 + 0.07 * Math.sin(x * 0.07 + seed) + 0.05 * Math.sin(x * 0.19 + seed * 3) + 0.03 * Math.sin(x * 0.5 + seed));
+  };
+  const hi = Math.min(...peaks.map(([, ph]) => base - ph));
+  const path = () => {
+    g.beginPath();
+    g.moveTo(x0, base + mist);
+    for (let x = x0; x <= x1; x += 3) g.lineTo(x, top(x));
+    g.lineTo(x1, base + mist);
+    g.closePath();
+  };
+  const gr = g.createLinearGradient(0, hi, 0, base + mist);
+  gr.addColorStop(0, INK(ink * 0.55));
+  gr.addColorStop(0.55, INK(ink * 0.3));
+  gr.addColorStop(1, INK(0));
+  path();
+  g.fillStyle = gr;
+  g.fill();
+  if (tint) {
+    const tg = g.createLinearGradient(0, hi, 0, base + mist);
+    tg.addColorStop(0, tint);
+    tg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = tg;
+    g.fill();
+  }
+  g.save();
+  path();
+  g.clip();
+  g.lineCap = "round";
+  const n = Math.round(((x1 - x0) * (base - hi)) / 260 * cun);
+  for (let i = 0; i < n; i++) {
+    const k = seed * 1000 + i, x = x0 + rand(k) * (x1 - x0), t = top(x), d = Math.pow(rand(k + 1), 1.6), y = t + d * (base + mist * 0.4 - t);
+    const slope = (top(x + 4) - top(x - 4)) / 8, L = 14 + rand(k + 2) * 36, dir = slope > 0 ? 1 : -1;
+    g.strokeStyle = INK(ink * (0.85 - d * 0.75) * (0.5 + rand(k + 3) * 0.5));
+    g.lineWidth = 1 + rand(k + 4) * 2.4;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + dir * L * 0.15, y + L * 0.5, x + dir * L * 0.35 * Math.abs(slope) + (rand(k + 5) - 0.5) * 6, y + L);
+    g.stroke();
+  }
+  g.restore();
+  // the ridge line, dry and broken, heavier on the near ranges
+  g.lineCap = "round";
+  for (let x = x0; x < x1; x += 7) {
+    const k = seed * 77 + x;
+    if (rand(k) < 0.12) continue;
+    g.strokeStyle = INK(ink * (0.6 + rand(k + 1) * 0.4));
+    g.lineWidth = 1.5 + rand(k + 2) * 3.5 * ink;
+    g.beginPath();
+    g.moveTo(x, top(x) + 1);
+    g.lineTo(x + 8, top(x + 8) + 1);
+    g.stroke();
+  }
+  // moss dots along the crests
+  for (let i = 0; i < 70 * dots; i++) {
+    const k = seed * 313 + i, x = x0 + rand(k) * (x1 - x0), y = top(x) + rand(k + 1) * 10;
+    if (base - top(x) < 20) continue;
+    g.fillStyle = INK(ink * (0.7 + rand(k + 2) * 0.3));
+    g.beginPath();
+    g.ellipse(x, y, 2 + rand(k + 3) * 3.5, 1.5 + rand(k + 4) * 2, rand(k + 5), 0, 7);
+    g.fill();
+  }
+  return top;
+}
+// a pine: a leaning trunk with scaly bark, crooked boughs ending in fans of needles
+function pine(g, x, y, h, lean, seed) {
+  const pt = (u) => [x + lean * h * u * u + Math.sin(u * 5 + seed) * h * 0.03, y - h * u];
+  g.lineCap = "round";
+  for (let i = 0; i < 24; i++) {
+    const u0 = i / 24, u1 = (i + 1) / 24, [ax, ay] = pt(u0), [bx, by] = pt(u1);
+    g.strokeStyle = INK(0.85);
+    g.lineWidth = 12 * (1 - u0 * 0.7) * (h / 400);
+    g.beginPath();
+    g.moveTo(ax, ay);
+    g.lineTo(bx, by);
+    g.stroke();
+  }
+  g.strokeStyle = "rgba(216,199,159,0.6)";
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 18; i++) {
+    const [bx, by] = pt(0.05 + rand(seed + i) * 0.8);
+    g.beginPath();
+    g.ellipse(bx, by, 3, 2, 0, 0, 7);
+    g.stroke();
+  }
+  for (let b = 0; b < 6; b++) {
+    const k = seed * 17 + b, u = 0.45 + b * 0.1, [bx, by] = pt(u), side = b % 2 ? 1 : -1, len = h * (0.22 + rand(k) * 0.16) * (1.1 - u * 0.5);
+    const ex = bx + side * len, ey = by - len * 0.12 + (rand(k + 1) - 0.5) * 20;
+    g.strokeStyle = INK(0.8);
+    g.lineWidth = 4 * (h / 400);
+    g.beginPath();
+    g.moveTo(bx, by);
+    g.quadraticCurveTo((bx + ex) / 2, by + 10, ex, ey);
+    g.stroke();
+    // needle fans: a soft green wash under, then the dark radiating strokes
+    for (let c = 0; c < 4; c++) {
+      const cx = bx + (ex - bx) * (0.35 + c * 0.22), cy = by + (ey - by) * (0.35 + c * 0.22) - 4, r = h * 0.07;
+      g.fillStyle = "rgba(70,95,70,0.22)";
+      g.beginPath();
+      g.ellipse(cx, cy - r * 0.2, r * 1.2, r * 0.55, 0, 0, 7);
+      g.fill();
+      g.strokeStyle = INK(0.75);
+      g.lineWidth = 1.3;
+      for (let n = 0; n < 15; n++) {
+        const a = Math.PI + (n / 14) * Math.PI;
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.55);
+        g.stroke();
+      }
+    }
+  }
+}
+function shanshui() {
+  const W = 1024, H = 2560;
+  return paint(W, H, (g) => {
+    brocade(g, 0, 0, W, H, "#8f9a8e", "rgba(236,232,214,0.2)", 26);
+    // the 驚燕 ribbons hang from the heaven band
+    for (const x of [W * 0.37, W * 0.63]) {
+      g.fillStyle = "#b9ad8a";
+      g.fillRect(x - 15, 0, 30, 400);
+      g.fillStyle = "rgba(60,48,28,0.4)";
+      g.fillRect(x - 15, 0, 2, 400);
+      g.fillRect(x + 13, 0, 2, 400);
+    }
+    const px = 96, py = 500, pw = W - 2 * px, ph = 1820;
+    brocade(g, px - 30, py - 64, pw + 60, 64, "#b89c60", "rgba(110,80,36,0.28)", 14);
+    brocade(g, px - 30, py + ph, pw + 60, 54, "#b89c60", "rgba(110,80,36,0.28)", 14);
+    g.fillStyle = "#c2ad7c";
+    g.fillRect(px - 30, py, 30, ph);
+    g.fillRect(px + pw, py, 30, ph);
+    ricePaper(g, px, py, pw, ph, "#d6c49a", 61);
+    g.save();
+    g.beginPath();
+    g.rect(px, py, pw, ph);
+    g.clip();
+    g.translate(px, py);
+    const w = pw;
+    // far: the master peak and its attendants in pale ink with an indigo wash, mist below
+    range(g, 0, w, 560, [[w * 0.6, 470, w * 0.3], [w * 0.36, 300, w * 0.22], [w * 0.86, 330, w * 0.2], [w * 0.12, 190, w * 0.18]], 3, { ink: 0.4, tint: "rgba(60,90,112,0.22)", mist: 110, cun: 0.9 });
+    // middle: cliffs either side of a gorge; the waterfall drops between them
+    const mid = range(g, 0, w * 0.6, 1080, [[w * 0.22, 420, w * 0.26], [w * 0.46, 330, w * 0.16]], 9, { ink: 0.7, tint: "rgba(150,100,55,0.16)", mist: 100, cun: 1.3 });
+    range(g, w * 0.66, w, 1100, [[w * 0.84, 470, w * 0.2], [w * 0.72, 300, w * 0.1]], 13, { ink: 0.62, tint: "rgba(150,100,55,0.12)", mist: 100, cun: 1.2 });
+    // the waterfall: blank paper between the cliffs, a few falling lines, spray at its foot
+    g.strokeStyle = INK(0.18);
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) {
+      const x = w * 0.615 + i * 5;
+      g.beginPath();
+      g.moveTo(x, 720 + i * 6);
+      g.lineTo(x + (rand(i) - 0.5) * 6, 1060);
+      g.stroke();
+    }
+    const spray = g.createRadialGradient(w * 0.63, 1090, 4, w * 0.63, 1090, 90);
+    spray.addColorStop(0, "rgba(236,226,200,0.9)");
+    spray.addColorStop(1, "rgba(236,226,200,0)");
+    g.fillStyle = spray;
+    g.fillRect(w * 0.63 - 90, 1000, 180, 180);
+    // a pavilion on the left cliff's ledge, among pines
+    const lx = w * 0.2, ly = mid(w * 0.2) + 150;
+    g.fillStyle = INK(0.85);
+    g.fillRect(lx - 26, ly - 3, 52, 5);
+    for (const dx of [-18, -6, 6, 18]) g.fillRect(lx + dx - 1.5, ly - 30, 3, 28);
+    g.beginPath();
+    g.moveTo(lx - 40, ly - 30);
+    g.quadraticCurveTo(lx - 20, ly - 34, lx, ly - 56);
+    g.quadraticCurveTo(lx + 20, ly - 34, lx + 40, ly - 30);
+    g.quadraticCurveTo(lx + 44, ly - 38, lx + 46, ly - 40);
+    g.lineTo(lx - 46, ly - 40);
+    g.quadraticCurveTo(lx - 44, ly - 38, lx - 40, ly - 30);
+    g.fill();
+    pine(g, lx + 60, ly + 10, 150, 0.15, 5);
+    pine(g, lx - 70, ly + 20, 120, -0.2, 8);
+    // near: the foreground boulders with big pines, the river and a boat
+    const near = range(g, 0, w * 0.55, 1640, [[w * 0.16, 330, w * 0.3], [w * 0.4, 200, w * 0.16]], 21, { ink: 0.85, tint: "rgba(160,105,55,0.2)", mist: 60, cun: 1.6, dots: 1.5 });
+    range(g, w * 0.7, w, 1760, [[w * 0.92, 170, w * 0.24]], 27, { ink: 0.8, tint: "rgba(160,105,55,0.18)", mist: 40, cun: 1.4 });
+    pine(g, w * 0.14, near(w * 0.14) + 30, 520, 0.18, 11);
+    pine(g, w * 0.3, near(w * 0.3) + 40, 420, 0.3, 14);
+    pine(g, w * 0.06, near(w * 0.06) + 40, 300, -0.25, 17);
+    // the river: a few long faint ripple strokes
+    g.strokeStyle = INK(0.14);
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 16; i++) {
+      const y = 1450 + i * 24, x = w * 0.45 + rand(i) * w * 0.3;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + 40, y - 3, x + 70 + rand(i + 3) * 60, y);
+      g.stroke();
+    }
+    // the boat, a fisherman under a reed hat, his pole
+    const bx = w * 0.64, by = 1560;
+    g.fillStyle = INK(0.85);
+    g.beginPath();
+    g.moveTo(bx - 60, by - 8);
+    g.quadraticCurveTo(bx, by + 16, bx + 62, by - 10);
+    g.quadraticCurveTo(bx, by + 2, bx - 60, by - 8);
+    g.fill();
+    g.beginPath();
+    g.ellipse(bx + 10, by - 18, 9, 11, 0, 0, 7);
+    g.fill();
+    g.beginPath();
+    g.moveTo(bx - 4, by - 26);
+    g.lineTo(bx + 10, by - 36);
+    g.lineTo(bx + 24, by - 26);
+    g.fill();
+    g.strokeStyle = INK(0.8);
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(bx + 22, by - 30);
+    g.lineTo(bx - 50, by + 40);
+    g.stroke();
+    g.restore();
+    // the title and signature at the top right, the seals; a collector's seal at the bottom left
+    g.fillStyle = "#1c1612";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    [..."溪山清遠"].forEach((c, i) => brushChar(g, c, px + pw - 60, py + 90 + i * 74, 62, "#1c1612", 40 + i, 0.06, 0));
+    g.font = `34px ${KAI}`;
+    [..."丙午冬林宏寫"].forEach((c, i) => g.fillText(c, px + pw - 120, py + 80 + i * 40));
+    seal(g, px + pw - 120, py + 340, 40, 40, "林");
+    seal(g, px + pw - 120, py + 392, 36, 36, "宏", false);
+    seal(g, px + 60, py + ph - 70, 58, 58, "雅玩");
+  });
+}
+
+// ---- the walls: grey-green silk damask, an ogee lattice with a peony medallion in each cell, tone on tone ----
+function damaskTexture() {
+  return paint(512, 512, (g, w, h) => {
+    g.fillStyle = "#5c6658";
+    g.fillRect(0, 0, w, h);
+    const cell = 256;
+    for (let cy = 0; cy <= h; cy += cell)
+      for (let cx = 0; cx <= w; cx += cell)
+        for (const [ox, oy] of [[0, 0], [cell / 2, cell / 2]]) {
+          const x = cx + ox, y = cy + oy;
+          // the ogee frame
+          g.strokeStyle = "rgba(196,206,180,0.16)";
+          g.lineWidth = 5;
+          g.beginPath();
+          g.moveTo(x, y - cell / 2);
+          g.bezierCurveTo(x + cell * 0.36, y - cell * 0.3, x + cell * 0.14, y - cell * 0.05, x + cell / 2, y);
+          g.moveTo(x, y - cell / 2);
+          g.bezierCurveTo(x - cell * 0.36, y - cell * 0.3, x - cell * 0.14, y - cell * 0.05, x - cell / 2, y);
+          g.stroke();
+          // the medallion: eight petals round a heart, leaves at the quarters
+          g.fillStyle = "rgba(200,210,186,0.13)";
+          for (let p = 0; p < 8; p++) {
+            const a = (p / 8) * Math.PI * 2;
+            g.beginPath();
+            g.ellipse(x + Math.cos(a) * 22, y + Math.sin(a) * 22, 20, 9, a, 0, 7);
+            g.fill();
+          }
+          g.fillStyle = "rgba(30,38,30,0.16)";
+          g.beginPath();
+          g.arc(x, y, 12, 0, 7);
+          g.fill();
+          for (let p = 0; p < 4; p++) {
+            const a = (p / 4) * Math.PI * 2 + Math.PI / 4;
+            g.save();
+            g.translate(x + Math.cos(a) * 62, y + Math.sin(a) * 62);
+            g.rotate(a);
+            g.fillStyle = "rgba(196,206,180,0.1)";
+            g.beginPath();
+            g.moveTo(-26, 0);
+            g.quadraticCurveTo(0, -16, 26, 0);
+            g.quadraticCurveTo(0, 16, -26, 0);
+            g.fill();
+            g.restore();
+          }
+        }
+    // the weave and its wear
+    for (let i = 0; i < 4000; i++) {
+      g.fillStyle = rand(i) > 0.5 ? `rgba(230,236,220,${rand(i + 1) * 0.05})` : `rgba(10,14,10,${rand(i + 2) * 0.07})`;
+      g.fillRect(rand(i + 3) * w, rand(i + 4) * h, 1 + rand(i + 5) * 10, 1);
+    }
+  });
+}
+
+// ---- blue-and-white porcelain: bands of key fret and lappets round a lotus scroll; one map for every lathe vessel
+function blueWhiteTexture() {
+  return paint(512, 512, (g, w, h) => {
+    g.fillStyle = "#eef0ea";
+    g.fillRect(0, 0, w, h);
+    const blue = (a) => `rgba(34,62,128,${a})`;
+    // the bands: v runs foot (bottom of the canvas) to lip (top)
+    for (const [y, t] of [[h * 0.9, 10], [h * 0.12, 8], [h * 0.3, 4], [h * 0.75, 4]]) {
+      g.fillStyle = blue(0.85);
+      g.fillRect(0, y, w, t);
+    }
+    // lappets above the foot
+    g.fillStyle = blue(0.55);
+    for (let x = 0; x < w; x += 32) {
+      g.beginPath();
+      g.moveTo(x, h * 0.9);
+      g.lineTo(x + 16, h * 0.8);
+      g.lineTo(x + 32, h * 0.9);
+      g.fill();
+    }
+    // the lotus scroll round the belly
+    g.strokeStyle = blue(0.75);
+    g.lineWidth = 4;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 4) g.lineTo(x, h * 0.52 + Math.sin((x / w) * Math.PI * 6) * 40);
+    g.stroke();
+    for (let i = 0; i < 6; i++) {
+      const x = (i + 0.25) * (w / 6), y = h * 0.52 + Math.sin(((x / w) * Math.PI * 6)) * 40 - 24;
+      g.fillStyle = blue(0.7);
+      for (let p = 0; p < 5; p++) {
+        g.beginPath();
+        g.ellipse(x + (p - 2) * 8, y - Math.abs(p - 2) * -4, 7, 18, (p - 2) * 0.35, 0, 7);
+        g.fill();
+      }
+      g.fillStyle = blue(0.45);
+      g.beginPath();
+      g.ellipse(x + 30, y + 52, 16, 7, 0.5, 0, 7);
+      g.fill();
+    }
+    // a key fret round the shoulder
+    g.strokeStyle = blue(0.8);
+    g.lineWidth = 3;
+    for (let x = 0; x < w; x += 24) g.strokeRect(x + 4, h * 0.17, 14, 14);
+  });
+}
+
+// ---- pierced fretwork: a band of 回 key-fret spirals, cut through (the alpha test drops the gaps) ----
+function huiBand(w, h, color = "#3a1a12") {
+  return paint(w, h, (g) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = color;
+    g.lineCap = "square";
+    const m = h * 0.12, s = h - 2 * m, lw = s / 9;
+    g.lineWidth = lw * 1.4;
+    g.strokeRect(lw, lw, w - 2 * lw, h - 2 * lw);
+    g.lineWidth = lw;
+    for (let x = m; x + s <= w - m + 1; x += s + lw * 1.5) {
+      const p = [[0, 1], [0, 0], [1, 0], [1, 0.75], [0.25, 0.75], [0.25, 0.25], [0.75, 0.25], [0.75, 0.5], [0.5, 0.5]];
+      g.beginPath();
+      p.forEach(([u, v], i) => (i ? g.lineTo(x + u * s, m + v * s) : g.moveTo(x + u * s, m + v * s)));
+      g.lineTo(x + s + lw * 1.5, m + s);
+      g.stroke();
+    }
+  });
+}
+// a carved panel: a moulded frame round a field with a round medallion of a 壽 and cloud scrolls (a map, not cut)
+function carvedPanel(w, h, wood = "#4a2016", mark = true) {
+  return paint(w, h, (g) => {
+    g.fillStyle = wood;
+    g.fillRect(0, 0, w, h);
+    const dark = "rgba(12,4,2,0.55)", light = "rgba(255,190,140,0.14)", b = Math.min(w, h) * 0.08;
+    g.lineWidth = b * 0.35;
+    g.strokeStyle = dark;
+    g.strokeRect(b, b, w - 2 * b, h - 2 * b);
+    g.strokeStyle = light;
+    g.strokeRect(b + g.lineWidth, b + g.lineWidth, w - 2 * b - 2 * g.lineWidth, h - 2 * b - 2 * g.lineWidth);
+    const r = Math.min(w, h) * 0.28, cx = w / 2, cy = h * 0.4;
+    g.lineWidth = r * 0.1;
+    g.strokeStyle = dark;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, 7);
+    g.stroke();
+    g.fillStyle = dark;
+    g.font = `${r * 1.2}px ${KAI}`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    if (mark) g.fillText("壽", cx, cy + r * 0.05);
+    g.strokeStyle = light;
+    g.lineWidth = r * 0.05;
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(cx + s * r * 0.6, h * 0.78, r * 0.28, 0, Math.PI * 1.5);
+      g.stroke();
+      g.beginPath();
+      g.arc(cx + s * r * 0.25, h * 0.84, r * 0.18, Math.PI, Math.PI * 2.6);
+      g.stroke();
+    }
   });
 }
 
@@ -328,6 +785,37 @@ const Cyl = ({ r, r2 = r, h, seg = 20, open = false, m, ...p }) => (
   </mesh>
 );
 const lathe = (pts, seg = 32) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+// a smooth run of a profile through its control points (Catmull-Rom), to splice between the hard edges
+const smooth = (pts, n = 5) => new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints((pts.length - 1) * n).map((v) => [v.x, v.y]);
+// a ball on the axis, from where it meets a stem of radius r0 up to its crown (for knobs)
+const knob = (cy, R, r0) => {
+  const a0 = -Math.acos(Math.min(1, r0 / R)), out = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = a0 + (i / 8) * (Math.PI / 2 - a0);
+    out.push([Math.max(0.0001, R * Math.cos(a)), cy + R * Math.sin(a)]);
+  }
+  return [...out, [0, cy + R]];
+};
+// a tube along a curve whose radius runs r(u) from root to tip: spouts and handles
+function taperTube(pts, r, seg = 18, rad = 12) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, 1, rad, false), p = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    curve.getPointAt(i / seg, c);
+    for (let j = 0; j <= rad; j++) {
+      const k = i * (rad + 1) + j;
+      v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r(i / seg)).add(c);
+      p.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// where a tube ends and which way it points: for the lip ring at a spout's tip
+function tipFrame(pts) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  return { pos: curve.getPointAt(1).toArray(), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), curve.getTangentAt(1)) };
+}
 // a brush: bamboo shaft, a horn collar, the hair tip (at the origin, pointing -y)
 function Brush({ len = 0.22, ...p }) {
   return (
@@ -350,34 +838,59 @@ const GEO = {
     g.translate(0, 0, -0.013);
     return g;
   })(),
-  qin: (() => {
-    // the guqin from above: head (right) with its shoulders, the waist notches, a narrower tail
-    const half = [[-0.6, 0.074], [-0.06, 0.084], [-0.03, 0.074], [0.06, 0.09], [0.4, 0.104], [0.43, 0.088], [0.47, 0.1], [0.6, 0.1]];
-    const s = new THREE.Shape();
-    s.moveTo(-0.6, -0.074);
-    half.forEach(([x, y]) => s.lineTo(x, y));
-    [...half].reverse().forEach(([x, y]) => s.lineTo(x, -y));
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.032, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.012, bevelSegments: 3 });
-    g.rotateX(-Math.PI / 2);
+  // the tea vessels, turned from the profiles of the Society's figure (ccs-gongfu-tea.html), life size in metres:
+  // the red clay stove: a foot band, the waisted body, a rolled rim, the fire bowl sunk in the top
+  stove: lathe([[0, 0], [0.07, 0], [0.072, 0.004], [0.072, 0.012], [0.067, 0.016], ...smooth([[0.064, 0.03], [0.061, 0.07], [0.061, 0.12], [0.064, 0.15]]), [0.069, 0.156], [0.071, 0.161], [0.071, 0.168], [0.066, 0.172], [0.056, 0.172], [0.05, 0.166], [0.046, 0.13], [0, 0.128]], 40),
+  // the sand kettle: a foot ring, the broad flattened belly, the gallery the lid drops into
+  kettle: lathe([[0, 0.0023], [0.026, 0.0023], [0.0275, 0], [0.0289, 0.0005], [0.0294, 0.0023], ...smooth([[0.0328, 0.0027], [0.0437, 0.007], [0.0546, 0.0156], [0.0608, 0.0265], [0.0616, 0.0359], [0.0585, 0.0452], [0.0491, 0.0546], [0.039, 0.0616], [0.0328, 0.0655]]), [0.0339, 0.0657], [0.0339, 0.0702], [0.0281, 0.0702], [0.0281, 0.066], [0, 0.066]], 40),
+  kettleLid: lathe([[0, 0.0675], [0.0274, 0.0675], [0.0276, 0.0698], [0.0304, 0.0698], [0.0304, 0.0722], ...smooth([[0.0273, 0.0737], [0.0203, 0.0772], [0.0117, 0.0803], [0.0047, 0.0815]]), [0.0035, 0.0816], ...knob(0.0889, 0.0066, 0.0035)], 32),
+  // the Mengchen pot: foot ring, a round belly, the shoulder, the raised gallery; hollow, so the leaves show
+  pot: lathe([[0, 0.003], [0.0168, 0.003], [0.0175, 0], [0.0205, 0], [0.0212, 0.0022], ...smooth([[0.0228, 0.0026], [0.0292, 0.0054], [0.0367, 0.0116], [0.0415, 0.019], [0.0428, 0.0258], [0.0411, 0.0326], [0.0367, 0.0394], [0.0313, 0.0449], [0.0275, 0.0483], [0.0258, 0.0503]]), [0.0272, 0.0505], [0.0272, 0.0545], [0.0264, 0.0549], [0.0222, 0.0549], [0.0218, 0.0545], [0.0218, 0.047], [0.03, 0.042], [0.036, 0.028], [0.034, 0.014], [0.02, 0.0065], [0, 0.006]], 40),
+  // the flat-pressed lid: a skirt that drops into the mouth, the flange, a shallow dome, the stem and its ball knob
+  potLid: lathe([[0, -0.004], [0.0205, -0.004], [0.0207, 0], [0.0272, 0], [0.0272, 0.0022], ...smooth([[0.0255, 0.003], [0.0204, 0.0058], [0.0136, 0.0082], [0.0075, 0.0094]]), [0.0036, 0.0096], ...knob(0.0175, 0.0058, 0.0034)], 32),
+  // the cup tray (and, scaled, the pot's saucer): a foot, a flared basin, a rolled rim; a pierced plate sits inside
+  tray: lathe([[0, 0.003], [0.055, 0.003], [0.056, 0], [0.062, 0], [0.063, 0.003], ...smooth([[0.07, 0.004], [0.083, 0.008], [0.09, 0.015], [0.092, 0.019]]), [0.0905, 0.0205], [0.088, 0.0195], [0.085, 0.013], [0.07, 0.006], [0, 0.005]], 48),
+  // the Ruochen cup: a tiny foot ring, eggshell walls flaring to a thin everted rim
+  cup: lathe([[0, 0.0015], [0.0095, 0.0015], [0.0098, 0], [0.0112, 0], [0.0119, 0.0047], ...smooth([[0.0145, 0.0055], [0.0221, 0.0145], [0.0272, 0.0255], [0.0287, 0.029]]), [0.0285, 0.0293], [0.0279, 0.0289], ...smooth([[0.0265, 0.0255], [0.0214, 0.0147], [0.014, 0.0064], [0.0062, 0.0058]]), [0, 0.0058]], 32),
+  // the tea wash and the pot wash: a foot ring, a deep belly, a rolled lip
+  bowl: lathe([[0, 0.004], [0.042, 0.004], [0.043, 0], [0.05, 0], [0.051, 0.004], ...smooth([[0.058, 0.01], [0.07, 0.026], [0.078, 0.045], [0.081, 0.06]]), [0.0835, 0.0615], [0.0825, 0.0635], [0.079, 0.062], ...smooth([[0.076, 0.046], [0.066, 0.022], [0.048, 0.01]]), [0, 0.009]], 40),
+  bowlSmall: lathe([[0, 0], [0.04, 0], [0.046, 0.008], [0.058, 0.032], [0.062, 0.05]], 32),
+  // the pewter caddy: straight sides, a rounded shoulder, a short neck for the cap
+  caddy: lathe([[0, 0], [0.028, 0], [0.03, 0.002], [0.031, 0.006], [0.031, 0.066], ...smooth([[0.029, 0.074], [0.022, 0.079], [0.018, 0.08]]), [0.0175, 0.08], [0.0175, 0.088], [0, 0.088]], 32),
+  caddyLid: lathe([[0, 0.0], [0.0195, 0], [0.0198, 0.011], [0.0185, 0.0135], [0.012, 0.015], ...knob(0.017, 0.004, 0.003)], 28),
+  lidRest: lathe([[0, 0], [0.012, 0], [0.013, 0.002], [0.02, 0.004], [0.022, 0.007], [0.019, 0.006], [0, 0.004]], 24),
+  // olive-pit charcoal (欖核炭): small burnt stones, pointed at both ends
+  pit: (() => {
+    const g = new THREE.SphereGeometry(1, 8, 6);
+    g.scale(0.009, 0.005, 0.005);
     return g;
   })(),
-  stove: lathe([[0, 0], [0.07, 0], [0.072, 0.01], [0.064, 0.03], [0.06, 0.09], [0.064, 0.15], [0.07, 0.165], [0.066, 0.172], [0.05, 0.172], [0.04, 0.165], [0, 0.165]]),
-  kettle: lathe([[0, 0], [0.034, 0], [0.052, 0.012], [0.062, 0.035], [0.06, 0.058], [0.048, 0.076], [0.03, 0.084], [0.03, 0.09], [0, 0.09]]),
-  pot: lathe([[0, 0], [0.026, 0], [0.028, 0.004], [0.038, 0.014], [0.042, 0.026], [0.039, 0.038], [0.03, 0.046], [0.024, 0.048], [0.024, 0.05], [0, 0.05]]),
-  potLid: lathe([[0, 0], [0.026, 0], [0.027, 0.004], [0.02, 0.009], [0.008, 0.011], [0.007, 0.018], [0.009, 0.021], [0, 0.022]]),
-  saucer: lathe([[0, 0], [0.05, 0], [0.062, 0.006], [0.066, 0.014], [0.06, 0.012], [0.05, 0.008], [0, 0.008]], 40),
-  tray: lathe([[0, 0], [0.07, 0], [0.084, 0.004], [0.09, 0.016], [0.084, 0.014], [0.072, 0.008], [0, 0.008]], 40),
-  cup: lathe([[0, 0], [0.008, 0], [0.01, 0.004], [0.018, 0.012], [0.025, 0.024], [0.028, 0.03]], 28),
-  bowl: lathe([[0, 0], [0.05, 0], [0.056, 0.01], [0.074, 0.04], [0.08, 0.062]], 36),
-  bowlSmall: lathe([[0, 0], [0.04, 0], [0.046, 0.008], [0.058, 0.032], [0.062, 0.05]], 32),
-  caddy: lathe([[0, 0], [0.03, 0], [0.032, 0.006], [0.032, 0.07], [0.026, 0.08], [0.018, 0.082], [0.018, 0.088], [0, 0.088]], 24),
+  // a rolled Dancong leaf, long and twisted
+  leafRoll: (() => {
+    const g = new THREE.CapsuleGeometry(0.0016, 0.01, 2, 5);
+    g.rotateZ(Math.PI / 2);
+    return g;
+  })(),
+  // the hall: a blue-and-white meiping, a bronze gu, the everted flange (翹頭) of the long table
+  meiping: lathe([[0, 0], [0.055, 0], [0.058, 0.01], ...smooth([[0.062, 0.06], [0.075, 0.16], [0.095, 0.25], [0.1, 0.29], [0.085, 0.33], [0.05, 0.355], [0.03, 0.365]]), [0.03, 0.385], [0.037, 0.39], [0.035, 0.4], [0.028, 0.398]], 36),
+  gu: lathe([[0, 0], [0.06, 0], [0.058, 0.012], ...smooth([[0.04, 0.05], [0.034, 0.12], [0.042, 0.16], [0.034, 0.2], [0.045, 0.3], [0.09, 0.42]])], 32),
+  flange: (() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.2, 0);
+    s.lineTo(0.02, 0);
+    s.quadraticCurveTo(0.045, 0.02, 0.04, 0.08);
+    s.quadraticCurveTo(0.0, 0.03, -0.2, 0.012);
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.46, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 });
+    g.translate(0, 0, -0.23);
+    return g;
+  })(),
   vase: lathe([[0, 0], [0.06, 0], [0.065, 0.01], [0.085, 0.07], [0.09, 0.12], [0.07, 0.2], [0.035, 0.26], [0.03, 0.3], [0.042, 0.33], [0, 0.33]]),
   jar: lathe([[0, 0], [0.07, 0], [0.11, 0.06], [0.12, 0.13], [0.1, 0.2], [0.06, 0.23], [0.06, 0.25], [0, 0.25]]),
   floorVase: lathe([[0, 0], [0.18, 0], [0.2, 0.05], [0.24, 0.25], [0.25, 0.5], [0.23, 0.62], [0.24, 0.66], [0.21, 0.66], [0.2, 0.6]], 36),
   orchidPot: lathe([[0, 0], [0.08, 0], [0.09, 0.01], [0.11, 0.12], [0.115, 0.14], [0.105, 0.14]], 28),
   bambooPot: lathe([[0, 0], [0.26, 0], [0.28, 0.04], [0.34, 0.36], [0.35, 0.42], [0.32, 0.42]], 36),
   censer: lathe([[0, 0], [0.04, 0], [0.065, 0.02], [0.07, 0.05], [0.06, 0.07], [0.064, 0.075], [0, 0.075]], 28),
-  drumStool: lathe([[0, 0], [0.16, 0], [0.18, 0.02], [0.21, 0.12], [0.22, 0.24], [0.21, 0.36], [0.18, 0.44], [0.16, 0.46], [0, 0.46]], 32),
   column: lathe([[0, 0], [0.16, 0], [0.17, 0.02], [0.12, 0.06], [0.07, 0.1], [0.05, 0.2], [0.065, 0.24], [0.045, 0.3], [0.04, 0.42], [0.06, 0.46], [0.045, 0.49], [0, 0.49]]),
   rock: (() => {
     // a Lake Tai stone: an icosahedron pushed in and out until it is pitted and gnarled
@@ -392,9 +905,13 @@ const GEO = {
   })(),
 };
 // how wide a cup is at a height: for the liquor's surface
-const cupR = (y) => 0.009 + (y / 0.03) * 0.018;
+const CUP_IN = [[0.0058, 0.0062], [0.0064, 0.014], [0.0147, 0.0214], [0.0255, 0.0265], [0.0289, 0.0279]];
+function cupR(y) {
+  for (let i = 1; i < CUP_IN.length; i++) if (y <= CUP_IN[i][0]) return lerp(CUP_IN[i - 1][1], CUP_IN[i][1], clamp((y - CUP_IN[i - 1][0]) / (CUP_IN[i][0] - CUP_IN[i - 1][0]), 0, 1));
+  return CUP_IN[CUP_IN.length - 1][1];
+}
 
-// ---- the room: plaster, posts and beams, the dark floor, mats, the lattice window and the carved doorway ----
+// ---- the room: damask walls, posts and beams, the dark floor, the lattice window and the carved doorway ----
 function floorTexture() {
   return paint(1024, 1024, (g, w, h) => {
     // long dark boards, each its own tone, butt joints staggered
@@ -415,38 +932,6 @@ function floorTexture() {
       g.fillRect(c * bw, 0, 2, h);
     }
   }, [(R.x1 - R.x0) / 1.8, (R.z1 - R.z0) / 1.8]);
-}
-function plasterTexture() {
-  return paint(256, 256, (g, w, h) => {
-    g.fillStyle = "#dccfb2";
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1400; i++) {
-      g.fillStyle = rand(i) > 0.5 ? `rgba(255,250,240,${rand(i + 1) * 0.12})` : `rgba(120,95,60,${rand(i + 2) * 0.08})`;
-      g.fillRect(rand(i + 3) * w, rand(i + 4) * h, 2 + rand(i + 5) * 14, 2 + rand(i + 6) * 10);
-    }
-  }, [6, 2]);
-}
-// a woven cane mat: weft rows over warp, with a dark cloth border
-function matTexture(wm, hm) {
-  return paint(1024, Math.round((1024 * hm) / wm), (g, w, h) => {
-    g.fillStyle = "#b39762";
-    g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 6) {
-      g.fillStyle = (y / 6) % 2 ? "rgba(255,235,190,0.18)" : "rgba(90,60,25,0.16)";
-      g.fillRect(0, y, w, 3);
-    }
-    g.fillStyle = "rgba(80,55,25,0.22)";
-    for (let x = 0; x < w; x += 18) g.fillRect(x, 0, 2, h);
-    const b = 34;
-    g.fillStyle = "#2b2726";
-    g.fillRect(0, 0, w, b);
-    g.fillRect(0, h - b, w, b);
-    g.fillRect(0, 0, b, h);
-    g.fillRect(w - b, 0, b, h);
-    g.strokeStyle = "#8a6a3a";
-    g.lineWidth = 2;
-    g.strokeRect(b + 4, b + 4, w - 2 * b - 8, h - 2 * b - 8);
-  });
 }
 // ice-crackle (冰裂紋): a pane split again and again by crooked cuts, as ice breaks
 function crackle(x0, y0, w, h, seed, min) {
@@ -699,14 +1184,31 @@ function gardenTexture() {
   });
 }
 
+const WALLS = [
+  // [centre x, centre z, length, rotation-y, height]
+  [WX + 0.002, (WZ + FZ) / 2, FZ - WZ, Math.PI / 2, 4.42],
+  [(WX - 14) / 2, WZ + 0.002, -14 - WX, 0, 4.42],
+  [(-10.5 + RX) / 2, WZ + 0.002, RX + 10.5, 0, 4.42],
+  [RX - 0.002, (WZ - 4) / 2, -4 - WZ, -Math.PI / 2, 4.42],
+  [RX - 0.002, (-0.5 + FZ) / 2, FZ + 0.5, -Math.PI / 2, 4.42],
+  [(WX + RX) / 2, FZ - 0.002, RX - WX, Math.PI, 0.92],
+];
+// the damask, repeated at its true size (1.1 m a tile) on a wall of any length: a clone shares the painted canvas
+const wallMap = (t, len, h) => {
+  const c = t.clone();
+  c.wrapS = c.wrapT = THREE.RepeatWrapping;
+  c.repeat.set(len / 1.1, h / 1.1);
+  return c;
+};
 function Room() {
   const floor = useRef();
   const tex = useMemo(
     () => ({
       floor: floorTexture(),
-      plaster: plasterTexture(),
-      mat: matTexture(4.4, 4.6),
-      mat2: matTexture(2.6, 1.8),
+      ...(() => {
+        const d = damaskTexture();
+        return { walls: WALLS.map(([, , len, , h]) => wallMap(d, len, h)), lintel: wallMap(d, 3.5, 0.92) };
+      })(),
       lattice: windowLattice(),
       garden: gardenTexture(),
       fretSide: fret(128, 1408, 64, 9),
@@ -722,16 +1224,7 @@ function Room() {
     m.userData.v = (m.userData.v ?? 0) + (on - (m.userData.v ?? 0)) * (1 - Math.exp(-dt / 0.18));
     m.emissive.copy(glow).multiplyScalar(0.14 * m.userData.v);
   });
-  const W = RX - WX, D = FZ - WZ, top = 4.6;
-  const walls = [
-    // [centre x, centre z, length, rotation-y, height]
-    [WX + 0.002, (WZ + FZ) / 2, D, Math.PI / 2, top - 0.18],
-    [(WX - 14) / 2, WZ + 0.002, -14 - WX, 0, top - 0.18],
-    [(-10.5 + RX) / 2, WZ + 0.002, RX + 10.5, 0, top - 0.18],
-    [RX - 0.002, (WZ - 4) / 2, -4 - WZ, -Math.PI / 2, top - 0.18],
-    [RX - 0.002, (-0.5 + FZ) / 2, FZ + 0.5, -Math.PI / 2, top - 0.18],
-    [(WX + RX) / 2, FZ - 0.002, W, Math.PI, 0.92],
-  ];
+  const W = RX - WX, D = FZ - WZ, walls = WALLS;
   // the window: three ice-crackle leaves in a zitan frame, the garden painted behind
   const win = { x: -5.2, y: 2.25, w: 4.2, h: 2.7 };
   // the doorway to the cinema, opened as a 落地罩: posts, a lintel, fret panels and carved spandrels
@@ -745,7 +1238,7 @@ function Room() {
       {walls.map(([x, z, len, ry, h], i) => (
         <mesh key={i} position={[x, 0.18 + h / 2, z]} rotation-y={ry}>
           <planeGeometry args={[len, h]} />
-          <meshStandardMaterial map={tex.plaster} roughness={0.95} />
+          <meshStandardMaterial map={tex.walls[i]} roughness={0.8} />
         </mesh>
       ))}
       {/* the timber frame: corner posts, a post each side of the window, the top beam, a dark skirting */}
@@ -763,7 +1256,7 @@ function Room() {
       {/* the lattice window and its garden */}
       <mesh position={[win.x, win.y, WZ + 0.01]}>
         <planeGeometry args={[win.w, win.h]} />
-        <meshBasicMaterial map={tex.garden} color="#e9e4da" />
+        <meshBasicMaterial map={tex.garden} color="#bdb6a8" />
       </mesh>
       <mesh position={[win.x, win.y, WZ + 0.09]}>
         <planeGeometry args={[win.w, win.h]} />
@@ -777,7 +1270,7 @@ function Room() {
       ))}
       <Box s={[win.w + 0.4, 0.05, 0.24]} m={M.hua} position={[win.x, win.y - win.h / 2 - 0.12, WZ + 0.12]} />
       <Box s={[win.w + 0.2, 0.22, 0.03]} m={M.huaDark} position={[win.x, win.y - win.h / 2 - 0.25, WZ + 0.02]} />
-      <pointLight position={[win.x, 2.4, WZ + 1.2]} intensity={5} distance={7} color="#e6ecea" />
+      <pointLight position={[win.x, 2.4, WZ + 1.2]} intensity={3} distance={7} color="#dfe4dc" />
 
       {/* the 落地罩 */}
       <group position-z={dz}>
@@ -805,25 +1298,16 @@ function Room() {
             </group>
           );
         })}
-        {/* the plaster over the lintel */}
+        {/* the wall over the lintel */}
         <mesh position={[(dx0 + dx1) / 2, 4.14, -0.04]}>
           <planeGeometry args={[3.5, 0.92]} />
-          <meshStandardMaterial map={tex.plaster} roughness={0.95} />
+          <meshStandardMaterial map={tex.lintel} roughness={0.8} />
         </mesh>
       </group>
       {/* zitan linings in the side doorway */}
       {[-4.03, -0.47].map((z) => <Box key={z} s={[0.42, 4.2, 0.08]} m={M.zitan} position={[R.x1, 2.1, z]} />)}
       <Box s={[0.42, 0.14, 3.62]} m={M.zitan} position={[R.x1, 4.13, -2.25]} />
 
-      {/* the woven mats: under the painting table and the tea, and before the armillary sphere */}
-      <mesh position={[-16.9, 0.03, -8.05]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[4.4, 4.6]} />
-        <meshStandardMaterial map={tex.mat} roughness={0.95} />
-      </mesh>
-      <mesh position={[G.x - 0.6, 0.03, G.z + 0.3]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[2.6, 1.8]} />
-        <meshStandardMaterial map={tex.mat2} roughness={0.95} />
-      </mesh>
     </group>
   );
 }
@@ -831,9 +1315,9 @@ function Room() {
 // ---- silk lanterns: a hexagonal palace lantern on a beam, and a standing lantern by the shelf ----
 function silkTexture() {
   return paint(512, 256, (g, w, h) => {
-    g.fillStyle = "#efcf98";
+    g.fillStyle = "#e9b878";
     g.fillRect(0, 0, w, h);
-    g.fillStyle = "#9e3a28";
+    g.fillStyle = "#8e2a1e";
     g.fillRect(0, 0, w, 22);
     g.fillRect(0, h - 22, w, 22);
     g.strokeStyle = "#5a3a2a";
@@ -881,13 +1365,16 @@ function Lantern({ silk, light = 0, ...p }) {
     </group>
   );
 }
+const LANTERN_Z = -10.2;
 function Lanterns() {
   const silk = useMemo(() => silkTexture(), []);
   return (
     <group>
-      <Box s={[RX - WX, 0.14, 0.16]} m={M.zitan} position={[(WX + RX) / 2, BEAM_Y, -8.1]} />
-      <Lantern silk={silk} light={9} position={[-15.0, 3.35, -8.1]} />
-      <Lantern silk={silk} light={7} position={[-7.4, 3.45, -8.1]} />
+      {/* a pair over the hall, one by the window; all from the one beam */}
+      <Box s={[RX - WX, 0.14, 0.16]} m={M.zitan} position={[(WX + RX) / 2, BEAM_Y, LANTERN_Z]} />
+      <Lantern silk={silk} light={6} position={[HX - 2.3, 3.3, LANTERN_Z]} />
+      <Lantern silk={silk} light={6} position={[HX + 2.3, 3.3, LANTERN_Z]} />
+      <Lantern silk={silk} light={6} position={[-6.6, 3.45, LANTERN_Z]} />
       {/* the standing lantern by the curio shelf: a square silk shade on a post with crossed feet */}
       <group position={[-20.35, 0, -1.3]}>
         {[0, Math.PI / 2].map((r) => <Box key={r} s={[0.5, 0.05, 0.06]} m={M.zitan} position-y={0.03} rotation-y={r} />)}
@@ -898,35 +1385,19 @@ function Lanterns() {
           <meshStandardMaterial map={silk} emissiveMap={silk} emissive="#ffffff" emissiveIntensity={1.1} roughness={0.9} />
         </mesh>
         <Box s={[0.36, 0.03, 0.36]} m={M.zitan} position-y={1.82} />
-        <pointLight position-y={1.62} intensity={3.5} distance={5.5} color="#ffcf94" />
+        <pointLight position-y={1.62} intensity={3} distance={5.5} color="#ffcf94" />
       </group>
     </group>
   );
 }
 
-// ---- the painting table (畫案) under the scroll, its four treasures, the method as a hand scroll, the chair ----
+// ---- the painting table (畫案) under the lattice window, for its light: the method as a hand scroll, the four
+// treasures, the chair on the room side ----
 function PaintingTable() {
-  const tex = useMemo(() => ({ scroll: handScroll(), callig: calligraphy() }), []);
+  const tex = useMemo(() => ({ scroll: handScroll() }), []);
   const H = 0.82;
   return (
     <group>
-      {/* 大展宏圖 on the back wall, on its cord */}
-      <group position={[T.x, 2.95, WZ + 0.03]}>
-        <mesh position-z={0.01}>
-          <planeGeometry args={[2.6, 0.93]} />
-          <meshStandardMaterial map={tex.callig} roughness={0.85} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <group key={s} position-x={s * 1.315}>
-            <Cyl r={0.022} h={0.98} m={M.zitan} position-z={0.02} />
-            {[-1, 1].map((t) => <Cyl key={t} r={0.03} h={0.04} m={M.ivory} position={[0, t * 0.51, 0.02]} />)}
-          </group>
-        ))}
-        <Rod a={[-1.0, 0.46, 0.02]} b={[0, 0.8, 0.0]} r={0.004} m={M.ink} seg={4} />
-        <Rod a={[1.0, 0.46, 0.02]} b={[0, 0.8, 0.0]} r={0.004} m={M.ink} seg={4} />
-        <Cyl r={0.012} h={0.05} m={M.bronze} position={[0, 0.81, 0.01]} rotation-x={Math.PI / 2} />
-      </group>
-
       <group position={[T.x, 0, T.z]}>
         {/* the table: a thick top on recessed legs, aprons with spandrels, paired side stretchers */}
         <Box s={[2.1, 0.05, 0.85]} m={M.hua} position-y={H - 0.025} />
@@ -1007,8 +1478,8 @@ function PaintingTable() {
           <Box s={[0.36, 0.012, 0.26]} m={M.paper} position={[0.62, 0.006, 0.27]} rotation-y={0.06} />
         </group>
 
-        {/* the official's hat chair (官帽椅), behind the table, facing the room */}
-        <group position={[0, 0, -0.92]}>
+        {/* the official's hat chair (官帽椅), on the room side, facing the window */}
+        <group position={[0, 0, 0.92]} rotation-y={Math.PI}>
           <Box s={[0.6, 0.05, 0.48]} m={M.hua} position-y={0.5} />
           <Box s={[0.5, 0.052, 0.38]} m={M.cane} position-y={0.5} />
           {[-1, 1].map((s) => (
@@ -1068,7 +1539,7 @@ function tabletTexture(item) {
 }
 function bayLabel(group, k) {
   return paint(1024, 100, (g, w, h) => {
-    g.fillStyle = mix(group.color, "#1d120c", 0.25);
+    g.fillStyle = mix(group.color, "#1d120c", 0.45);
     g.fillRect(0, 0, w, h);
     const gl = g.createLinearGradient(0, 0, 0, h);
     gl.addColorStop(0, "rgba(255,255,255,0.2)");
@@ -1114,7 +1585,7 @@ function CurioShelf() {
             <Box s={[0.035, SH.rowH, d]} m={M.zitan} position={[split, b.y1 - SH.rowH / 2, d / 2]} />
             <mesh position={[cx, b.y1 - SH.rowH / 2, 0.025]}>
               <planeGeometry args={[bw - 0.04, SH.rowH - 0.04]} />
-              <meshStandardMaterial color={mix(b.grp.color, "#2a1a12", 0.74)} roughness={0.35} />
+              <meshStandardMaterial color={mix(b.grp.color, "#2a1a12", 0.82)} roughness={0.35} />
             </mesh>
             <mesh position={[cx, yTop - 0.065, d - 0.02]}>
               <boxGeometry args={[bw - 0.1, 0.1, 0.015]} />
@@ -1202,38 +1673,50 @@ function Curios({ k, x0, x1, y0 }) {
   );
 }
 
-// ---- books: thread-bound volumes in cloth cases (函套), stacked flat; all of them two instanced meshes ----
-const CASE_TONES = ["#2f4560", "#3b5878", "#26384d", "#6b4a32", "#4f3a2c", "#56708a", "#2f4560", "#7a5a3a"];
-const BC = { z0: -9.3, z1: -6.7, d: 0.4, h: 2.5, ys: [0.12, 0.6, 1.08, 1.56, 2.04] };
-const CASES = [], SCROLLS = [];
-BC.ys.forEach((y, r) => {
-  for (const [a, b] of [[BC.z0 + 0.04, (BC.z0 + BC.z1) / 2 - 0.03], [(BC.z0 + BC.z1) / 2 + 0.03, BC.z1 - 0.04]]) {
-    let u = a, k = r * 131 + Math.round(a * 10);
-    while (u < b - 0.17) {
-      k++;
-      if (rand(k * 2.7) < 0.2 && b - u > 0.2) {
-        // a bundle of rolled scrolls, laid front to back
-        for (const [du, dy] of [[0.03, 0.026], [0.084, 0.026], [0.057, 0.074]]) SCROLLS.push({ u: u + du, y: y + dy });
-        u += 0.15;
-        continue;
-      }
-      const L = 0.19 + rand(k) * 0.08, n = 2 + Math.floor(rand(k * 1.3) * 5), d = 0.26 + rand(k * 1.9) * 0.06;
-      let yy = y;
-      for (let j = 0; j < n && yy < y + 0.36; j++) {
-        const t = 0.035 + rand(k * 7 + j) * 0.03;
-        CASES.push({ u: u + L / 2 + (rand(k + j) - 0.5) * 0.014, y: yy + t / 2, L, t, d, c: CASE_TONES[Math.floor(rand(k * 9.3 + j) * CASE_TONES.length)], r: (rand(k * 5 + j) - 0.5) * 0.08 });
-        yy += t + 0.002;
-      }
-      u += L + 0.025 + rand(k * 3) * 0.06;
-    }
+// ---- the hall (中堂): the back wall laid out symmetrically about HX, as in a Qing reception hall ----
+const TABLE_H = 0.95, TABLE_Z = WZ + 0.3, CHAIR_DX = 1.0, CHAIR_Z = WZ + 1.45, SHELF_DX = 1.92;
+// the curio shelves (博古架) either side, irregular compartments; drawn for the left one in its own frame (x from its
+// outer side, −0.75, to its inner side, +0.75; y up from the floor), the right one is its mirror
+const CELLS_H = [[-0.75, 0.15, 1.12], [0.15, 0.75, 1.36], [-0.75, -0.2, 1.8], [-0.2, 0.75, 1.98]];
+const CELLS_V = [[0.15, 0.62, 1.36], [-0.2, 1.12, 1.98], [0.38, 1.98, 2.6], [-0.42, 1.8, 2.6]];
+const MOON = (() => {
+  // the moon-gate front of one compartment: a board with a round opening
+  const s = new THREE.Shape();
+  s.moveTo(-0.275, -0.34);
+  s.lineTo(0.275, -0.34);
+  s.lineTo(0.275, 0.34);
+  s.lineTo(-0.275, 0.34);
+  s.closePath();
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, 0.25, 0, Math.PI * 2, true);
+  s.holes.push(hole);
+  return new THREE.ShapeGeometry(s, 32);
+})();
+// thread-bound books in their cloth cases (函套), stacked flat: on the shelves and the long table, all one instanced mesh
+const CASE_TONES = ["#2f4560", "#3b5878", "#26384d", "#6b4a32", "#4f3a2c", "#56708a", "#7a5a3a", "#5a2a24"];
+const HALL_CASES = [];
+function stack(x, y, z, n, seed) {
+  let yy = y;
+  for (let j = 0; j < n; j++) {
+    const k = seed * 13 + j, t = 0.035 + rand(k) * 0.025, L = 0.24 + rand(k + 1) * 0.06, d = 0.2 + rand(k + 2) * 0.05;
+    HALL_CASES.push({ x: x + (rand(k + 3) - 0.5) * 0.02, y: yy + t / 2, z, L, t, d, r: (rand(k + 4) - 0.5) * 0.1, c: CASE_TONES[Math.floor(rand(k + 5) * CASE_TONES.length)] });
+    yy += t + 0.002;
   }
-});
+}
+for (const s of [-1, 1]) {
+  const X = (lx) => HX + s * (SHELF_DX - lx), z = WZ + 0.2;
+  stack(X(-0.5), 0.64, z, 3, 1 + s);
+  stack(X(-0.17), 0.64, z, 4, 5 + s);
+  stack(X(-0.03), 1.14, z, 5, 9 + s);
+  stack(X(0.09), 2.0, z, 4, 13 + s);
+  stack(HX + s * 0.55, TABLE_H, TABLE_Z, 3 + (s > 0 ? 1 : 0), 17 + s);
+}
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
 function fillCases(mesh) {
   if (!mesh) return;
-  CASES.forEach((b, i) => {
+  HALL_CASES.forEach((b, i) => {
     _q.setFromEuler(_e.set(0, b.r, 0));
-    mesh.setMatrixAt(i, _m.compose(_p.set(WX + 0.06 + b.d / 2, b.y, b.u), _q, _s.set(b.d, b.t, b.L)));
+    mesh.setMatrixAt(i, _m.compose(_p.set(b.x, b.y, b.z), _q, _s.set(b.L, b.t, b.d)));
     mesh.setColorAt(i, _c.set(b.c));
   });
   mesh.instanceMatrix.needsUpdate = true;
@@ -1243,42 +1726,287 @@ function fillCases(mesh) {
 // the bone clasps that close each case, two on its front edge
 function fillClasps(mesh) {
   if (!mesh) return;
-  _q.identity();
-  CASES.forEach((b, i) => {
-    for (const s of [0, 1]) mesh.setMatrixAt(i * 2 + s, _m.compose(_p.set(WX + 0.065 + b.d, b.y, b.u + (s ? 0.25 : -0.25) * b.L), _q, _s.set(0.008, Math.min(0.02, b.t * 0.6), 0.014)));
+  HALL_CASES.forEach((b, i) => {
+    _q.setFromEuler(_e.set(0, b.r, 0));
+    for (const k of [0, 1]) {
+      _p.set((k ? 0.25 : -0.25) * b.L, 0, b.d / 2 + 0.003).applyQuaternion(_q).add(_s.set(b.x, b.y, b.z));
+      mesh.setMatrixAt(i * 2 + k, _m.compose(_p, _q, _s.set(0.014, Math.min(0.02, b.t * 0.6), 0.008)));
+    }
   });
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
 }
-function fillScrolls(mesh) {
-  if (!mesh) return;
-  _q.setFromEuler(_e.set(0, 0, Math.PI / 2));
-  SCROLLS.forEach((s, i) => mesh.setMatrixAt(i, _m.compose(_p.set(WX + 0.22, s.y, s.u), _q, _s.set(1, 1, 1))));
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.computeBoundingSphere();
-}
 const CASE_MAT = S("#ffffff", 0.9);
-function Bookcase() {
-  const { z0, z1, d, h } = BC, zc = (z0 + z1) / 2, x = WX + 0.05 + d / 2;
+function plateTexture() {
+  return paint(256, 256, (g, w) => {
+    const c = w / 2, blue = (a) => `rgba(34,62,128,${a})`;
+    g.fillStyle = "#eef0ea";
+    g.fillRect(0, 0, w, w);
+    g.strokeStyle = blue(0.85);
+    for (const [r, lw] of [[124, 6], [112, 2], [66, 3]]) {
+      g.lineWidth = lw;
+      g.beginPath();
+      g.arc(c, c, r, 0, 7);
+      g.stroke();
+    }
+    g.fillStyle = blue(0.6);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.beginPath();
+      g.ellipse(c + Math.cos(a) * 90, c + Math.sin(a) * 90, 14, 6, a, 0, 7);
+      g.fill();
+    }
+    for (let p = 0; p < 8; p++) {
+      const a = (p / 8) * Math.PI * 2;
+      g.beginPath();
+      g.ellipse(c + Math.cos(a) * 30, c + Math.sin(a) * 30, 24, 10, a, 0, 7);
+      g.fill();
+    }
+  });
+}
+function cushionTexture() {
+  return paint(256, 256, (g, w, h) => {
+    brocade(g, 0, 0, w, h, "#7a1f19", "rgba(220,170,80,0.35)", 20);
+    g.strokeStyle = "#c9a050";
+    g.lineWidth = 10;
+    g.strokeRect(14, 14, w - 28, h - 28);
+  });
+}
+
+function TaiShiChair({ mats, ...p }) {
+  const SH = 0.5;
+  return (
+    <group {...p}>
+      {/* the seat: a frame over a recessed waist, and an apron of pierced fret in front */}
+      <Box s={[0.66, 0.05, 0.5]} m={M.hua} position-y={SH} />
+      <Box s={[0.6, 0.04, 0.45]} m={M.zitan} position-y={SH - 0.045} />
+      <Box s={[0.64, 0.025, 0.48]} m={M.hua} position-y={SH - 0.075} />
+      <mesh material={mats.apron} position={[0, SH - 0.14, 0.241]}>
+        <planeGeometry args={[0.54, 0.1]} />
+      </mesh>
+      {/* square legs on horse-hoof feet; a footrest across the front, stretchers at the sides */}
+      {[-1, 1].map((sx) =>
+        [-1, 1].map((sz) => (
+          <group key={sx + "," + sz} position={[sx * 0.29, 0, sz * 0.21]}>
+            <Box s={[0.05, SH - 0.08, 0.05]} m={M.hua} position-y={(SH - 0.08) / 2} />
+            <Box s={[0.064, 0.04, 0.064]} m={M.hua} position={[sx * 0.006, 0.02, sz * 0.006]} />
+          </group>
+        ))
+      )}
+      <Box s={[0.56, 0.035, 0.06]} m={M.hua} position={[0, 0.09, 0.22]} />
+      {[-1, 1].map((sx) => <Box key={sx} s={[0.03, 0.03, 0.4]} m={M.hua} position={[sx * 0.29, 0.16, 0]} />)}
+      {/* the screen back: a tall carved centre panel, a lower one each side, the crest rail with scrolled ends */}
+      <mesh material={mats.back} position={[0, SH + 0.32, -0.22]}>
+        <boxGeometry args={[0.32, 0.6, 0.04]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={mats.side} position={[s * 0.24, SH + 0.24, -0.22]}>
+          <boxGeometry args={[0.16, 0.44, 0.04]} />
+        </mesh>
+      ))}
+      <Box s={[0.4, 0.05, 0.06]} m={M.zitan} position={[0, SH + 0.645, -0.22]} />
+      {[-1, 1].map((s) => <Cyl key={s} r={0.03} h={0.06} seg={12} m={M.zitan} position={[s * 0.2, SH + 0.65, -0.22]} rotation-x={Math.PI / 2} />)}
+      {/* the arms: carved panels under a rail that ends in a scroll over the front post */}
+      {[-1, 1].map((s) => (
+        <group key={s} position-x={s * 0.31}>
+          <mesh material={mats.side} position={[0, SH + 0.13, -0.02]}>
+            <boxGeometry args={[0.04, 0.24, 0.38]} />
+          </mesh>
+          <Box s={[0.05, 0.03, 0.44]} m={M.zitan} position={[0, SH + 0.265, -0.01]} />
+          <Cyl r={0.026} h={0.05} seg={12} m={M.zitan} position={[0, SH + 0.265, 0.21]} rotation-z={Math.PI / 2} />
+        </group>
+      ))}
+      <mesh material={mats.cushion} position-y={SH + 0.045}>
+        <boxGeometry args={[0.54, 0.04, 0.42]} />
+      </mesh>
+    </group>
+  );
+}
+
+function Shelf({ mats, ...p }) {
+  const d = 0.38, zc = d / 2;
+  return (
+    <group {...p}>
+      {[-1, 1].map((s) => <Box key={s} s={[0.05, 2.72, d]} m={M.hua} position={[s * 0.75, 1.36, zc]} />)}
+      <Box s={[1.56, 0.05, d + 0.03]} m={M.zitan} position={[0, 2.62, zc]} />
+      <mesh material={mats.crest} position={[0, 2.71, d + 0.005]}>
+        <planeGeometry args={[1.5, 0.13]} />
+      </mesh>
+      {/* the cabinet below: two carved doors, a brass face plate with its pull on each, a plinth */}
+      <Box s={[1.5, 0.04, d]} m={M.zitan} position={[0, 0.62, zc]} />
+      <Box s={[1.5, 0.08, d]} m={M.zitan} position={[0, 0.04, zc]} />
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 0.37, 0.35, d - 0.01]}>
+          <mesh material={mats.door}>
+            <boxGeometry args={[0.7, 0.46, 0.02]} />
+          </mesh>
+          <Cyl r={0.045} h={0.006} seg={20} m={M.brass} position={[-s * 0.3, 0.02, 0.013]} rotation-x={Math.PI / 2} />
+          <mesh material={M.brass} position={[-s * 0.3, -0.012, 0.02]}>
+            <torusGeometry args={[0.018, 0.0035, 6, 16]} />
+          </mesh>
+        </group>
+      ))}
+      {/* the boards: whole above the cabinet and at the top, staggered between */}
+      {CELLS_H.map(([x0, x1, y]) => <Box key={x0 + "," + y} s={[x1 - x0, 0.035, d]} m={M.hua} position={[(x0 + x1) / 2, y, zc]} />)}
+      {CELLS_V.map(([x, y0, y1]) => <Box key={x + "," + y0} s={[0.035, y1 - y0, d]} m={M.hua} position={[x, (y0 + y1) / 2, zc]} />)}
+      <mesh geometry={MOON} material={M.huaDark} position={[-0.475, 1.46, d - 0.005]} />
+      {/* the curios: a meiping, a covered jar behind the moon gate, a dish on its stand, a bronze gu, a censer, a
+          celadon vase */}
+      <Cyl r={0.08} h={0.03} seg={16} m={M.zitan} position={[0.45, 0.655, zc]} />
+      <mesh geometry={GEO.meiping} material={mats.bw} position={[0.45, 0.67, zc]} scale={1.35} />
+      <mesh geometry={GEO.jar} material={mats.bw} position={[-0.47, 1.14, zc]} scale={0.85} />
+      <mesh material={mats.plate} position={[0.45, 1.56, zc - 0.03]} rotation-x={-0.25}>
+        <circleGeometry args={[0.15, 40]} />
+      </mesh>
+      <Box s={[0.18, 0.04, 0.08]} m={M.zitan} position={[0.45, 1.4, zc + 0.02]} />
+      <mesh geometry={GEO.gu} material={M.bronze} position={[-0.585, 1.82, zc]} scale={1.15} />
+      <group position={[-0.31, 1.82, zc]}>
+        <mesh geometry={GEO.censer} material={M.bronze} scale={1.2} />
+        {[-1, 1].map((s) => <Box key={s} s={[0.018, 0.04, 0.012]} m={M.bronze} position={[s * 0.08, 0.1, 0]} />)}
+      </group>
+      <mesh geometry={GEO.vase} material={M.celadon} position={[0.56, 2.0, zc]} scale={0.75} />
+    </group>
+  );
+}
+
+function Hall() {
+  const tex = useMemo(
+    () => ({
+      plaque: plaqueTexture(),
+      shanshui: shanshui(),
+      right: coupletTexture("right"),
+      left: coupletTexture("left"),
+      spandrel: spandrel(),
+      side: fret(256, 320, 64, 9),
+    }),
+    []
+  );
+  const mats = useMemo(() => {
+    const cut = (map) => new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.45, side: THREE.DoubleSide });
+    return {
+      apron: cut(huiBand(1024, 80, "#4a2016")),
+      crest: cut(huiBand(1024, 90, "#3a1a12")),
+      back: new THREE.MeshStandardMaterial({ map: carvedPanel(256, 480), roughness: 0.45 }),
+      side: new THREE.MeshStandardMaterial({ map: carvedPanel(192, 256), roughness: 0.45 }),
+      door: new THREE.MeshStandardMaterial({ map: carvedPanel(384, 256, "#4a2016", false), roughness: 0.45 }), // no 壽: the right shelf is a mirror
+      cushion: new THREE.MeshStandardMaterial({ map: cushionTexture(), roughness: 0.85 }),
+      bw: new THREE.MeshStandardMaterial({ map: blueWhiteTexture(), roughness: 0.18 }),
+      plate: new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.18 }),
+    };
+  }, []);
+  const z = WZ;
+  // a hanging scroll's hardware: the top stick, the cord to its hook, the roller with ivory knobs at the foot
+  const mount = (x, w, y0, y1) => (
+    <group key={x}>
+      <Box s={[w + 0.02, 0.022, 0.02]} m={M.zitan} position={[x, y1, z + 0.035]} />
+      <Rod a={[x - w * 0.35, y1, z + 0.04]} b={[x, y1 + 0.09, z + 0.03]} r={0.003} m={M.ink} seg={4} />
+      <Rod a={[x + w * 0.35, y1, z + 0.04]} b={[x, y1 + 0.09, z + 0.03]} r={0.003} m={M.ink} seg={4} />
+      <Cyl r={0.008} h={0.03} seg={8} m={M.brass} position={[x, y1 + 0.095, z + 0.02]} rotation-x={Math.PI / 2} />
+      <Cyl r={0.018} h={w + 0.06} seg={14} m={M.zitan} position={[x, y0, z + 0.04]} rotation-z={Math.PI / 2} />
+      {[-1, 1].map((s) => <Cyl key={s} r={0.024} h={0.04} seg={14} m={M.ivory} position={[x + s * (w / 2 + 0.05), y0, z + 0.04]} rotation-z={Math.PI / 2} />)}
+    </group>
+  );
   return (
     <group>
-      <Box s={[0.02, h, z1 - z0]} m={M.huaDark} position={[WX + 0.04, h / 2, zc]} />
-      {[z0, zc, z1].map((z) => <Box key={z} s={[d, h, 0.04]} m={M.hua} position={[x, h / 2, z]} />)}
-      {[...BC.ys, h].map((y) => <Box key={y} s={[d, 0.03, z1 - z0]} m={M.hua} position={[x, y - 0.015, zc]} />)}
-      <Box s={[d + 0.04, 0.05, z1 - z0 + 0.08]} m={M.zitan} position={[x, h + 0.025, zc]} />
-      <Box s={[0.02, 0.08, z1 - z0 - 0.1]} m={M.huaDark} position={[x + d / 2, 0.05, zc]} />
-      <instancedMesh ref={fillCases} args={[undefined, CASE_MAT, CASES.length]} frustumCulled={false}>
+      {/* 大展宏圖: the plaque in a carved frame, leaning out a little from the wall as plaques hang */}
+      <group position={[HX, 3.66, z + 0.1]} rotation-x={0.07}>
+        <mesh>
+          <planeGeometry args={[2.2, 0.7]} />
+          <meshStandardMaterial map={tex.plaque} roughness={0.85} />
+        </mesh>
+        {[-1, 1].map((s) => (
+          <group key={s}>
+            <Box s={[2.4, 0.1, 0.07]} m={M.hua} position={[0, s * 0.4, 0]} />
+            <Box s={[0.1, 0.9, 0.07]} m={M.hua} position={[s * 1.15, 0, 0]} />
+            <Box s={[2.22, 0.012, 0.075]} m={M.gold} position={[0, s * 0.354, 0]} />
+            <Box s={[0.12, 0.12, 0.08]} m={M.brass} position={[s * 1.15, 0.4, 0.002]} />
+            <Box s={[0.12, 0.12, 0.08]} m={M.brass} position={[s * 1.15, -0.4, 0.002]} />
+          </group>
+        ))}
+        <Box s={[2.3, 0.82, 0.02]} m={M.zitan} position-z={-0.03} />
+      </group>
+
+      {/* the 中堂: the landscape, the couplet either side (上聯 at the right) */}
+      <mesh position={[HX, 2.13, z + 0.03]}>
+        <planeGeometry args={[0.86, 2.15]} />
+        <meshStandardMaterial map={tex.shanshui} roughness={0.85} />
+      </mesh>
+      {mount(HX, 0.86, 1.055, 3.205)}
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[HX + s * 0.8, 2.12, z + 0.03]}>
+            <planeGeometry args={[0.34, 2.38]} />
+            <meshStandardMaterial map={s > 0 ? tex.right : tex.left} roughness={0.7} />
+          </mesh>
+          {mount(HX + s * 0.8, 0.34, 0.93, 3.31)}
+        </group>
+      ))}
+
+      {/* the long table (翹頭案): everted flanges, pierced aprons with spandrels, end panels of fret, runners */}
+      <group position={[HX, 0, TABLE_Z]}>
+        <Box s={[2.5, 0.06, 0.48]} m={M.hua} position-y={TABLE_H - 0.03} />
+        {[-1, 1].map((s) => <mesh key={s} geometry={GEO.flange} material={M.hua} position={[s * 1.25, TABLE_H, 0]} scale-x={s} />)}
+        <Box s={[2.42, 0.03, 0.44]} m={M.huaDark} position-y={TABLE_H - 0.075} />
+        <mesh material={mats.apron} position={[0, TABLE_H - 0.15, 0.226]}>
+          <planeGeometry args={[1.94, 0.13]} />
+        </mesh>
+        {[-1, 1].map((sx) => (
+          <group key={sx} position-x={sx * 1.0}>
+            {[-1, 1].map((sz) => <Box key={sz} s={[0.06, TABLE_H - 0.09, 0.06]} m={M.hua} position={[0, (TABLE_H - 0.09) / 2, sz * 0.19]} rotation-z={sx * 0.02} />)}
+            <mesh position={[0, 0.5, 0]} rotation-y={Math.PI / 2}>
+              <planeGeometry args={[0.34, 0.6]} />
+              <meshStandardMaterial map={tex.side} alphaTest={0.5} roughness={0.5} side={THREE.DoubleSide} />
+            </mesh>
+            <Box s={[0.07, 0.05, 0.48]} m={M.hua} position-y={0.025} />
+            <mesh position={[-sx * 0.13, TABLE_H - 0.315, 0.226]} scale-x={-sx}>
+              <planeGeometry args={[0.2, 0.2]} />
+              <meshStandardMaterial map={tex.spandrel} alphaTest={0.5} roughness={0.5} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
+        ))}
+        {/* on it, in pairs: meiping on stands at the ends, the cased books, small celadon jars; a scholar's rock in the
+            middle on its carved stand */}
+        <group position-y={TABLE_H}>
+          {[-1, 1].map((s) => (
+            <group key={s}>
+              <Cyl r={0.075} r2={0.085} h={0.035} seg={16} m={M.zitan} position={[s * 1.0, 0.0175, 0]} />
+              <mesh geometry={GEO.meiping} material={mats.bw} position={[s * 1.0, 0.035, 0]} scale={1.2} />
+              <mesh geometry={GEO.vase} material={M.celadon} position={[s * 0.27, 0, 0.02]} scale={0.5} />
+            </group>
+          ))}
+          <Cyl r={0.12} r2={0.13} h={0.045} seg={10} m={M.zitan} position-y={0.022} />
+          <mesh geometry={GEO.rock} material={M.rock} position-y={0.24} scale={0.17} />
+        </group>
+      </group>
+
+      {/* the pair of 太師椅, a square table between with an orchid */}
+      {[-1, 1].map((s) => <TaiShiChair key={s} mats={mats} position={[HX + s * CHAIR_DX, 0, CHAIR_Z]} />)}
+      <group position={[HX, 0, CHAIR_Z - 0.1]}>
+        <Box s={[0.56, 0.04, 0.56]} m={M.hua} position-y={0.78} />
+        <Box s={[0.5, 0.03, 0.5]} m={M.zitan} position-y={0.745} />
+        <mesh material={mats.apron} position={[0, 0.68, 0.252]}>
+          <planeGeometry args={[0.44, 0.09]} />
+        </mesh>
+        {[-1, 1].map((sx) =>
+          [-1, 1].map((sz) => (
+            <group key={sx + "," + sz} position={[sx * 0.25, 0, sz * 0.25]}>
+              <Box s={[0.045, 0.73, 0.045]} m={M.hua} position-y={0.365} />
+              <Box s={[0.058, 0.035, 0.058]} m={M.hua} position={[sx * 0.006, 0.018, sz * 0.006]} />
+            </group>
+          ))
+        )}
+        <Box s={[0.5, 0.02, 0.5]} m={M.huaDark} position-y={0.14} />
+        <Orchid position-y={0.8} scale={1.15} />
+      </group>
+
+      {/* the 博古架 at either end, mirrored */}
+      {[-1, 1].map((s) => <Shelf key={s} mats={mats} position={[HX + s * SHELF_DX, 0, z]} scale-x={-s} />)}
+      <instancedMesh ref={fillCases} args={[undefined, CASE_MAT, HALL_CASES.length]} frustumCulled={false}>
         <boxGeometry />
       </instancedMesh>
-      <instancedMesh ref={fillClasps} args={[undefined, M.ivory, CASES.length * 2]} frustumCulled={false}>
+      <instancedMesh ref={fillClasps} args={[undefined, M.ivory, HALL_CASES.length * 2]} frustumCulled={false}>
         <boxGeometry />
       </instancedMesh>
-      <instancedMesh ref={fillScrolls} args={[undefined, M.paper, SCROLLS.length]} frustumCulled={false}>
-        <cylinderGeometry args={[0.024, 0.024, 0.34, 12]} />
-      </instancedMesh>
-      {/* on top: two scroll boxes and an incense box */}
-      {[[-0.5, 0.06], [-0.1, -0.04]].map(([dz, r]) => <Box key={dz} s={[0.12, 0.1, 0.7]} m={M.hua} position={[x, h + 0.1, zc + dz]} rotation-y={r} />)}
-      <Box s={[0.18, 0.08, 0.18]} m={M.lacquer} position={[x, h + 0.09, zc + 0.7]} />
     </group>
   );
 }
@@ -1453,61 +2181,6 @@ function Armillary() {
   );
 }
 
-// ---- the qin table under the window: the guqin, a censer, an orchid ----
-function qinTop() {
-  return paint(1024, 180, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    // the seven silk strings, and the thirteen mother-of-pearl hui along the near side
-    g.strokeStyle = "rgba(236,226,196,0.85)";
-    for (let i = 0; i < 7; i++) {
-      g.lineWidth = 3 - i * 0.25;
-      const y = 50 + i * 14;
-      g.beginPath();
-      g.moveTo(40, y);
-      g.lineTo(w - 70, 66 + i * 8);
-      g.stroke();
-    }
-    const ratios = [1 / 8, 1 / 6, 1 / 5, 1 / 4, 1 / 3, 2 / 5, 1 / 2, 3 / 5, 2 / 3, 3 / 4, 4 / 5, 5 / 6, 7 / 8];
-    g.fillStyle = "#e8e2d2";
-    for (const r of ratios) {
-      g.beginPath();
-      g.arc(w - 70 - r * (w - 110), 158, 6, 0, 7);
-      g.fill();
-    }
-  });
-}
-function QinTable() {
-  const top = useMemo(() => qinTop(), []);
-  const x = -3.95, z = WZ + 0.42, H = 0.7;
-  return (
-    <group position={[x, 0, z]}>
-      <Box s={[1.4, 0.04, 0.42]} m={M.hua} position-y={H - 0.02} />
-      <Box s={[1.3, 0.06, 0.38]} m={M.huaDark} position-y={H - 0.07} />
-      {[-1, 1].map((sx) => [-1, 1].map((sz) => <Box key={sx + "," + sz} s={[0.045, H - 0.04, 0.045]} m={M.hua} position={[sx * 0.64, (H - 0.04) / 2, sz * 0.17]} />))}
-      {[-1, 1].map((sx) => <Box key={sx} s={[0.03, 0.035, 0.34]} m={M.hua} position={[sx * 0.64, 0.12, 0]} />)}
-      {/* the guqin: black lacquer, head to the right, its tassel hanging */}
-      <group position={[-0.05, H + 0.016, 0.02]}>
-        <mesh geometry={GEO.qin} material={M.lacquer} />
-        <mesh position={[0, 0.047, 0]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[1.2, 0.21]} />
-          <meshStandardMaterial map={top} transparent alphaTest={0.3} roughness={0.5} />
-        </mesh>
-        <Box s={[0.012, 0.012, 0.17]} m={M.ivory} position={[0.53, 0.048, 0]} />
-        <Rod a={[0.6, 0.02, 0.05]} b={[0.66, -0.2, 0.08]} r={0.006} m={M.tassel} />
-        <Cyl r={0.014} r2={0.004} h={0.1} m={M.tassel} position={[0.67, -0.26, 0.08]} />
-      </group>
-      {/* a bronze censer and an orchid at the left end */}
-      <group position={[-0.5, H, -0.08]}>
-        <mesh geometry={GEO.censer} material={M.bronze} />
-        {[0, 1, 2].map((k) => {
-          const a = (k / 3) * Math.PI * 2;
-          return <Cyl key={k} r={0.007} r2={0.004} h={0.03} m={M.bronze} position={[Math.cos(a) * 0.04, -0.012, Math.sin(a) * 0.04]} />;
-        })}
-      </group>
-    </group>
-  );
-}
-
 // ---- plants: an orchid, a potted bamboo ----
 function Orchid(p) {
   return (
@@ -1675,68 +2348,46 @@ function FoldingScreen() {
   );
 }
 
-// ---- ink landscapes (山水) as hanging scrolls: one beside the calligraphy, one on the right wall ----
-function landscape() {
-  return paint(400, 1100, (g, w, h) => {
-    brocade(g, 0, 0, w, h, "#5a6b6e", "rgba(214,192,140,0.18)", 16);
-    g.fillStyle = "#c9b37c";
-    g.fillRect(24, 170, w - 48, 780);
-    ricePaper(g, 36, 182, w - 72, 756, "#e6dabd", 13);
-    // three ranges in ink wash, mist between, a pavilion and a boat
-    for (const [y0, a, amp, seed] of [[420, 0.22, 170, 1], [640, 0.34, 120, 4], [840, 0.5, 70, 8]]) {
-      const gr = g.createLinearGradient(0, y0 - amp, 0, y0 + 80);
-      gr.addColorStop(0, `rgba(30,32,30,${a})`);
-      gr.addColorStop(1, "rgba(30,32,30,0)");
-      g.fillStyle = gr;
-      g.beginPath();
-      g.moveTo(36, y0 + 80);
-      for (let x = 36; x <= w - 36; x += 6) g.lineTo(x, y0 - amp * Math.abs(Math.sin(x * 0.012 + seed)) * (0.6 + 0.4 * Math.sin(x * 0.05 + seed)));
-      g.lineTo(w - 36, y0 + 80);
-      g.fill();
-    }
-    g.fillStyle = "rgba(30,26,22,0.8)";
-    g.fillRect(250, 700, 26, 3);
-    g.fillRect(256, 682, 14, 18);
-    g.beginPath();
-    g.moveTo(244, 684);
-    g.lineTo(263, 670);
-    g.lineTo(282, 684);
-    g.fill();
-    g.beginPath();
-    g.moveTo(110, 900);
-    g.quadraticCurveTo(130, 910, 160, 900);
-    g.lineTo(150, 906);
-    g.lineTo(120, 906);
-    g.fill();
-    seal(g, w - 70, 250, 30, 30, "林");
-  });
-}
-function Landscape(props) {
-  const tex = useMemo(() => landscape(), []);
-  return (
-    <group {...props}>
-      <mesh>
-        <planeGeometry args={[0.66, 1.82]} />
-        <meshStandardMaterial map={tex} roughness={0.85} />
-      </mesh>
-      <Cyl r={0.018} h={0.76} m={M.zitan} position={[0, -0.92, 0.02]} rotation-z={Math.PI / 2} />
-      <Box s={[0.68, 0.02, 0.02]} m={M.zitan} position={[0, 0.91, 0.01]} />
-    </group>
-  );
-}
-
 // ---- the Teochew gongfu tea set (潮州工夫茶), brewing on a loop ----
 // The set is built life size in its own frame (x along the table, z toward the guest, y up from the table top) and
-// shown 1.6× so it reads from across the room. The brewer sits on the -z side: the towel, the pot on its saucer and
-// the cup tray in one line from them; the tea wash to their left (+x), the pot wash and the stove to their right.
-const K = 1.6, TEA_H = 0.46;
-const STOVE_AT = [-0.36, -0.02], STOVE_H = 0.172, MAT_AT = [-0.2, -0.17];
-const POT_AT = [0, -0.1], SAUCER_H = 0.008, POT_H = 0.05;
-const TRAY_AT = [0, 0.08], TRAY_H = 0.008, CUP_H = 0.03;
+// shown at 2.4 times life size so it reads from across the hall. The brewer sits on the -z side: the towel, the pot on its
+// saucer and the cup tray in one line from them; the tea wash to their left (+x), the pot wash and the stove to their
+// right. Every vessel is turned from a measured profile (see GEO); spouts and handles are tapered tubes.
+const K = 2.4, TEA_H = 0.4;
+const STOVE_AT = [-0.36, -0.02], STOVE_H = 0.188, MAT_AT = [-0.2, -0.17]; // the kettle sits on the lugs: tile, stove, lug
+const POT_AT = [0, -0.1], SAUCER_H = 0.009, POT_H = 0.0549;
+const TRAY_AT = [0, 0.08], TRAY_H = 0.012, CUP_H = 0.029;
 const CUP_AT = [[0, 0.045], [-0.038, 0.107], [0.038, 0.107]]; // the 品 triangle
 const TOWEL_AT = [0, -0.215], LIDREST_AT = [0.12, -0.17];
-const WASH_AT = [0.27, 0.04], POTWASH_AT = [-0.18, 0.1], CADDY_AT = [0.3, -0.17], PAPER_AT = [0.18, -0.1], FAN_AT = [-0.32, 0.18];
-const KET_TIP = [0.1, 0.072], POT_TIP = [0.072, 0.045]; // spout tips, each in its own vessel's frame (spout along +x)
+const WASH_AT = [0.27, 0.04], POTWASH_AT = [-0.18, 0.1], CADDY_AT = [0.3, -0.17], PAPER_AT = [0.18, -0.1], FAN_AT = [-0.3, 0.12];
+// spouts and handles, each in its own vessel's frame (spout along +x): centre lines and their radius from root to tip
+const POT_SPOUT = [[0.03, 0.018, 0], [0.0537, 0.034, 0], [0.0653, 0.0517, 0], [0.0714, 0.0592, 0]];
+const POT_HANDLE = [[-0.0354, 0.0401, 0], [-0.0578, 0.0462, 0], [-0.0666, 0.0286, 0], [-0.0578, 0.0122, 0], [-0.0367, 0.0116, 0]];
+const KET_SPOUT = [[0.045, 0.016, 0], [0.0764, 0.0335, 0], [0.0952, 0.0569, 0], [0.1061, 0.0686, 0]];
+const KET_TIP = [0.1061, 0.0686], POT_TIP = [0.0714, 0.0592];
+const TEA_GEO = {
+  potSpout: taperTube(POT_SPOUT, (u) => (1.45 - 0.72 * u + 0.12 * u * u) * 0.0068),
+  potHandle: taperTube(POT_HANDLE, (u) => (0.82 - 0.12 * Math.sin(Math.PI * u)) * 0.0068, 24, 10),
+  ketSpout: taperTube(KET_SPOUT, (u) => (1.55 - 0.8 * u + 0.12 * u * u) * 0.0078),
+  potLip: tipFrame(POT_SPOUT),
+  ketLip: tipFrame(KET_SPOUT),
+  // the stove's fire door: an arch, and the raised frame round it
+  door: (() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.024, 0);
+    s.lineTo(0.024, 0);
+    s.lineTo(0.024, 0.032);
+    s.absarc(0, 0.032, 0.024, 0, Math.PI, false);
+    s.closePath();
+    return new THREE.ShapeGeometry(s, 16);
+  })(),
+  doorFrame: (() => {
+    const pts = [[-0.026, 0, 0], [-0.026, 0.032, 0]];
+    for (let i = 1; i < 12; i++) pts.push([-0.026 * Math.cos((i / 12) * Math.PI), 0.032 + 0.026 * Math.sin((i / 12) * Math.PI), 0]);
+    pts.push([0.026, 0.032, 0], [0.026, 0, 0]);
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 40, 0.0025, 6, false);
+  })(),
+};
 // the fourteen steps, in the standard's order (DB4451/T 4-2023), on the ceremony's clock (seconds)
 const STEPS = [
   [0, 5.5, "01", "生火", "fan the charcoal till it glows"],
@@ -1903,7 +2554,7 @@ function lidPose(t) {
   for (const [a, b] of LID_OFF) {
     if (t < a || t > b + 0.6) continue;
     const off = ss(a, a + 0.5, t), on = ss(b, b + 0.6, t), topY = SAUCER_H + POT_H;
-    const rest = [LIDREST_AT[0], 0.004, LIDREST_AT[1]];
+    const rest = [LIDREST_AT[0], 0.0085, LIDREST_AT[1]];
     LP.tilt = 0;
     if (on > 0 && a === 20.2) {
       // 刮沫: the lid sweeps once round the mouth, skimming the foam, then settles
@@ -1979,6 +2630,131 @@ function drawStep(g, w, h, si, steep) {
   fitText(g, steep > 0 ? `steeping ${steep} s of 38` : en, w / 2, 236, w - 50, 32, 400, SERIF);
 }
 
+// the small parts many of: olive-pit charcoal in the fire bowl and the door, rolled leaves on the paper, the fan's
+// feathers; each one instanced mesh, placed once
+const PITS = [];
+for (let i = 0; i < 22; i++) {
+  const a = i * 2.39, rr = Math.sqrt((i + 0.5) / 22) * 0.038;
+  PITS.push([Math.cos(a) * rr, 0.132 + rand(i) * 0.012 + (i > 15 ? 0.008 : 0), Math.sin(a) * rr, rand(i + 7) * 6, rand(i + 9) * 0.8]);
+}
+for (const [x, y] of [[-0.012, 0.038], [0.004, 0.037], [0.016, 0.039], [-0.004, 0.046], [0.01, 0.048]]) PITS.push([x, y, 0.06, rand(x * 100) * 6, 0.3]);
+function fillPits(mesh) {
+  if (!mesh) return;
+  PITS.forEach(([x, y, z, ry, rz], i) => mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, ry, rz)), _s.set(1, 1, 1))));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+}
+const ROLLS_N = 24;
+function fillLeafRolls(mesh) {
+  if (!mesh) return;
+  for (let i = 0; i < ROLLS_N; i++) {
+    const k = i * 3.1 + 50;
+    mesh.setMatrixAt(i, _m.compose(_p.set((rand(k) - 0.5) * 0.07, 0.0035 + rand(k + 1) * 0.003, (rand(k + 2) - 0.5) * 0.016), _q.setFromEuler(_e.set(rand(k + 3) * 6, (rand(k + 4) - 0.5) * 1.2, 0)), _s.set(0.8 + rand(k + 5) * 0.5, 1, 1)));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+}
+function fillFeathers(mesh) {
+  if (!mesh) return;
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 10 - 0.5) * 1.5;
+    mesh.setMatrixAt(i, _m.compose(_p.set(-Math.sin(a) * 0.066, 0.088 + Math.cos(a) * 0.066, (i % 2) * 0.0006), _q.setFromEuler(_e.set(0, 0, a)), _s.set(0.032, 0.13, 1)));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+}
+// the pierced plate of the tray and saucer: the glaze (a blue ring at the rim) and the holes (concentric rings)
+function plateGlaze() {
+  return paint(256, 256, (g, w) => {
+    g.fillStyle = "#f1efe8";
+    g.fillRect(0, 0, w, w);
+    g.strokeStyle = "rgba(34,62,128,0.85)";
+    for (const [r, lw] of [[122, 5], [112, 1.5], [22, 2]]) {
+      g.lineWidth = lw;
+      g.beginPath();
+      g.arc(w / 2, w / 2, r, 0, 7);
+      g.stroke();
+    }
+  });
+}
+function plateHoles() {
+  return paint(256, 256, (g, w) => {
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, w, w);
+    g.fillStyle = "#000";
+    for (const [r, n] of [[0, 1], [32, 8], [56, 14], [80, 20], [102, 26]]) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r * 0.01;
+        g.beginPath();
+        g.arc(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r, 4.2, 0, 7);
+        g.fill();
+      }
+    }
+  });
+}
+// split bamboo lashed round the kettle's grip and the fan's handle: bands of binding along the cane
+function bambooBind() {
+  return paint(64, 256, (g, w, h) => {
+    g.fillStyle = "#b8975a";
+    g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) {
+      g.fillStyle = "#7c5c2c";
+      g.fillRect(0, y, w, 3);
+      g.fillStyle = "rgba(255,240,200,0.25)";
+      g.fillRect(0, y + 4, w, 2);
+    }
+  });
+}
+// a feather: the vane in two halves of grey-white barbs either side of the quill
+function featherTexture() {
+  return paint(64, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.save();
+    g.beginPath();
+    g.moveTo(w / 2, h - 6);
+    g.bezierCurveTo(w * 0.02, h * 0.7, w * 0.04, h * 0.15, w / 2, 2);
+    g.bezierCurveTo(w * 0.96, h * 0.15, w * 0.98, h * 0.7, w / 2, h - 6);
+    g.clip();
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, "#c9c2b4");
+    gr.addColorStop(1, "#8f877a");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(60,54,46,0.35)";
+    g.lineWidth = 1;
+    for (let y = 8; y < h; y += 5) {
+      g.beginPath();
+      g.moveTo(0, y + 10);
+      g.lineTo(w / 2, y);
+      g.lineTo(w, y + 10);
+      g.stroke();
+    }
+    g.restore();
+    g.strokeStyle = "#efe9dc";
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(w / 2, h);
+    g.lineTo(w / 2, 4);
+    g.stroke();
+  });
+}
+// the caddy's label: red paper, the tea's name, 單叢
+function caddyLabel() {
+  return paint(128, 160, (g, w, h) => {
+    g.fillStyle = "#a8322a";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(240,210,150,0.7)";
+    g.lineWidth = 3;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = "#1a1210";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `52px ${KAI}`;
+    g.fillText("單", w / 2, h * 0.33);
+    g.fillText("叢", w / 2, h * 0.7);
+  });
+}
+
 function TeaSet() {
   const p = useRef({ cups: [[], [], []], steam: [], levels: [0, 0, 0], tint: [0, 0, 0], last: 0, key: "" });
   const set = (k, i, j) => (el) => {
@@ -1998,11 +2774,16 @@ function TeaSet() {
       }),
     []
   );
-  const paperTex = useMemo(
-    () =>
-      paint(256, 200, (g, w, h) => {
-        ricePaper(g, 0, 0, w, h, "#f1e8d2", 31);
-      }),
+  const mats = useMemo(
+    () => ({
+      apron: new THREE.MeshStandardMaterial({ map: huiBand(1024, 64, "#4a2016"), alphaTest: 0.5, roughness: 0.45, side: THREE.DoubleSide }),
+      cushion: new THREE.MeshStandardMaterial({ map: cushionTexture(), roughness: 0.85 }),
+      paper: new THREE.MeshStandardMaterial({ map: paint(256, 96, (g, w, h) => ricePaper(g, 0, 0, w, h, "#f1e8d2", 31)), roughness: 0.9, side: THREE.DoubleSide }),
+      plate: new THREE.MeshStandardMaterial({ map: plateGlaze(), alphaMap: plateHoles(), alphaTest: 0.5, roughness: 0.15, side: THREE.DoubleSide }),
+      bamboo: new THREE.MeshStandardMaterial({ map: bambooBind(), roughness: 0.6 }),
+      feather: new THREE.MeshStandardMaterial({ map: featherTexture(), alphaTest: 0.4, roughness: 0.9, side: THREE.DoubleSide }),
+      label: caddyLabel(),
+    }),
     []
   );
   const plaque = useMemo(() => stepTexture(), []);
@@ -2082,7 +2863,7 @@ function TeaSet() {
       if (t > 51) lv = Math.max(0, lv - dtc * 0.5);
       r.levels[i] = lv;
       liq.visible = lv > 0.03;
-      const y = 0.004 + lv * 0.022;
+      const y = 0.0065 + lv * 0.0205;
       liq.position.y = y;
       liq.scale.setScalar(cupR(y) - 0.0015);
       liquor(r.tint[i], liq.material.color);
@@ -2102,10 +2883,18 @@ function TeaSet() {
     const tip = ss(5.9, 6.35, t) - ss(7.4, 7.7, t);
     r.caddy.position.set(lerp(CADDY_AT[0], PAPER_AT[0] + 0.07, tip), tip * 0.05, lerp(CADDY_AT[1], PAPER_AT[1] - 0.02, tip));
     r.caddy.rotation.z = (ss(6.35, 6.75, t) - ss(7.15, 7.4, t)) * 1.5;
-    r.caddyLid.position.set(CADDY_AT[0] - (ss(5.6, 5.9, t) - ss(7.7, 8, t)) * 0.07, 0.088 * (1 - (ss(5.6, 5.9, t) - ss(7.7, 8, t))) + 0.002, CADDY_AT[1]);
+    const capOff = ss(5.6, 5.9, t) - ss(7.7, 8, t);
+    r.caddyLid.position.set(CADDY_AT[0] - capOff * 0.07, 0.08 * (1 - capOff) + 4 * capOff * (1 - capOff) * 0.02, CADDY_AT[1]);
+    // the leaves in the pot's mouth once they are in; the water the rolls and the scald drain into the tray
+    r.potLeaves.visible = t > 22.4;
+    const drained = clamp(0.35 * ss(14.5, 20, t) + 0.65 * ss(27.5, 37, t), 0, 1);
+    r.trayWater.position.y = 0.0045 + 0.0055 * drained;
+    liquor(0.03 + 0.2 * ss(27.5, 30, t), r.trayWater.material.color);
 
     // steam: off the kettle once it is near the boil, off the served cups while they are warm
     const ketSteam = ss(2.5, 5, t) * (1 - KP.pour) * (KP.tilt < 0.05 ? 1 : 0.3);
+    // at the full boil the kettle's lid chatters
+    r.ketLid.position.y = ketSteam > 0.8 && KP.y > STOVE_H - 0.01 ? Math.abs(Math.sin(T0 * 29)) * 0.0014 : 0;
     for (let i = 0; i < 6; i++) {
       const sp = r.steam[i], ph = (T0 * 0.35 + i / 3) % 1;
       let a, x, y, z;
@@ -2137,85 +2926,168 @@ function TeaSet() {
     }
   });
 
-  const tt = TRAY_H;
   return (
     <group position={[TEA.x, 0, TEA.z]}>
-      {/* the low tea table: a thick top, a beaded apron, horse-hoof feet */}
-      <Box s={[1.6, 0.045, 0.8]} m={M.hua} position-y={TEA_H - 0.0225} />
-      {[-1, 1].map((s) => <Box key={s} s={[1.5, 0.06, 0.02]} m={M.huaDark} position={[0, TEA_H - 0.075, s * 0.37]} />)}
-      {[-1, 1].map((s) => <Box key={s} s={[0.02, 0.06, 0.72]} m={M.huaDark} position={[s * 0.76, TEA_H - 0.075, 0]} />)}
+      {/* the low tea table: a thick top over a recessed waist, a pierced key-fret apron, horse-hoof feet turned in */}
+      <Box s={[2.3, 0.05, 1.1]} m={M.hua} position-y={TEA_H - 0.025} />
+      <Box s={[2.24, 0.03, 1.04]} m={M.zitan} position-y={TEA_H - 0.065} />
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={mats.apron} position={[0, TEA_H - 0.12, s * 0.505]}>
+          <planeGeometry args={[2.06, 0.08]} />
+        </mesh>
+      ))}
       {[-1, 1].map((sx) =>
         [-1, 1].map((sz) => (
-          <group key={sx + "," + sz} position={[sx * 0.74, 0, sz * 0.36]}>
-            <Box s={[0.055, TEA_H - 0.05, 0.055]} m={M.hua} position-y={(TEA_H - 0.05) / 2 + 0.02} />
-            <Box s={[0.07, 0.03, 0.07]} m={M.hua} position={[sx * 0.012, 0.015, sz * 0.012]} />
+          <group key={sx + "," + sz} position={[sx * 1.08, 0, sz * 0.48]}>
+            <Box s={[0.07, TEA_H - 0.08, 0.07]} m={M.hua} position-y={(TEA_H - 0.08) / 2 + 0.02} />
+            <Box s={[0.085, 0.035, 0.085]} m={M.hua} position={[-sx * 0.012, 0.018, -sz * 0.012]} />
           </group>
         ))
       )}
-      {/* the brewer's cushion behind, a porcelain drum stool for the guest */}
-      <Box s={[0.55, 0.1, 0.5]} m={M.cushion} position={[0, 0.08, -0.8]} />
-      <Box s={[0.57, 0.02, 0.52]} m={col("#c9a050", 0.7)} position={[0, 0.035, -0.8]} />
-      <mesh geometry={GEO.drumStool} material={M.blueWhite} position={[1.2, 0.02, 0.1]} />
-      <Cyl r={0.165} h={0.012} m={M.porcelain} position={[1.2, 0.485, 0.1]} />
+      {/* the brewer's silk cushion behind */}
+      <mesh material={mats.cushion} position={[0, 0.06, -1.0]}>
+        <boxGeometry args={[0.6, 0.1, 0.5]} />
+      </mesh>
 
       <group position-y={TEA_H} scale={K}>
-        {/* the red clay stove on its tile: the fire door shows the olive-pit charcoal */}
+        {/* the red clay stove (紅泥小火爐) on its tile: incised bands, the arched fire door toward the fan with the
+            charcoal glowing through it, vent holes round the foot, three lugs on the rim for the kettle */}
         <group position={[STOVE_AT[0], 0, STOVE_AT[1]]}>
-          <Box s={[0.17, 0.012, 0.17]} m={col("#6d6a63", 0.9)} position-y={0.006} />
-          <mesh geometry={GEO.stove} material={M.stove} position-y={0.012} />
-          <Box s={[0.05, 0.045, 0.02]} m={M.ink} position={[0, 0.06, 0.058]} />
-          {[[-0.012, 0.052], [0.01, 0.055], [0, 0.068], [0.014, 0.066], [-0.014, 0.07]].map(([x, y], i) => (
-            <mesh key={i} material={M.ember} position={[x, y, 0.064]} scale={[1, 0.7, 0.8]}><sphereGeometry args={[0.009, 8, 6]} /></mesh>
-          ))}
-          <Box s={[0.064, 0.006, 0.012]} m={M.stove} position={[0, 0.085, 0.066]} />
-          <mesh ref={set("ember")} material={M.ember} position-y={0.178} rotation-x={-Math.PI / 2}><circleGeometry args={[0.04, 20]} /></mesh>
-          {[0, 1, 2].map((k) => {
-            const a = (k / 3) * Math.PI * 2 + 0.5;
-            return <Box key={k} s={[0.014, 0.01, 0.014]} m={M.stove} position={[Math.cos(a) * 0.046, 0.181, Math.sin(a) * 0.046]} />;
-          })}
+          <Box s={[0.17, 0.01, 0.17]} m={M.tile} position-y={0.005} />
+          <group position-y={0.01}>
+            <mesh geometry={GEO.stove} material={M.stove} />
+            {[[0.026, 0.0652], [0.148, 0.0642]].map(([y, rr]) => (
+              <mesh key={y} material={M.stoveDark} position-y={y} rotation-x={Math.PI / 2}>
+                <torusGeometry args={[rr, 0.0012, 4, 48]} />
+              </mesh>
+            ))}
+            <group position={[0, 0.034, 0.0614]}>
+              <mesh geometry={TEA_GEO.door} material={M.inkPool} />
+              <mesh geometry={TEA_GEO.doorFrame} material={M.stove} />
+            </group>
+            {[-1.1, -0.7, 0.7, 1.1].map((a) => (
+              <mesh key={a} material={M.inkPool} position={[Math.sin(a) * 0.0662, 0.022, Math.cos(a) * 0.0662]} rotation-y={a}>
+                <circleGeometry args={[0.0038, 10]} />
+              </mesh>
+            ))}
+            {[0, 1, 2].map((k) => {
+              const a = (k / 3) * Math.PI * 2 + 0.5;
+              return <Box key={k} s={[0.014, 0.012, 0.016]} m={M.stove} position={[Math.cos(a) * 0.058, 0.178, Math.sin(a) * 0.058]} rotation-y={-a} />;
+            })}
+            <mesh ref={set("ember")} material={M.ember} position-y={0.134} rotation-x={-Math.PI / 2}>
+              <circleGeometry args={[0.046, 24]} />
+            </mesh>
+            <instancedMesh ref={fillPits} args={[GEO.pit, M.ember, PITS.length]} frustumCulled={false} />
+          </group>
+          {/* the little door, leaning by the stove's foot */}
+          <group position={[0.07, 0, 0.05]} rotation={[0, 0.8, 0]}>
+            <Box s={[0.05, 0.045, 0.004]} m={M.stove} position={[0, 0.022, 0]} rotation-x={-0.18} />
+            <mesh material={M.stoveDark} position={[0, 0.026, 0.005]}>
+              <sphereGeometry args={[0.004, 8, 6]} />
+            </mesh>
+          </group>
           <pointLight ref={set("fire")} position={[0, 0.32, 0.3]} intensity={0.5} distance={2.4} color="#ff8a3c" />
         </group>
-        {/* the kettle's mat, the fire chopsticks */}
+        {/* the kettle's cane mat, the brass fire chopsticks joined by a ring */}
         <Cyl r={0.06} h={0.004} m={M.cane} position={[MAT_AT[0], 0.002, MAT_AT[1]]} />
-        {[0, 0.012].map((d) => <Rod key={d} a={[-0.25 + d, 0.004, -0.2]} b={[-0.42 + d, 0.004, -0.14]} r={0.0025} m={M.bronzeDark} seg={5} />)}
+        <mesh material={M.huaDark} position={[MAT_AT[0], 0.003, MAT_AT[1]]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.06, 0.0022, 4, 40]} />
+        </mesh>
+        {[0, 0.012].map((d) => <Rod key={d} a={[-0.25 + d, 0.004, -0.2]} b={[-0.42 + d, 0.004, -0.14]} r={0.0022} m={M.brass} seg={6} />)}
+        <mesh material={M.brass} position={[-0.244, 0.004, -0.2]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.008, 0.0015, 6, 14]} />
+        </mesh>
 
-        {/* the sand kettle (砂銚): flat round body, a short spout to +x, the straight side handle to the brewer */}
+        {/* the sand kettle (砂銚): its belly, the lid that rattles at the boil, the tapered spout with its lip, the
+            side handle: a clay stub, a grip bound in bamboo, a rounded cap */}
         <group ref={set("kettle")}>
-          <mesh geometry={GEO.kettle} material={M.kettle} />
-          <Cyl r={0.03} r2={0.032} h={0.008} m={M.kettle} position-y={0.094} />
-          <mesh material={M.kettle} position-y={0.104}><sphereGeometry args={[0.008, 10, 8]} /></mesh>
-          <Rod a={[0.05, 0.035, 0]} b={[KET_TIP[0], KET_TIP[1], 0]} r={0.008} m={M.kettle} />
-          <Rod a={[0, 0.05, -0.055]} b={[0, 0.07, -0.135]} r={0.009} m={M.kettle} />
+          <mesh geometry={GEO.kettle} material={M.kettleIn} />
+          <group ref={set("ketLid")}>
+            <mesh geometry={GEO.kettleLid} material={M.kettle} />
+          </group>
+          <mesh geometry={TEA_GEO.ketSpout} material={M.kettleIn} />
+          <mesh material={M.kettle} position={KET_SPOUT[0]}>
+            <sphereGeometry args={[0.0137, 12, 10]} />
+          </mesh>
+          <mesh material={M.kettle} position={TEA_GEO.ketLip.pos} quaternion={TEA_GEO.ketLip.q}>
+            <torusGeometry args={[0.0064, 0.0014, 6, 18]} />
+          </mesh>
+          <Cyl r={0.0121} h={0.01} seg={16} m={M.kettle} position={[0, 0.0343, -0.056]} rotation-x={Math.PI / 2} />
+          <Cyl r={0.0082} h={0.014} seg={12} m={M.kettle} position={[0, 0.034, -0.065]} rotation-x={Math.PI / 2} />
+          <Cyl r={0.0094} h={0.047} seg={14} m={mats.bamboo} position={[0, 0.0328, -0.0905]} rotation-x={Math.PI / 2} />
+          <mesh material={mats.bamboo} position={[0, 0.0312, -0.1139]}>
+            <sphereGeometry args={[0.0095, 12, 10]} />
+          </mesh>
         </group>
         <mesh ref={set("ketJet")} material={M.water} visible={false}>
           <cylinderGeometry args={[1, 1, 1, 8]} />
         </mesh>
 
-        {/* the pot's saucer, the cup tray, the towel, the two washes */}
-        <mesh geometry={GEO.saucer} material={M.porcelain} position={[POT_AT[0], 0, POT_AT[1]]} />
-        <mesh geometry={GEO.tray} material={M.porcelain} position={[TRAY_AT[0], 0, TRAY_AT[1]]} />
-        <mesh material={M.blueWhite} position={[TRAY_AT[0], tt + 0.0005, TRAY_AT[1]]} rotation-x={-Math.PI / 2}><ringGeometry args={[0.055, 0.062, 40]} /></mesh>
-        <Box s={[0.09, 0.012, 0.06]} m={M.towel} position={[TOWEL_AT[0], 0.006, TOWEL_AT[1]]} />
-        <Box s={[0.09, 0.002, 0.02]} m={col("#c9bfa6", 1)} position={[TOWEL_AT[0], 0.0125, TOWEL_AT[1] + 0.012]} />
-        <group position={[WASH_AT[0], 0, WASH_AT[1]]}>
-          <mesh geometry={GEO.bowl} material={M.porcelainIn} />
-          <mesh material={M.blueWhite} position-y={0.045} rotation-x={-Math.PI / 2}><ringGeometry args={[0.066, 0.075, 36]} /></mesh>
-          <mesh material={M.water} position-y={0.03} rotation-x={-Math.PI / 2}><circleGeometry args={[0.064, 28]} /></mesh>
+        {/* the pot's saucer and the cup tray: rolled rims, pierced plates over the basins the water drains into */}
+        <mesh geometry={GEO.tray} material={M.porcelainIn} position={[POT_AT[0], 0, POT_AT[1]]} scale={[0.72, 0.75, 0.72]} />
+        <mesh material={mats.plate} position={[POT_AT[0], SAUCER_H, POT_AT[1]]} rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[0.0615, 40]} />
+        </mesh>
+        <mesh geometry={GEO.tray} material={M.porcelainIn} position={[TRAY_AT[0], 0, TRAY_AT[1]]} />
+        <mesh ref={set("trayWater")} position={[TRAY_AT[0], 0.006, TRAY_AT[1]]} rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[0.078, 36]} />
+          <meshStandardMaterial color="#d8c48a" roughness={0.05} transparent opacity={0.85} />
+        </mesh>
+        <mesh material={mats.plate} position={[TRAY_AT[0], TRAY_H, TRAY_AT[1]]} rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[0.0855, 48]} />
+        </mesh>
+        {/* the folded towel, its indigo stripes; the lid rest */}
+        <group position={[TOWEL_AT[0], 0, TOWEL_AT[1]]}>
+          {[0, 1, 2].map((i) => <Box key={i} s={[0.09 - i * 0.002, 0.0034, 0.058 - i * 0.003]} m={M.towel} position={[i * 0.001, 0.0018 + i * 0.0035, i % 2 ? 0.002 : -0.002]} />)}
+          {[0, 1].map((i) => <Cyl key={i} r={0.0019} h={0.087} seg={8} m={M.towel} position={[0.001, 0.0036 + i * 0.0035, i ? 0.028 : -0.03]} rotation-z={Math.PI / 2} />)}
+          {[-1, 1].map((s) => <Box key={s} s={[0.004, 0.0008, 0.05]} m={M.blueWhite} position={[s * 0.034, 0.0094, 0]} />)}
         </group>
-        <mesh geometry={GEO.bowlSmall} material={M.porcelainIn} position={[POTWASH_AT[0], 0, POTWASH_AT[1]]} />
-        <Cyl r={0.022} h={0.004} m={M.porcelain} position={[LIDREST_AT[0], 0.002, LIDREST_AT[1]]} />
+        <mesh geometry={GEO.lidRest} material={M.porcelain} position={[LIDREST_AT[0], 0, LIDREST_AT[1]]} />
+        {/* the tea wash (茶洗) and the pot wash, blue lines at the lip and belly, water standing in the wash */}
+        {[[WASH_AT, 1], [POTWASH_AT, 0.72]].map(([at, k]) => (
+          <group key={k} position={[at[0], 0, at[1]]} scale={k}>
+            <mesh geometry={GEO.bowl} material={M.porcelainIn} />
+            <mesh material={M.blueWhite} position-y={0.0625} rotation-x={Math.PI / 2}>
+              <torusGeometry args={[0.083, 0.0016, 4, 48]} />
+            </mesh>
+            <mesh material={M.blueWhite} position-y={0.026} rotation-x={Math.PI / 2}>
+              <torusGeometry args={[0.0712, 0.0012, 4, 48]} />
+            </mesh>
+            <mesh material={M.water} position-y={0.03} rotation-x={-Math.PI / 2}>
+              <circleGeometry args={[0.066, 28]} />
+            </mesh>
+          </group>
+        ))}
 
-        {/* the pot (孟臣罐): body, spout, ring handle; the lid rides separately */}
+        {/* the pot (孟臣罐): turned body with its gallery, the curved spout with a boss at the root and a lip at the
+            tip, the C handle with its bosses and thumb rest; the leaves show in the mouth once they are in */}
         <group ref={set("pot")}>
           <group ref={set("potTilt")}>
-            <mesh geometry={GEO.pot} material={M.zhuni} />
-            <Rod a={[0.034, 0.016, 0]} b={[POT_TIP[0], POT_TIP[1], 0]} r={0.0055} m={M.zhuni} />
-            <mesh material={M.zhuni} position={[-0.05, 0.028, 0]}><torusGeometry args={[0.016, 0.0045, 8, 18]} /></mesh>
+            <mesh geometry={GEO.pot} material={M.zhuniIn} />
+            <mesh geometry={TEA_GEO.potSpout} material={M.zhuniIn} />
+            <mesh material={M.zhuni} position={POT_SPOUT[0]}>
+              <sphereGeometry args={[0.0108, 12, 10]} />
+            </mesh>
+            <mesh material={M.zhuni} position={TEA_GEO.potLip.pos} quaternion={TEA_GEO.potLip.q}>
+              <torusGeometry args={[0.0054, 0.0011, 6, 16]} />
+            </mesh>
+            <mesh geometry={TEA_GEO.potHandle} material={M.zhuni} />
+            {[[POT_HANDLE[0], 0.0065], [POT_HANDLE[4], 0.0061], [[-0.0592, 0.0486, 0], 0.0037]].map(([at, rr], i) => (
+              <mesh key={i} material={M.zhuni} position={at}>
+                <sphereGeometry args={[rr, 10, 8]} />
+              </mesh>
+            ))}
+            <mesh ref={set("potLeaves")} material={M.teaLeaf} position-y={0.044} rotation-x={-Math.PI / 2} visible={false}>
+              <circleGeometry args={[0.023, 20]} />
+            </mesh>
           </group>
         </group>
         <group ref={set("lid")}>
           <group ref={set("lidTilt")}>
             <mesh geometry={GEO.potLid} material={M.zhuni} />
+            <mesh material={M.inkPool} position={[0.016, 0.0072, 0.006]} rotation-x={-Math.PI / 2 + 0.25}>
+              <circleGeometry args={[0.0011, 8]} />
+            </mesh>
           </group>
         </group>
         <mesh ref={set("potJet")} visible={false}>
@@ -2227,13 +3099,15 @@ function TeaSet() {
           <meshStandardMaterial color="#d99a3a" roughness={0.1} />
         </mesh>
 
-        {/* the three white cups (若琛杯), each with a blue mark so its roll shows, and its liquor */}
+        {/* the three eggshell cups (若琛杯), each with a blue mark so its roll shows, and its liquor */}
         {[0, 1, 2].map((i) => (
           <group key={i} ref={set("cups", i, 0)}>
             <group ref={set("cups", i, 1)}>
               <group ref={set("cups", i, 2)}>
-                <mesh geometry={GEO.cup} material={M.porcelainIn} />
-                <Box s={[0.006, 0.008, 0.002]} m={M.blueWhite} position={[0, 0.018, 0.0222]} />
+                <mesh geometry={GEO.cup} material={M.cup} />
+                <mesh material={M.blueWhite} position={[0, 0.019, 0.0252]}>
+                  <circleGeometry args={[0.0026, 10]} />
+                </mesh>
                 <mesh ref={set("cups", i, 3)} rotation-x={-Math.PI / 2} visible={false}>
                   <circleGeometry args={[1, 24]} />
                   <meshStandardMaterial color="#e4ba5c" roughness={0.08} />
@@ -2243,27 +3117,40 @@ function TeaSet() {
           </group>
         ))}
 
-        {/* the pewter caddy and the tea paper with its leaves */}
+        {/* the pewter caddy with its red 單叢 label and its cap */}
         <group ref={set("caddy")}>
           <mesh geometry={GEO.caddy} material={M.pewter} />
-        </group>
-        <Cyl ref={set("caddyLid")} r={0.033} h={0.012} m={M.pewter} />
-        <group ref={set("paper")}>
-          <mesh rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[0.1, 0.075]} />
-            <meshStandardMaterial map={paperTex} roughness={0.9} side={THREE.DoubleSide} />
+          <mesh position-y={0.036}>
+            <cylinderGeometry args={[0.0314, 0.0314, 0.04, 16, 1, true, -0.5, 1.0]} />
+            <meshStandardMaterial map={mats.label} roughness={0.8} />
           </mesh>
+          {[0.006, 0.066].map((y) => (
+            <mesh key={y} material={M.pewter} position-y={y} rotation-x={Math.PI / 2}>
+              <torusGeometry args={[0.031, 0.0012, 4, 32]} />
+            </mesh>
+          ))}
+        </group>
+        <group ref={set("caddyLid")}>
+          <mesh geometry={GEO.caddyLid} material={M.pewter} />
+        </group>
+        {/* the tea paper, folded into a shallow V, and the rolled leaves on it */}
+        <group ref={set("paper")}>
+          {[-1, 1].map((sg) => (
+            <mesh key={sg} material={mats.paper} position={[0, 0.0175 * Math.sin(0.32), sg * 0.0175 * Math.cos(0.32)]} rotation-x={-Math.PI / 2 - sg * 0.32}>
+              <planeGeometry args={[0.1, 0.035]} />
+            </mesh>
+          ))}
           <group ref={set("leaves")}>
-            {[[-0.02, 0.01], [0.005, -0.012], [0.02, 0.008], [-0.004, 0.016], [0.012, 0.0]].map(([x, z], i) => (
-              <mesh key={i} material={M.teaLeaf} position={[x, 0.004, z]} rotation-y={i} scale={[0.016, 0.004, 0.007]}><sphereGeometry args={[1, 6, 4]} /></mesh>
-            ))}
+            <instancedMesh ref={fillLeafRolls} args={[GEO.leafRoll, M.teaLeaf, ROLLS_N]} frustumCulled={false} />
           </group>
         </group>
-        {/* the feather fan */}
+        {/* the feather fan: a bamboo grip, a red silk binding, eleven feathers splayed from the quill ends */}
         <group ref={set("fan")}>
-          <Rod a={[0, 0, 0]} b={[0, 0.085, 0]} r={0.004} m={M.zitan} />
-          <mesh material={M.feather} position-y={0.15} scale={[1, 1.15, 1]}><circleGeometry args={[0.065, 20]} /></mesh>
-          <Rod a={[0, 0.085, 0.001]} b={[0, 0.21, 0.001]} r={0.0015} m={M.zitan} seg={4} />
+          <Cyl r={0.0045} h={0.085} seg={10} m={mats.bamboo} position-y={0.0425} />
+          <Cyl r={0.0058} h={0.01} seg={10} m={M.tassel} position-y={0.086} />
+          <instancedMesh ref={fillFeathers} args={[undefined, mats.feather, 11]} frustumCulled={false}>
+            <planeGeometry />
+          </instancedMesh>
         </group>
         {/* steam */}
         {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -2272,7 +3159,7 @@ function TeaSet() {
           </sprite>
         ))}
         {/* the step plaque: a small table screen naming the step in hand */}
-        <group position={[0.42, 0, -0.17]} rotation-y={-0.15}>
+        <group position={[0.43, 0, -0.19]} rotation-y={-0.15}>
           <Box s={[0.15, 0.012, 0.04]} m={M.zitan} position-y={0.006} />
           {[-1, 1].map((s) => <Box key={s} s={[0.008, 0.1, 0.008]} m={M.zitan} position={[s * 0.07, 0.06, 0]} />)}
           <mesh ref={set("plaque")} position-y={0.065}>
@@ -2290,19 +3177,15 @@ export default function Studio() {
     <group>
       <Room />
       <Lanterns />
+      <Hall />
       <PaintingTable />
       <CurioShelf />
-      <Bookcase />
       <Armillary />
-      <QinTable />
       <FoldingScreen />
-      <Landscape position={[-15.15, 2.45, WZ + 0.03]} scale={0.72} />
-      <Landscape position={[RX - 0.03, 2.35, -8.4]} rotation-y={-Math.PI / 2} />
       <TeaSet />
-      <Orchid position={[-4.55, 0.7, WZ + 0.36]} />
       <Bamboo position={[-1.0, 0, -10.9]} />
       {/* the back-left corner: a tall celadon vase of rolled paintings */}
-      <group position={[-21.1, 0, -11.1]}>
+      <group position={[-21.35, 0, -10.5]}>
         <mesh geometry={GEO.floorVase} material={M.celadonIn} />
         {[[0.06, 0.03, 0.9], [-0.05, 0.05, 0.85], [0.0, -0.06, 0.95], [-0.07, -0.03, 0.8], [0.08, -0.05, 0.88]].map(([x, z, h], i) => (
           <Rod key={i} a={[x * 0.6, 0.1, z * 0.6]} b={[x * 2.2, h, z * 2.2]} r={0.024} m={i % 2 ? M.paper : col("#c9b37c", 0.8)} seg={10} />
