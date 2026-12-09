@@ -388,7 +388,7 @@ function Plinth({ x, z, ry, index, project, active }) {
     const s = spin.current;
     if (!s.drag) {
       s.vel *= Math.exp(-dt * 1.6); // a flick coasts and settles
-      s.angle += (s.vel + 0.12) * dt; // and the table always creeps round
+      s.angle += (s.vel + (getCentre().inspect ? 0 : 0.12)) * dt; // and the table creeps round, except while inspected
     }
     turn.current.rotation.y = s.angle;
   });
@@ -422,10 +422,16 @@ function Plinth({ x, z, ry, index, project, active }) {
         }}
         onPointerOut={() => { if (active) { setCentre({ hoverExhibit: -1 }); document.body.style.cursor = ""; } }}
         onPointerDown={(e) => {
-          if (!active || !at) return;
+          if (!active || !at || getCentre().inspect) return; // inspecting, a drag orbits the camera instead
           e.stopPropagation();
           spin.current.drag = { x: e.clientX };
           document.body.style.cursor = "grabbing";
+        }}
+        onDoubleClick={(e) => {
+          if (!active || !at || getCentre().inspect) return;
+          e.stopPropagation();
+          SFX.play("tick");
+          setCentre({ inspect: true });
         }}
         onClick={(e) => {
           if (!active || at) return;

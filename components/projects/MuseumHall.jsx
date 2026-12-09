@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 
 const no = (i) => `No. ${String(i + 1).padStart(2, "0")}`;
 const year = (d) => (d ? new Date(d).getFullYear() : "");
+// the CMS's asset CDN hands out resized copies: thumbnails for the drawer, a large copy for the lightbox
+const sized = (url, w) => url.replace(/\/([^/]+)$/, `/resize=width:${w}/$1`);
 
 // The museum is all in the 3D hall: the works stand on plinths with their text boards beside them.
 // This page adds only what a visitor needs to move around (step back, the neighbouring works, the links)
@@ -14,26 +16,43 @@ export default function MuseumHall({ projects = [] }) {
   const items = useMemo(() => [...projects].sort((a, b) => new Date(a.date) - new Date(b.date)), [projects]);
   const at = useCentre((s) => s.exhibit);
   const arrived = useCentre((s) => s.arrived);
+  const inspect = useCentre((s) => s.inspect);
   const here = at >= 0 ? items[at] : null;
+  const [details, setDetails] = useState(false);
+  const [shown, setShown] = useState(-1); // the photo open in the lightbox, -1 for none
+  const photos = here?.photo ?? [];
 
-  const go = (i) => { SFX.play("tick"); setCentre({ exhibit: i, hoverExhibit: -1 }); };
+  const go = (i) => { SFX.play("tick"); setCentre({ exhibit: i, hoverExhibit: -1, inspect: false }); setShown(-1); };
+  const toggleInspect = () => { SFX.play("tick"); setCentre({ inspect: !getCentre().inspect }); };
   // enter at the hall's doorway, and leave it that way
   useEffect(() => {
     setCentre({ exhibit: -1, hoverExhibit: -1 });
-    return () => setCentre({ exhibit: -1, hoverExhibit: -1 });
+    return () => setCentre({ exhibit: -1, hoverExhibit: -1, inspect: false });
   }, []);
   useEffect(() => { if (arrived && at >= 0) SFX.play("chime"); }, [arrived, at]);
   useEffect(() => {
     const key = (e) => {
       if (e.target.closest?.("input, textarea, [contenteditable]")) return;
       const n = items.length, cur = getCentre().exhibit;
-      if (e.key === "Escape" && cur >= 0) go(-1);
+      // Esc steps back one layer at a time: the lightbox, then inspecting, then the drawer, then the hall
+      if (e.key === "Escape") {
+        if (shown >= 0) return setShown(-1);
+        if (getCentre().inspect) return setCentre({ inspect: false });
+        if (details && cur >= 0) return setDetails(false);
+        if (cur >= 0) go(-1);
+        return;
+      }
+      if (shown >= 0 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        const k = photos.length;
+        return setShown((shown + (e.key === "ArrowLeft" ? k - 1 : 1)) % k);
+      }
       if (e.key === "ArrowLeft") go(cur < 0 ? n - 1 : (cur - 1 + n) % n);
       if (e.key === "ArrowRight") go(cur < 0 ? 0 : (cur + 1) % n);
+      if ((e.key === "i" || e.key === "I") && cur >= 0) toggleInspect();
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [items.length]);
+  }, [items.length, shown, details, photos.length]);
 
   return (
     <section className="hall" aria-label="Projects, as a museum">
@@ -60,8 +79,63 @@ export default function MuseumHall({ projects = [] }) {
           {(here.demo || here.github) && <span className="hall-sep" aria-hidden="true" />}
           {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
           {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
-          <span className="hall-tip" aria-hidden="true">Drag to turn it</span>
+          <span className="hall-sep" aria-hidden="true" />
+          <button className="hall-tool" aria-pressed={inspect} onClick={toggleInspect}>{inspect ? "Done" : "Inspect ⤢"}</button>
+          <button className="hall-tool" aria-expanded={details} aria-controls="hall-drawer" onClick={() => setDetails((d) => !d)}>
+            Details{photos.length ? ` · ${photos.length}` : ""}
+          </button>
+          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit · scroll or pinch to zoom" : "Drag to turn · double-click to inspect"}</span>
         </nav>
+      )}
+
+      {/* the work's full label: what it is, what it's made of, and every photograph the project has */}
+      {here && details && (
+        <aside id="hall-drawer" className="hall-drawer" aria-label={`${here.title}: details`}>
+          <button className="hall-drawer-x" onClick={() => setDetails(false)} aria-label="Close details">×</button>
+          <p className="hall-kicker">{no(at)} · {year(here.date)}</p>
+          <h2 className="hall-drawer-title">{here.title}</h2>
+          {here.summary && <p className="hall-drawer-lede">{here.summary}</p>}
+          {here.tags?.length > 0 && (
+            <ul className="hall-tags">{here.tags.map((t) => <li key={t}>{t}</li>)}</ul>
+          )}
+          {photos.length > 0 && (
+            <div className="hall-gallery">
+              {photos.map((ph, i) => (
+                <button key={ph.id ?? ph.url} className="hall-thumb" onClick={() => setShown(i)} aria-label={`Open image ${i + 1} of ${photos.length}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={sized(ph.url, 480)} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
+          {here.description && here.description.split(/\n\s*\n/).map((para, i) => <p key={i} className="hall-drawer-text">{para}</p>)}
+          {here.stack?.length > 0 && (
+            <>
+              <p className="hall-drawer-label">Medium</p>
+              <p className="hall-drawer-text">{here.stack.join(" · ")}</p>
+            </>
+          )}
+          {(here.demo || here.github) && (
+            <p className="hall-drawer-links">
+              {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
+              {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
+            </p>
+          )}
+        </aside>
+      )}
+
+      {here && shown >= 0 && photos[shown] && (
+        <div className="hall-lightbox" role="dialog" aria-modal="true" aria-label={`Image ${shown + 1} of ${photos.length}`} onClick={() => setShown(-1)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={sized(photos[shown].url, 1600)} alt={`${here.title}, image ${shown + 1}`} onClick={(e) => e.stopPropagation()} />
+          {photos.length > 1 && (
+            <>
+              <button className="hall-lb-arrow" style={{ left: 16 }} aria-label="Previous image" onClick={(e) => { e.stopPropagation(); setShown((shown + photos.length - 1) % photos.length); }}>‹</button>
+              <button className="hall-lb-arrow" style={{ right: 16 }} aria-label="Next image" onClick={(e) => { e.stopPropagation(); setShown((shown + 1) % photos.length); }}>›</button>
+            </>
+          )}
+          <p className="hall-lb-count">{shown + 1} / {photos.length} · Esc to close</p>
+        </div>
       )}
 
       {/* the collection in plain text, for screen readers and search */}

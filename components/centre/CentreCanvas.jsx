@@ -44,15 +44,21 @@ function CameraRig({ pathname, reduced }) {
   const first = useRef(true);
   const lastRect = useRef("");
   const exhibit = useCentre((s) => s.exhibit);
+  const inspect = useCentre((s) => s.inspect);
   const lastRoom = useRef(null);
+  // inspecting a work: the close-up shot is the orbit's rest; drag turns round it, the wheel or a pinch zooms
+  const orbit = useRef({ on: false, look: new THREE.Vector3(), off: new THREE.Vector3(), yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
   // head: in the cinema the visitor can look around from the seat (mouse) or turn to the booth
   const head = useRef({ yaw: 0, pitch: 0, mx: 0, my: 0 });
 
   useEffect(() => {
     const camera = get().camera;
     const aspect = size.width / size.height;
-    const shot = shotFor(pathname, aspect, exhibit);
+    const shot = shotFor(pathname, aspect, exhibit, inspect);
     const to = { p: v3(shot.position), t: v3(shot.target), fov: shot.fov };
+    Object.assign(orbit.current, { on: !!shot.orbit, yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
+    orbit.current.look.copy(to.t);
+    orbit.current.off.subVectors(to.p, to.t);
     const sameRoom = lastRoom.current === ROOM_OF_ROUTE[pathname];
     lastRoom.current = ROOM_OF_ROUTE[pathname];
     if (first.current || reduced) {
@@ -78,7 +84,68 @@ function CameraRig({ pathname, reduced }) {
     if (sameRoom && dist > 0.5) for (let i = 0; i < Math.round(flight.current.dur / 0.42); i++) setTimeout(() => SFX.play("step"), 80 + i * 420);
     // the route and the museum's case drive flights; size changes are handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, exhibit]);
+  }, [pathname, exhibit, inspect]);
+
+  // the orbit's controls, live only while inspecting: drag to turn round the work, wheel or pinch to zoom
+  useEffect(() => {
+    if (!inspect) return;
+    // the scene takes its events from the page body (the HTML sits over the canvas), so the orbit does too,
+    // leaving alone any drag or wheel that starts on the page's own controls
+    const el = document.body, o = orbit.current, pts = new Map();
+    const onUi = (e) => e.target.closest?.("button, a, input, nav, header, aside, [role=dialog]");
+    let pinch = 0;
+    const down = (e) => {
+      if (onUi(e)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      document.body.style.cursor = "grabbing";
+    };
+    const move = (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        const d0 = Math.hypot(a.x - b.x, a.y - b.y);
+        p.x = e.clientX;
+        p.y = e.clientY;
+        const [c, d] = [...pts.values()];
+        const d1 = Math.hypot(c.x - d.x, c.y - d.y);
+        if (pinch && d0) o.tz = THREE.MathUtils.clamp(o.tz * (d0 / d1), 0.4, 1.8);
+        pinch = d1;
+        return;
+      }
+      o.ty -= (e.clientX - p.x) * 0.008;
+      o.tp = THREE.MathUtils.clamp(o.tp + (e.clientY - p.y) * 0.005, -0.5, 0.75);
+      p.x = e.clientX;
+      p.y = e.clientY;
+    };
+    const up = (e) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = 0;
+      if (!pts.size) document.body.style.cursor = "grab";
+    };
+    const wheel = (e) => {
+      if (onUi(e)) return;
+      e.preventDefault();
+      o.tz = THREE.MathUtils.clamp(o.tz * Math.exp(e.deltaY * 0.0012), 0.4, 1.8);
+    };
+    document.body.style.cursor = "grab";
+    const canvas = get().gl.domElement;
+    canvas.style.touchAction = "none";
+    el.addEventListener("pointerdown", down);
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+      el.removeEventListener("wheel", wheel);
+      canvas.style.touchAction = "";
+      document.body.style.cursor = "";
+    };
+  }, [inspect, get]);
 
   // a resize re-frames the current shot without a flight
   useEffect(() => {
@@ -126,6 +193,17 @@ function CameraRig({ pathname, reduced }) {
         flight.current = null;
         setCentre({ arrived: true });
       }
+    } else if (orbit.current.on && ROOM_OF_ROUTE[pathname] === "museum") {
+      // inspecting: ease toward the dragged angles and zoom, and circle the work at that distance
+      const o = orbit.current, k = 1 - Math.exp(-dt / 0.18);
+      o.yaw += (o.ty - o.yaw) * k;
+      o.pitch += (o.tp - o.pitch) * k;
+      o.zoom += (o.tz - o.zoom) * k;
+      const r = o.off.length() * o.zoom;
+      const theta = Math.atan2(o.off.x, o.off.z) + o.yaw;
+      const phi = THREE.MathUtils.clamp(Math.acos(o.off.y / o.off.length()) - o.pitch, 0.25, 1.5);
+      camera.position.set(o.look.x + r * Math.sin(phi) * Math.sin(theta), o.look.y + r * Math.cos(phi), o.look.z + r * Math.sin(phi) * Math.cos(theta));
+      camera.lookAt(o.look);
     } else if (inCinema && !reduced) {
       // seated: the head eases toward the mouse (a little) or round to the booth (the "look back" button)
       const back = getCentre().look === "back", { mx, my } = head.current;

@@ -13,6 +13,7 @@ The museum is a real exhibition: each project is a **3D maquette standing on a t
 - Text board to the right of the pedestal (`BOARD_LOCAL`): number and year, title, summary, medium, the opening of the description (`components/centre/exhibits/InfoBoard.jsx`).
 - A short track and light over each work; the one you hover or stand at is lit brightest.
 - Catalogue numbers run oldest first: No. 01 SnapSolve … No. 07 Emergency Intelligence.
+- At a work: **Inspect** (button, double-click the model, or `I`) flies close; drag orbits, wheel or pinch zooms, the turntable pauses, Esc backs out a layer at a time. **Details** opens a drawer with the full description, tags, medium, links and every CMS photo (thumbnails open a lightbox).
 - Bench: `/maquette?m=<title prefix>&az=&el=&d=&y=&speed=` shows one model alone under fixed lights (`app/maquette`); `speed` fast-forwards its loop for slow headless captures.
 
 ## The maquette (each project's own)
