@@ -7,7 +7,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { ROOMS, PLINTH, PLINTHS, PARTITION, BOARD_LOCAL } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
-import { modelOf } from "../exhibits";
+import { modelOf, entityOf, shortName } from "../exhibits";
 import { Outlines } from "../exhibits/maquette";
 import Draped from "../exhibits/Draped";
 import InfoBoard from "../exhibits/InfoBoard";
@@ -371,18 +371,32 @@ function Plinth({ x, z, ry, index, project, active }) {
   const turn = useRef(), body = useRef();
   const spin = useRef({ angle: index * 0.7, vel: 0, drag: null });
   const at = useCentre((s) => s.exhibit === index);
+  // the label on the pedestal's face: the work's name, who it was made with or for, and when
   const plaque = useMemo(
     () =>
       textTexture((g, w, h) => {
+        const css = getComputedStyle(document.documentElement);
+        const display = css.getPropertyValue("--font-display").trim() || "Georgia, serif";
+        const mono = css.getPropertyValue("--font-mono").trim() || "ui-monospace, Menlo, monospace";
         g.fillStyle = "#1a1612";
         g.fillRect(0, 0, w, h);
-        g.fillStyle = "#e9c98f";
-        g.font = "500 54px ui-monospace, Menlo, monospace";
+        g.strokeStyle = "rgba(233,201,143,0.45)";
+        g.lineWidth = 3;
+        g.strokeRect(10, 10, w - 20, h - 20);
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillText(`No. ${String(index + 1).padStart(2, "0")}`, w / 2, h / 2 + 2);
-      }, 320, 96),
-    [index]
+        const name = shortName(project?.title), entity = entityOf(project?.title);
+        const date = project?.date ? new Date(project.date).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "";
+        g.fillStyle = "#fbf7ef";
+        let size = 96;
+        do g.font = `400 ${size}px ${display}`; while (g.measureText(name).width > w - 80 && (size -= 4) > 40);
+        g.fillText(name, w / 2, entity ? h * 0.36 : h * 0.42);
+        g.fillStyle = "#e9c98f";
+        g.font = `500 32px ${mono}`;
+        const line = [entity, date].filter(Boolean).join("  ·  ").toUpperCase();
+        g.fillText(line.split("").join(String.fromCharCode(8202)), w / 2, entity ? h * 0.74 : h * 0.76);
+      }, 1024, 300),
+    [project]
   );
   useFrame((_, dt) => {
     const s = spin.current;
@@ -454,7 +468,7 @@ function Plinth({ x, z, ry, index, project, active }) {
           <meshStandardMaterial color="#efe9de" roughness={0.6} />
         </mesh>
         <mesh position={[0, PLINTH.h * 0.55, PLINTH.w / 2 + 0.002]}>
-          <planeGeometry args={[0.42, 0.126]} />
+          <planeGeometry args={[1.2, 0.352]} />
           <meshStandardMaterial map={plaque} metalness={0.3} roughness={0.5} />
         </mesh>
         {/* the vitrine: a glass hood on a thin bronze base, its edges catching the light */}

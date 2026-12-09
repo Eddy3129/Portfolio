@@ -1476,3 +1476,52 @@ canvas {
   .hall-now i { display: none; }
   .hall-lb-arrow { top: auto; bottom: 14px; transform: none; }
 }
+
+/* the magnifier beside the work: large, round, the way into looking closely */
+.hall-lens {
+  position: absolute;
+  left: clamp(20px, 6vw, 96px);
+  bottom: 120px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  color: #fbf7ef;
+  animation: cin-in 0.5s ease both;
+}
+.hall-lens svg {
+  width: 84px;
+  height: 84px;
+  padding: 16px;
+  border-radius: 999px;
+  background: rgba(8, 7, 6, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(233, 201, 143, 0.55);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s;
+}
+.hall-lens span {
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(8, 7, 6, 0.6);
+}
+.hall-lens:hover svg,
+.hall-lens:focus-visible svg {
+  transform: scale(1.06);
+  border-color: var(--lamp);
+  color: var(--lamp);
+}
+.hall-lens[aria-pressed="true"] svg {
+  border-color: var(--lamp);
+  color: var(--lamp);
+}
+@media (max-width: 720px) {
+  .hall-lens { left: 16px; bottom: 96px; }
+  .hall-lens svg { width: 64px; height: 64px; padding: 12px; }
+  .hall:has(.hall-drawer) .hall-lens { display: none; }
+}

@@ -18,16 +18,17 @@ export default function MuseumHall({ projects = [] }) {
   const arrived = useCentre((s) => s.arrived);
   const inspect = useCentre((s) => s.inspect);
   const here = at >= 0 ? items[at] : null;
-  const [details, setDetails] = useState(false);
+  const details = useCentre((s) => s.details);
+  const setDetails = (v) => setCentre({ details: typeof v === "function" ? v(getCentre().details) : v });
   const [shown, setShown] = useState(-1); // the photo open in the lightbox, -1 for none
   const photos = here?.photo ?? [];
 
-  const go = (i) => { SFX.play("tick"); setCentre({ exhibit: i, hoverExhibit: -1, inspect: false }); setShown(-1); };
+  const go = (i) => { SFX.play("tick"); setCentre({ exhibit: i, hoverExhibit: -1, inspect: false, ...(i < 0 ? { details: false } : {}) }); setShown(-1); };
   const toggleInspect = () => { SFX.play("tick"); setCentre({ inspect: !getCentre().inspect }); };
   // enter at the hall's doorway, and leave it that way
   useEffect(() => {
     setCentre({ exhibit: -1, hoverExhibit: -1 });
-    return () => setCentre({ exhibit: -1, hoverExhibit: -1, inspect: false });
+    return () => setCentre({ exhibit: -1, hoverExhibit: -1, inspect: false, details: false });
   }, []);
   useEffect(() => { if (arrived && at >= 0) SFX.play("chime"); }, [arrived, at]);
   useEffect(() => {
@@ -79,13 +80,23 @@ export default function MuseumHall({ projects = [] }) {
           {(here.demo || here.github) && <span className="hall-sep" aria-hidden="true" />}
           {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
           {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
-          <span className="hall-sep" aria-hidden="true" />
-          <button className="hall-tool" aria-pressed={inspect} onClick={toggleInspect}>{inspect ? "Done" : "Inspect ⤢"}</button>
-          <button className="hall-tool" aria-expanded={details} aria-controls="hall-drawer" onClick={() => setDetails((d) => !d)}>
-            Details{photos.length ? ` · ${photos.length}` : ""}
-          </button>
-          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit · scroll or pinch to zoom" : "Drag to turn · double-click to inspect"}</span>
+          {/* the board in the hall opens the details; this button is the same door for keyboards and screen readers */}
+          <button className="sr-only" aria-expanded={details} aria-controls="hall-drawer" onClick={() => setDetails((d) => !d)}>Details and photos</button>
+          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit · scroll or pinch to zoom" : "Click the board for details"}</span>
         </nav>
+      )}
+
+      {/* the magnifier: look closely at the work (orbit and zoom), or step back from it */}
+      {here && (
+        <button className="hall-lens" aria-pressed={inspect} onClick={toggleInspect} aria-label={inspect ? "Stop inspecting" : "Inspect the model up close"}>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="20" cy="20" r="12.5" fill="none" stroke="currentColor" strokeWidth="3.2" />
+            <path d="M29.5 29.5 L40 40" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
+            <path d="M14 20 H26" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            {!inspect && <path d="M20 14 V26" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />}
+          </svg>
+          <span>{inspect ? "Step back" : "Inspect"}</span>
+        </button>
       )}
 
       {/* the work's full label: what it is, what it's made of, and every photograph the project has */}

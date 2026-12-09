@@ -18,3 +18,17 @@ export const MODELS = [
   ["Emergency Intelligence", EmergencyDispatch, 0.84],
 ];
 export const modelOf = (title = "") => MODELS.find(([p]) => title.startsWith(p));
+
+// Who each work was made with or for, from the project's own CMS text (empty when there isn't one)
+export const ENTITIES = [
+  ["SnapSolve", "Make It Challenge Hackathon"],
+  ["MyTaxMate", "Alibaba Cloud AI Hackathon"],
+  ["Give Protocol", "BGA Incubation Program"],
+  ["Vouchie", "Farcaster · Base"],
+  ["FinIntel", "AmBank HackLab 2.0"],
+  ["CareerOS", "Talentbank Hackathon"],
+  ["Emergency Intelligence", "NVIDIA DGX Spark Hackathon"],
+];
+export const entityOf = (title = "") => ENTITIES.find(([p]) => title.startsWith(p))?.[1] ?? "";
+// the short name a label carries: the title up to its first colon, dash or bracket
+export const shortName = (title = "") => title.split(/\s[-–]\s|[:(]/)[0].trim();
