@@ -45,6 +45,7 @@ function CameraRig({ pathname, reduced }) {
   const lastRect = useRef("");
   const exhibit = useCentre((s) => s.exhibit);
   const inspect = useCentre((s) => s.inspect);
+  const studio = useCentre((s) => s.studio);
   const lastRoom = useRef(null);
   // inspecting a work: the close-up shot is the orbit's rest; drag turns round it, the wheel or a pinch zooms
   const orbit = useRef({ on: false, look: new THREE.Vector3(), off: new THREE.Vector3(), yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
@@ -54,7 +55,7 @@ function CameraRig({ pathname, reduced }) {
   useEffect(() => {
     const camera = get().camera;
     const aspect = size.width / size.height;
-    const shot = shotFor(pathname, aspect, exhibit, inspect);
+    const shot = shotFor(pathname, aspect, exhibit, inspect, studio);
     const to = { p: v3(shot.position), t: v3(shot.target), fov: shot.fov };
     Object.assign(orbit.current, { on: !!shot.orbit, yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
     orbit.current.look.copy(to.t);
@@ -84,7 +85,7 @@ function CameraRig({ pathname, reduced }) {
     if (sameRoom && dist > 0.5) for (let i = 0; i < Math.round(flight.current.dur / 0.42); i++) setTimeout(() => SFX.play("step"), 80 + i * 420);
     // the route and the museum's case drive flights; size changes are handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, exhibit, inspect]);
+  }, [pathname, exhibit, inspect, studio]);
 
   // the orbit's controls, live only while inspecting: drag to turn round the work, wheel or pinch to zoom
   useEffect(() => {
@@ -151,7 +152,7 @@ function CameraRig({ pathname, reduced }) {
   useEffect(() => {
     if (flight.current) return;
     const camera = get().camera;
-    const shot = shotFor(pathname, size.width / size.height, getCentre().exhibit);
+    const shot = shotFor(pathname, size.width / size.height, getCentre().exhibit, getCentre().inspect, getCentre().studio);
     camera.position.set(...shot.position);
     look.current.set(...shot.target);
     camera.fov = shot.fov;

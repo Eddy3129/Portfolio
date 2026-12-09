@@ -1583,3 +1583,130 @@ canvas {
   .hall-label-sheet { padding: 26px 22px 22px; }
   .hall:has(.hall-label) .hall-lens { display: none; }
 }
+
+/* --- STUDIO (about): the room is in the 3D world; the page is its printed label, set like the museum's --- */
+.studio {
+  position: relative;
+  height: 100svh;
+  pointer-events: none;
+}
+.studio-label {
+  top: 96px;
+  bottom: 32px;
+  width: min(500px, 42vw);
+  animation-delay: 0.2s;
+}
+.studio-who {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.studio-who .hall-label-title { margin-top: 0; }
+.studio-portrait {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: 0 0 0 3px #f4efe6, 0 0 0 4px rgba(43, 38, 34, 0.25);
+}
+.studio-portrait img { object-fit: cover; }
+.hall-label-facts a,
+.studio-prose a {
+  color: #1d1916;
+  border-bottom: 1px solid #8a6a3a;
+}
+.hall-label-facts a:hover,
+.studio-prose a:hover { color: #8a6a3a; }
+.studio-tabs {
+  position: sticky;
+  top: -34px;
+  z-index: 1;
+  margin: 22px -25px 0; /* stops inside the sheet's inset frame line */
+  padding: 12px 25px 10px;
+  display: flex;
+  gap: 22px;
+  background: #f4efe6;
+  border-bottom: 1px solid rgba(43, 38, 34, 0.22);
+}
+.studio-tabs button {
+  padding: 4px 0 6px;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #8a7f74;
+  border-bottom: 2px solid transparent;
+  transition: color 0.2s, border-color 0.2s;
+}
+.studio-tabs button:hover { color: #2b2622; }
+.studio-tabs button[aria-selected="true"] {
+  color: #1d1916;
+  border-color: #8a6a3a;
+}
+.studio-group .hall-label-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.studio-group .hall-label-head::before {
+  content: "";
+  width: 18px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--band);
+}
+.studio-tools {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 14px;
+}
+.studio-tools a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font: 400 14px var(--font-sans);
+  color: #2b2622;
+}
+.studio-tools a:hover { color: #8a6a3a; }
+.studio-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #fbf9f4;
+  box-shadow: 0 0 0 1px rgba(43, 38, 34, 0.14);
+}
+.studio-icon img { width: 22px; height: 22px; object-fit: contain; }
+.studio-langs {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+.studio-langs li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fbf9f4;
+  box-shadow: 0 0 0 1px rgba(43, 38, 34, 0.14);
+  font: 400 17px var(--font-display), Georgia, serif;
+  color: #1d1916;
+}
+.studio-langs img { width: 30px; height: 30px; border-radius: 999px; object-fit: cover; }
+@media (max-width: 720px) {
+  .studio-label {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    width: auto;
+    height: 62svh;
+  }
+  .studio-tabs { margin: 18px -11px 0; padding: 10px 11px 8px; top: -26px; }
+}

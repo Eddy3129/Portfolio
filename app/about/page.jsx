@@ -1,9 +1,5 @@
-import About from "../../components/about/About";
+import StudioLabel from "../../components/about/StudioLabel";
 
 export default function AboutPage() {
-  return (
-    <div className="min-h-screen pt-20">
-      <About />
-    </div>
-  );
+  return <StudioLabel />;
 }
