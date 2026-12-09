@@ -69,6 +69,7 @@ export default function StudioLabel() {
     return () => mq.removeEventListener("change", set);
   }, []);
   const rect = useCentre((s) => s.screenRect);
+  const scrollOpen = useCentre((s) => s.scrollOpen);
   const onDesk = tab === "story" && wide;
   const open = tab !== "room" && !onDesk;
   const [opening, ...rest] = profile.bio.split(/\n\s*\n/);
@@ -78,12 +79,12 @@ export default function StudioLabel() {
       {/* in the room, only a bar: the story is the scroll on the desk, rolled up until the visitor opens it */}
       {/* the story, laid out on the unrolled hand scroll: the rig pins this box onto the paper's text field
           (CSS matrix3d) every frame; it reads from the left, as the scroll opened */}
-      {onDesk && rect && (
+      {onDesk && rect && scrollOpen && (
         <div className="desk-quad" data-screen-quad style={{ width: rect.width, height: rect.height }}>
           {/* the wheel reads on: down moves rightward along the scroll, the way it unrolled */}
           <div className="desk-text" style={{ fontSize: Math.max(12, Math.min(19, rect.height / 21)) }} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
-            <p className="desk-lede">{opening}</p>
-            {rest.map((p, i) => <p key={i}>{withLinks(p)}</p>)}
+            <p className="desk-lede" style={{ "--i": 0 }}>{opening}</p>
+            {rest.map((p, i) => <p key={i} style={{ "--i": i + 1 }}>{withLinks(p)}</p>)}
           </div>
         </div>
       )}

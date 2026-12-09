@@ -247,7 +247,9 @@ function CameraRig({ pathname, reduced }) {
         const visible = !behind && base;
         el.style.visibility = visible ? "visible" : "hidden";
         if (visible) {
-          el.style.transform = quadMatrix(base.width, base.height, tmp);
+          // a surface seen square-on is placed, not warped: a matrix3d with perspective makes Chrome rasterise the
+          // text in slices; a translate keeps it the browser's own crisp text
+          el.style.transform = surface.flat ? `translate(${tmp[0].x}px, ${tmp[0].y}px)` : quadMatrix(base.width, base.height, tmp);
           // the old projector's dark blinks reach the projected page too
           const dim = el.querySelector(".cin-dim");
           if (dim) dim.style.opacity = reduced ? "0" : (1 - blinkAt(performance.now() / 1000)).toFixed(3);

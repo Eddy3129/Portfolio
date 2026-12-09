@@ -2191,6 +2191,9 @@ function DeskScroll() {
     const o = r.current, D = DESK_SCROLL, end = TIE + UNROLL, step = Math.min(dt, 0.1);
     t.current = getCentre().studio === "story" ? Math.min(end, t.current + step) : Math.max(0, t.current - step * 1.3);
     const a = ss(0, TIE, t.current), u = ss(TIE, end, t.current);
+    // tell the page when the paper is fully open (the ink then comes up) or starts to close (it goes at once)
+    const opened = u > 0.995;
+    if (opened !== getCentre().scrollOpen) setCentre({ scrollOpen: opened });
     const w = Math.max(u, 0.0005);
     o.paper.visible = u > 0.0005;
     o.paper.scale.x = w;
