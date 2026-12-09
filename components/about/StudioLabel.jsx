@@ -83,7 +83,12 @@ export default function StudioLabel() {
         <div className="desk-quad" data-screen-quad style={{ width: rect.width, height: rect.height }}>
           {/* the wheel reads on: down moves rightward along the scroll, the way it unrolled */}
           <div className="desk-text" style={{ fontSize: Math.max(12, Math.min(19, rect.height / 21)) }} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
-            <p className="desk-lede" style={{ "--i": 0 }}>{opening}</p>
+            {/* the portrait, mounted on the paper like a small inset painting, before the words */}
+            <figure className="desk-portrait" style={{ "--i": 0 }}>
+              <Image src={profile.avatar} alt={profile.name} width={240} height={240} quality={90} />
+              <figcaption>{profile.name}</figcaption>
+            </figure>
+            <p className="desk-lede" style={{ "--i": 0.5 }}>{opening}</p>
             {rest.map((p, i) => <p key={i} style={{ "--i": i + 1 }}>{withLinks(p)}</p>)}
           </div>
         </div>
