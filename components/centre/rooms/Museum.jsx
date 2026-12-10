@@ -200,43 +200,106 @@ function Surfaces() {
 
 // The vaults: two long concrete barrels down the hall, each split at its crown by a skylight slot, on concrete
 // beams. Like the tall walls, they rise into place while you're in the museum and are gone from the lobby view.
+// The Kimbell's daylight reflector: under each skylight slot hangs a wing of perforated aluminium, curved in
+// section like a gull's wing. Its solid centre keeps the sun's direct beam off the works; the perforated wings
+// glow with the sky behind them and throw the daylight up across the vault, which is why the concrete reads silver.
+function reflectorTex() {
+  return noiseCanvas(128, 256, (g, w, h) => {
+    g.fillStyle = "#9aa3aa";
+    g.fillRect(0, 0, w, h);
+    // across the wing (v): the solid centre band, then the perforated wings either side, lit from above
+    for (let y = 4; y < h; y += 8) {
+      const v = Math.abs(y / h - 0.5) * 2;
+      if (v < 0.28) continue;
+      for (let x = 4 + ((y / 8) % 2) * 4; x < w; x += 8) {
+        g.fillStyle = `rgba(255, 252, 244, ${0.55 + v * 0.4})`;
+        g.beginPath(); g.arc(x, y, 2.1, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.fillStyle = "rgba(60, 66, 72, 0.25)";
+    g.fillRect(0, h * 0.36, w, h * 0.28);
+  });
+}
 function Vaults({ active }) {
   const g = useRef();
-  const tex = useMemo(() => {
-    const t = concrete();
-    t.repeat.set(7, 2);
-    return t;
-  }, []);
+  const W = R.x1 - R.x0, span = (R.z1 - R.z0) / 2, r = span / 2, slot = 0.16; // slot: half-angle of the skylight
+  const { mat, refl, wing, lunette, glow, fill, sky } = useMemo(() => {
+    const tex = concrete();
+    tex.repeat.set(7, 2);
+    // the vault lit by the reflectors: brightest at the crown, falling away to the springing line
+    const mat = new THREE.MeshStandardMaterial({ map: tex, color: "#c9d0d4", roughness: 0.9, side: THREE.DoubleSide, emissive: "#c3ccd3", emissiveMap: tex, emissiveIntensity: 0.6 });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vUp;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvUp = position.x / ${r.toFixed(3)};`);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vUp;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.08, 1.0, pow(clamp(vUp, 0.0, 1.0), 2.2));");
+    };
+    const rt = reflectorTex();
+    rt.repeat.set(W, 1);
+    const refl = new THREE.MeshStandardMaterial({ map: rt, emissiveMap: rt, emissive: "#ffffff", emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide });
+    // the wing's section: low in the middle, rising to both edges
+    const wing = new THREE.PlaneGeometry(W, 2.9, 1, 28);
+    const pos = wing.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const v = pos.getY(i) / 1.45; pos.setZ(i, 0.42 * Math.abs(v) ** 1.7); }
+    wing.computeVertexNormals();
+    // the lunette at each end: travertine filling the vault's section, stopped just short of the concrete, and
+    // behind the gap a thin arc of daylight (Kahn's glass slot between end wall and vault)
+    const arc = (k, y0 = 0) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(r * k, y0);
+      for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI; sh.lineTo(Math.cos(a) * r * k, Math.sin(a) * r * 0.32 * k); }
+      sh.lineTo(-r * k, y0);
+      return new THREE.ShapeGeometry(sh, 1);
+    };
+    const lt = travertine();
+    lt.repeat.set(1 / 3.2, 1 / 3.2);
+    const fill = new THREE.MeshStandardMaterial({ map: lt, color: "#f2ece2", roughness: 0.88, side: THREE.DoubleSide });
+    const sky = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.1), toneMapped: false, side: THREE.DoubleSide });
+    return { mat, refl, wing, lunette: arc(0.965, -0.4), glow: arc(1.0, 0.25), fill, sky };
+  }, [W, r]);
   useFrame((_, dt) => {
     const k = g.current.userData;
     k.v = (k.v ?? 0) + ((active ? 1 : 0) - (k.v ?? 0)) * (1 - Math.exp(-dt / 0.45));
     g.current.position.y = (1 - k.v) * 6;
     g.current.visible = k.v > 0.01;
   });
-  const W = R.x1 - R.x0, span = (R.z1 - R.z0) / 2, r = span / 2, slot = 0.16; // slot: half-angle of the skylight
   return (
     <group ref={g}>
       {[R.z0 + r, R.z0 + span + r].map((zc) => (
-        <group key={zc} position={[(R.x0 + R.x1) / 2, H, zc]} scale={[1, 0.32, 1]}>
-          {/* two halves of the barrel, meeting short of the crown */}
-          {[0, 1].map((h) => (
-            <mesh key={h} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[r, r, W, 48, 1, true, h ? Math.PI / 2 + slot : Math.PI * 1.5 + 0, Math.PI / 2 - slot]} />
-              <meshStandardMaterial map={tex} color="#c9d0d4" roughness={0.9} side={THREE.DoubleSide} />
+        <group key={zc}>
+          <group position={[(R.x0 + R.x1) / 2, H, zc]} scale={[1, 0.32, 1]}>
+            {/* two halves of the barrel, each from its springing line up to the slot at the crown */}
+            {[0, 1].map((h) => (
+              <mesh key={h} rotation-z={Math.PI / 2} material={mat}>
+                <cylinderGeometry args={[r, r, W, 48, 1, true, h ? Math.PI / 2 + slot : 0, Math.PI / 2 - slot]} />
+              </mesh>
+            ))}
+            {/* the daylight in the slot */}
+            <mesh position-y={r + 0.4} rotation-x={Math.PI / 2}>
+              <planeGeometry args={[W, 2 * r * Math.sin(slot) + 0.4]} />
+              <meshBasicMaterial color={[2.4, 2.4, 2.3]} toneMapped={false} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
+          {/* the lunettes at both ends, the arc of daylight showing round each */}
+          {/* (turned a quarter about y, the shape's z is the hall's x: the glow sits just outside the room) */}
+          {[[0.52, -0.03], [R.x1 - 0.37, 0.03]].map(([x, back]) => (
+            <group key={x} position={[x, H, zc]} rotation-y={Math.PI / 2}>
+              <mesh geometry={lunette} material={fill} />
+              <mesh geometry={glow} material={sky} position-z={back} />
+            </group>
+          ))}
+          {/* the reflector, hung just under the slot on thin rods */}
+          <mesh geometry={wing} material={refl} position={[(R.x0 + R.x1) / 2, H + 0.32 * r - 0.62, zc]} rotation-x={-Math.PI / 2} />
+          {[-8, -2.7, 2.7, 8].map((dx) => (
+            <mesh key={dx} position={[(R.x0 + R.x1) / 2 + dx, H + 0.32 * r - 0.3, zc]}>
+              <cylinderGeometry args={[0.008, 0.008, 0.6, 6]} />
+              <meshStandardMaterial {...METAL} />
             </mesh>
           ))}
-          {/* the daylight in the slot */}
-          <mesh position-y={r + 0.4} rotation-x={Math.PI / 2}>
-            <planeGeometry args={[W, 2 * r * Math.sin(slot) + 0.4]} />
-            <meshBasicMaterial color={[2.4, 2.4, 2.3]} toneMapped={false} side={THREE.DoubleSide} />
-          </mesh>
         </group>
       ))}
       {/* the beams the vaults spring from */}
       {[R.z0 + 0.4, R.z0 + span, R.z1 - 0.4].map((z) => (
-        <mesh key={z} position={[(R.x0 + R.x1) / 2, H - 0.3, z]}>
+        <mesh key={z} position={[(R.x0 + R.x1) / 2, H - 0.3, z]} material={mat}>
           <boxGeometry args={[W, 0.6, 0.8]} />
-          <meshStandardMaterial map={tex} color="#c9d0d4" roughness={0.9} />
         </mesh>
       ))}
     </group>
