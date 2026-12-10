@@ -436,6 +436,116 @@ function Reception() {
 }
 
 // the visitors' writing table: turned legs, a leather top, a drawer; the lamp, envelopes and a pen; the chair
+// The banker's lamp, after the Emeralite of 1909: a cast brass foot in a stepped ogee, a tube stem rising from its
+// back edge, a harp across the top whose knuckles let the shade tilt, and the shade itself in cased glass, a layer of
+// green over a layer of opal white, a half-cylinder closed by two semicircular ends. Inside, the bulb; under it,
+// the pull chain with its bead fob.
+const LAMP = {
+  glassOut: new THREE.MeshPhysicalMaterial({ color: "#0f5a37", roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0, side: THREE.FrontSide }),
+  glassIn: new THREE.MeshStandardMaterial({ color: "#fff4df", emissive: "#ffd9a0", emissiveIntensity: 1.3, roughness: 0.5, side: THREE.BackSide }),
+  capOut: new THREE.MeshPhysicalMaterial({ color: "#0f5a37", roughness: 0.08, clearcoat: 1, side: THREE.DoubleSide }),
+  glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.8), toneMapped: false, transparent: true, opacity: 0.85 }),
+};
+function BankersLamp(props) {
+  const foot = useMemo(() => new THREE.LatheGeometry([[0, 0], [0.078, 0], [0.08, 0.006], [0.074, 0.01], [0.06, 0.016], [0.052, 0.024], [0.03, 0.03], [0, 0.031]].map(([x, y]) => new THREE.Vector2(x, y)), 40), []);
+  const L = 0.26, R = 0.068;
+  return (
+    <group {...props}>
+      <mesh geometry={foot} material={M.brass} />
+      {/* the stem, from the foot's back edge, with a collar where it meets the foot and the switch box at the top */}
+      <Cyl r={0.016} h={0.012} m={M.brass} position={[0, 0.036, 0.035]} />
+      <Cyl r={0.008} h={0.27} m={M.brass} position={[0, 0.17, 0.035]} />
+      <Box s={[0.03, 0.024, 0.024]} m={M.brass} position={[0, 0.3, 0.035]} />
+      {/* the harp: an arm forward to the shade, then across under it to a knuckle at each end */}
+      <Cyl r={0.005} h={0.05} m={M.brass} position={[0, 0.305, 0.012]} rotation-x={Math.PI / 2} />
+      <Box s={[L - 0.04, 0.008, 0.008]} m={M.brass} position={[0, 0.305, -0.012]} />
+      {[-1, 1].map((sx) => (
+        <group key={sx} position={[sx * (L / 2 - 0.02), 0.305, -0.012]}>
+          <Cyl r={0.004} h={0.03} m={M.brass} position-y={0.015} />
+          <mesh material={M.brass} position={[sx * 0.014, 0.034, 0]}><sphereGeometry args={[0.007, 10, 8]} /></mesh>
+        </group>
+      ))}
+      {/* the shade, tilted forward a little toward the sitter */}
+      <group position={[0, 0.34, -0.012]} rotation-x={0.12}>
+        <mesh material={LAMP.glassOut} rotation-z={Math.PI / 2}><cylinderGeometry args={[R, R, L, 36, 1, true, 0, Math.PI]} /></mesh>
+        <mesh material={LAMP.glassIn} rotation-z={Math.PI / 2}><cylinderGeometry args={[R - 0.003, R - 0.003, L - 0.004, 36, 1, true, 0, Math.PI]} /></mesh>
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} material={LAMP.capOut} position-x={sx * L / 2} rotation-y={Math.PI / 2}><circleGeometry args={[R, 24, 0, Math.PI]} /></mesh>
+        ))}
+        {/* a brass band at each rim, and the light falling out of the open underside */}
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} material={M.brass} position-x={sx * (L / 2 + 0.002)} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[R, 0.003, 6, 24, Math.PI]} /></mesh>
+        ))}
+        <mesh material={M.bulb} position-y={-0.012}><sphereGeometry args={[0.02, 12, 8]} /></mesh>
+        <mesh material={LAMP.glow} position-y={-0.002} rotation-x={Math.PI / 2}><planeGeometry args={[L - 0.01, 2 * R - 0.01]} /></mesh>
+        {/* the pull chain: beads hanging from the socket, a brass fob at the end */}
+        {[0, 1, 2, 3, 4, 5, 6].map((k) => <mesh key={k} material={M.brass} position={[0.05, -0.02 - k * 0.011, -0.02]}><sphereGeometry args={[0.0025, 6, 4]} /></mesh>)}
+        <Cyl r={0.004} r2={0.0025} h={0.016} m={M.brass} position={[0.05, -0.1, -0.02]} />
+      </group>
+      <pointLight position-y={0.24} intensity={1.6} distance={2.4} color="#ffd49a" />
+    </group>
+  );
+}
+
+// The bentwood chair, after Thonet's No. 14: six pieces of steam-bent beech and a caned seat. One long rod makes
+// both back legs and the outer back hoop; a smaller hoop sits inside it; two front legs splay out; a ring braces
+// the legs below the seat; the seat is a deep bent band round a woven cane disc.
+function caneTex() {
+  return paint(256, 256, (g, w, h) => {
+    g.fillStyle = "#c79a5a";
+    g.fillRect(0, 0, w, h);
+    // the six-way weave: strands in pairs across, down and on both diagonals, leaving octagonal holes
+    const step = 16;
+    g.lineCap = "round";
+    const strand = (x1, y1, x2, y2) => {
+      g.strokeStyle = "#e2b977"; g.lineWidth = 3; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.strokeStyle = "rgba(90, 56, 20, 0.35)"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x1 + 1, y1 + 1); g.lineTo(x2 + 1, y2 + 1); g.stroke();
+    };
+    g.fillStyle = "#2a1a0e";
+    for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) { g.beginPath(); g.arc(x + step / 2, y + step / 2, 4.2, 0, Math.PI * 2); g.fill(); }
+    for (let k = 0; k <= w; k += step) { strand(k, 0, k, h); strand(0, k, w, k); }
+    for (let k = -w; k <= w; k += step) { strand(k, 0, k + w, h); strand(k + w, 0, k, h); }
+  }, [1.6, 1.6]);
+}
+function BentwoodChair(props) {
+  const geo = useMemo(() => {
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const half = (pts) => [...pts, ...pts.slice(0, -1).reverse().map((v) => V(-v.x, v.y, v.z))];
+    // the long rod: a back foot, up through the seat ring, up and back into the hoop, over and down the other side
+    const outer = new THREE.CatmullRomCurve3(half([V(-0.165, 0, 0.26), V(-0.168, 0.24, 0.205), V(-0.17, 0.46, 0.17), V(-0.168, 0.62, 0.2), V(-0.152, 0.78, 0.245), V(-0.1, 0.875, 0.275), V(0, 0.895, 0.285)]), false, "centripetal");
+    const inner = new THREE.CatmullRomCurve3(half([V(-0.11, 0.47, 0.175), V(-0.112, 0.6, 0.2), V(-0.09, 0.735, 0.24), V(-0.045, 0.775, 0.255), V(0, 0.782, 0.258)]), false, "centripetal");
+    return {
+      outer: new THREE.TubeGeometry(outer, 96, 0.0135, 8),
+      inner: new THREE.TubeGeometry(inner, 64, 0.0095, 8),
+      cane: caneTex(),
+    };
+  }, []);
+  const wood = M.walnutDark;
+  return (
+    <group {...props}>
+      <mesh geometry={geo.outer} material={wood} />
+      <mesh geometry={geo.inner} material={wood} />
+      {/* the seat: a deep bent band, a rim rod on top, the cane disc inside */}
+      <mesh material={wood} position-y={0.437}><cylinderGeometry args={[0.205, 0.205, 0.045, 40, 1, true]} /></mesh>
+      <mesh material={wood} position-y={0.46} rotation-x={Math.PI / 2}><torusGeometry args={[0.199, 0.012, 8, 40]} /></mesh>
+      <mesh position-y={0.455} rotation-x={-Math.PI / 2}>
+        <circleGeometry args={[0.192, 36]} />
+        <meshStandardMaterial map={geo.cane} roughness={0.6} />
+      </mesh>
+      {/* the front legs, tapering and splayed */}
+      {[-1, 1].map((sx) => (
+        <Cyl key={sx} r={0.011} r2={0.015} h={0.45} m={wood} position={[sx * 0.155, 0.225, -0.165]} rotation={[-0.11, 0, sx * 0.066]} />
+      ))}
+      {/* the leg ring */}
+      <mesh material={wood} position={[0, 0.24, 0.02]} rotation-x={Math.PI / 2} scale={[1, 0.92, 1]}><torusGeometry args={[0.235, 0.009, 6, 40]} /></mesh>
+      {/* the two little arcs that brace the back legs to the seat */}
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} material={wood} position={[sx * 0.12, 0.41, 0.12]} rotation={[Math.PI / 2, 0, sx * 0.8]}><torusGeometry args={[0.05, 0.006, 6, 12, Math.PI / 2]} /></mesh>
+      ))}
+    </group>
+  );
+}
+
 function WritingTable() {
   const W = 1.6, Dp = 0.82, H = TB.top;
   const m = [MC.x - TB.x, MC.z - TB.z];
@@ -453,16 +563,7 @@ function WritingTable() {
           <Cyl r={0.022} h={0.02} m={M.brass} position-y={0.01} />
         </group>
       )))}
-      {/* the banker's lamp: brass base and stem, green glass shade, pull chain */}
-      <group position={[m[0] - 0.56, H, m[1] - 0.16]} rotation-y={0.35}>
-        <Cyl r={0.075} r2={0.06} h={0.025} m={M.brass} position-y={0.0125} />
-        <Cyl r={0.009} h={0.28} m={M.brass} position-y={0.16} />
-        <Box s={[0.2, 0.012, 0.012]} m={M.brass} position-y={0.3} />
-        <mesh material={M.shade} position-y={0.33} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.075, 0.075, 0.27, 24, 1, true, 0, Math.PI]} /></mesh>
-        <mesh material={M.bulb} position-y={0.31}><sphereGeometry args={[0.022, 12, 8]} /></mesh>
-        <Cyl r={0.0012} h={0.08} m={M.brass} position={[0.04, 0.28, 0.04]} />
-        <pointLight position-y={0.24} intensity={1.4} distance={2.4} color="#ffd49a" />
-      </group>
+      <BankersLamp position={[m[0] - 0.56, H, m[1] - 0.16]} rotation-y={0.35} />
       {/* envelopes ready on the left, and a fountain pen */}
       {[0, 1, 2, 3].map((k) => <Box key={k} s={[0.226, 0.0024, 0.112]} m={k % 2 ? M.kraft : M.cream} position={[m[0] - 0.47, H + 0.002 + k * 0.0026, m[1] + 0.24]} rotation-y={0.1 - k * 0.05} />)}
       <group position={[m[0] - 0.33, H + 0.006, m[1] + 0.34]} rotation-y={0.6}>
@@ -471,17 +572,7 @@ function WritingTable() {
         <Box s={[0.04, 0.002, 0.003]} m={M.brass} position={[-0.035, 0.006, 0]} />
       </group>
       {/* the bentwood chair, pulled up to the typewriter */}
-      <group position={[m[0], 0, Dp / 2 + 0.26]}>
-        <Cyl r={0.21} h={0.04} m={M.walnut} position-y={0.46} seg={28} />
-        <mesh material={M.walnutDark} position-y={0.43} rotation-x={Math.PI / 2}><torusGeometry args={[0.17, 0.012, 8, 28]} /></mesh>
-        {[0, 1, 2, 3].map((k) => {
-          const a = Math.PI / 4 + k * (Math.PI / 2);
-          return <Cyl key={k} r={0.016} r2={0.013} h={0.46} m={M.walnut} position={[Math.cos(a) * 0.17, 0.23, Math.sin(a) * 0.17]} rotation={[Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12]} />;
-        })}
-        <mesh material={M.walnut} position={[0, 0.78, 0.17]} rotation={[0.08, 0, 0]}><torusGeometry args={[0.18, 0.013, 8, 28, Math.PI]} /></mesh>
-        {[-1, 1].map((s) => <Cyl key={s} r={0.013} h={0.32} m={M.walnut} position={[s * 0.18, 0.62, 0.175]} />)}
-        {[-0.07, 0, 0.07].map((x) => <Cyl key={x} r={0.007} h={0.3} m={M.walnut} position={[x, 0.63, 0.18]} />)}
-      </group>
+      <BentwoodChair position={[m[0], 0, Dp / 2 + 0.26]} />
     </group>
   );
 }
