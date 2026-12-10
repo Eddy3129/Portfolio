@@ -156,7 +156,25 @@ Each room has an ambience: a bed, a few sources, and a generated reverb sized to
 - **Mobile menu:** a directory of the rooms.
 - **Keyboard:** `1`–`4` walk to the rooms, `0` back to the lobby, `M` toggles sound, `?` (or the corner key button) opens a card of every key, including the current room's. Space plays and pauses the reel.
 
+## Transitions between rooms
+
+One move in three beats, as a film cuts between scenes (`components/centre/Travel.jsx`):
+
+- **Leave:** the old page lifts away (view transition); letterbox bars close in.
+- **Travel:**
+  - Rooms that don't join on foot (and the lobby): the camera moves like a crane on a cubic path, rising out of the room, gliding over the building and coming down into the next. It uses a quintic ease, the gaze holds then pans ahead of the move, the lens opens a few degrees at speed, and it banks slightly into the sideways part.
+  - From the overview it glides out level rather than climbing.
+  - A title card announces the room: number, page, name letter by letter, its line.
+  - Walking through a door gets slim bars and a lower-third caption instead, so the view stays clear.
+- **Land:** when the camera is at rest the bars open, the card lifts away, an arrival chord sounds on the room's own note, and only then does the page's text and controls fade in.
+  - The page is held back with `html[data-travel]`, and its view-transition snapshot is hidden too.
+  - A 7 s cap releases it whatever happens.
+- **Root cross-fade:** the default root cross-fade is turned off; it froze the canvas for a moment on every navigation.
+- **No travel** with reduced motion or without the 3D world.
+
 ## Diagnostics
+
+- `?travel` (with `?flat`): play the travel card without the 3D world; it holds for the full 7 s cap.
 
 - `?ao` / `?noao`: force ambient occlusion on or off.
 

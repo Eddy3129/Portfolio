@@ -4,6 +4,7 @@ import Navbar from "../components/layout/Navbar";
 import SoundScape from "../components/layout/SoundScape";
 import Shortcuts from "../components/layout/Shortcuts";
 import Centre from "../components/centre/Centre";
+import Travel from "../components/centre/Travel";
 import { getProjects } from "@/lib/actions";
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -46,6 +47,7 @@ export default async function RootLayout({ children }) {
     >
       <body className="antialiased text-[#e0e0e0]">
         <Centre projects={projects} />
+        <Travel />
         <Navbar />
         <SoundScape />
         <Shortcuts />
