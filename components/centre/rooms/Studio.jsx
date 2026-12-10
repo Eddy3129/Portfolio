@@ -1149,30 +1149,72 @@ function cupR(y) {
 }
 
 // ---- the room: damask walls, posts and beams, the dark floor, the lattice window and the carved doorway ----
-function floorTexture() {
-  return paint(1024, 1024, (g, w, h) => {
-    // long dark boards, each its own tone, butt joints staggered
-    const bw = w / 8;
-    for (let c = 0; c < 8; c++) {
-      let y = -rand(c * 7) * 400;
-      while (y < h) {
-        const len = 300 + rand(c * 31 + y) * 420, k = c * 100 + Math.floor(y);
-        g.fillStyle = `hsl(${18 + rand(k) * 6}, ${34 + rand(k + 1) * 10}%, ${15 + rand(k + 2) * 5}%)`;
-        g.fillRect(c * bw, y, bw, len);
-        g.fillStyle = "rgba(255,210,160,0.04)";
-        for (let gr = 0; gr < 6; gr++) g.fillRect(c * bw + 8 + rand(k + gr) * (bw - 16), y, 1.5, len);
-        g.fillStyle = "rgba(10,5,2,0.6)";
-        g.fillRect(c * bw, y, bw, 2);
-        // the two square pegs that pin each board's end to the joist
-        g.fillStyle = "rgba(8,4,2,0.75)";
-        g.fillRect(c * bw + bw * 0.28, y + 6, 5, 5);
-        g.fillRect(c * bw + bw * 0.68, y + 6, 5, 5);
-        y += len;
+// 金砖, "gold bricks": the floor of a scholar's study as the palaces and the great houses of Suzhou laid it. Square
+// tiles of fine clay fired for months and soaked in tung oil, so dense and smooth they shine like dark stone. Each
+// is about two chi (0.6 m) square, laid square to the walls in straight courses with joints so fine they are a
+// hairline; the oil and the years give every tile its own tone, a little mottled, and the polish wears brighter
+// where people walk. Painted twice: once for colour, once (linear) for the roughness the polish leaves.
+const BRICKS = 6, BRICK_M = 0.6; // six tiles a side to the texture: one repeat is 3.6 m of floor
+function floorTexture(rough = false) {
+  const t = paint(1024, 1024, (g, w) => {
+    const s = w / BRICKS;
+    g.fillStyle = rough ? "#5a5a5a" : "#24221f";
+    g.fillRect(0, 0, w, w);
+    for (let i = 0; i < BRICKS; i++) {
+      for (let j = 0; j < BRICKS; j++) {
+        const k = i * 17 + j * 131, x = i * s, y = j * s;
+        if (rough) {
+          // the oiled face: mostly glossy, here and there a duller patch where the oil has dried out
+          const v = 70 + rand(k) * 30;
+          g.fillStyle = `rgb(${v},${v},${v})`;
+        } else g.fillStyle = `hsl(${28 + rand(k) * 14}, ${5 + rand(k + 1) * 5}%, ${12 + rand(k + 2) * 5}%)`;
+        g.fillRect(x, y, s, s);
+        // mottling: soft clouds in the clay, lighter and darker
+        for (let m = 0; m < 9; m++) {
+          const cx = x + rand(k + m * 3) * s, cy = y + rand(k + m * 3 + 1) * s, r = s * (0.15 + rand(k + m * 3 + 2) * 0.35);
+          const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+          const light = rand(k + m * 5) > 0.5;
+          gr.addColorStop(0, rough ? (light ? "rgba(140,140,140,0.25)" : "rgba(30,30,30,0.25)") : light ? "rgba(120,110,95,0.07)" : "rgba(0,0,0,0.12)");
+          gr.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = gr;
+          g.save();
+          g.beginPath();
+          g.rect(x, y, s, s);
+          g.clip();
+          g.fillRect(cx - r, cy - r, r * 2, r * 2);
+          g.restore();
+        }
+        // a few pits and a fine scratch or two in the fired face
+        for (let p = 0; p < 14; p++) {
+          g.fillStyle = rough ? "rgba(220,220,220,0.5)" : "rgba(0,0,0,0.35)";
+          g.fillRect(x + rand(k + p * 7 + 40) * s, y + rand(k + p * 7 + 41) * s, 1.5, 1.5);
+        }
+        if (!rough) {
+          g.strokeStyle = "rgba(150,140,125,0.05)";
+          g.lineWidth = 1;
+          for (let q = 0; q < 2; q++) {
+            const a = rand(k + q + 90) * Math.PI, l = s * (0.2 + rand(k + q + 91) * 0.4), sx = x + rand(k + q + 92) * s, sy = y + rand(k + q + 93) * s;
+            g.beginPath();
+            g.moveTo(sx, sy);
+            g.lineTo(sx + Math.cos(a) * l, sy + Math.sin(a) * l);
+            g.stroke();
+          }
+        }
+        // the arris: each tile's edge eased, a faint highlight on two sides, shade on the other two
+        g.fillStyle = rough ? "rgba(255,255,255,0.4)" : "rgba(160,150,130,0.06)";
+        g.fillRect(x + 2, y + 2, s - 4, 2);
+        g.fillRect(x + 2, y + 2, 2, s - 4);
       }
-      g.fillStyle = "rgba(10,5,2,0.55)";
-      g.fillRect(c * bw, 0, 2, h);
     }
-  }, [(R.x1 - R.x0) / 1.8, (R.z1 - R.z0) / 1.8]);
+    // the joints: a hairline of lime putty, darker than the face
+    g.fillStyle = rough ? "rgba(255,255,255,0.9)" : "rgba(6,5,4,0.85)";
+    for (let i = 0; i <= BRICKS; i++) {
+      g.fillRect(i * s - 1, 0, 2, w);
+      g.fillRect(0, i * s - 1, w, 2);
+    }
+  }, [(R.x1 - R.x0) / (BRICKS * BRICK_M), (R.z1 - R.z0) / (BRICKS * BRICK_M)]);
+  if (rough) t.colorSpace = THREE.NoColorSpace;
+  return t;
 }
 // ice-crackle (冰裂紋): a pane split again and again by crooked cuts, as ice breaks
 function crackle(x0, y0, w, h, seed, min) {
@@ -1467,6 +1509,7 @@ function Room() {
   const tex = useMemo(
     () => ({
       floor: floorTexture(),
+      floorRough: floorTexture(true),
       ...(() => {
         const d = damaskTexture();
         return { walls: WALLS.map(([, , len, , h]) => wallMap(d, len, h)), lintel: wallMap(d, 3.5, 0.92) };
@@ -1495,7 +1538,7 @@ function Room() {
     <group>
       <mesh ref={floor} position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial map={tex.floor} roughness={0.45} emissive="#000" />
+        <meshStandardMaterial map={tex.floor} roughnessMap={tex.floorRough} roughness={0.95} envMapIntensity={0.55} emissive="#000" />
       </mesh>
       {walls.map(([x, z, len, ry, h], i) => (
         <mesh key={i} position={[x, 0.18 + h / 2, z]} rotation-y={ry}>
