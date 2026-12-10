@@ -83,6 +83,67 @@ The letter form used to sit in a card on the right of the screen, beside the roo
   Stand up.
 - On phones the bar wraps to two rows.
 
+## Second pass: anatomy, shading, sound, controls
+
+Each object below was modelled from how the real one is made, part by part.
+
+### Models
+
+| Room | Object | Anatomy modelled |
+| --- | --- | --- |
+| Museum | travertine | large slabs (about 0.8 x 1.6 m) in running bond, hairline joints, bedding veins, sparse voids stretched along the bed |
+| Museum | floor | quartersawn white oak: long pale boards, end-matched, straight grain, the odd ray fleck |
+| Museum | bench | walnut deck on a blackened flat-bar steel frame (two inverted-U legs, stretcher, glides), a diamond-buttoned saddle-leather cushion with piped welts |
+| Museum | vaults | the halves fixed (one lay below the springing line); concrete lit by bounced daylight, silver at the crown; a gull-wing perforated aluminium reflector under each slot; travertine lunettes at the ends with an arc of daylight round them |
+| Museum | track lights | extruded track with its slot and end caps, clip-in adapter, stem, yoke with tilt knuckles, finned can, bezel, snoot, lens |
+| Front desk | chair | Thonet No. 14: one rod for back legs and outer hoop, inner hoop, splayed front legs, leg ring, deep seat band, six-way cane |
+| Front desk | banker's lamp | Emeralite: stepped ogee foot, stem from its back edge, harp with tilt knuckles, cased-glass shade (green over opal) with closed ends, bead pull chain |
+| Front desk | service bell | japanned base on felt, nickel gong in a flared dome, post, domed plunger |
+| Front desk | wall clock | Vienna regulator: glazed walnut case, pediment and finials, two-piece dial (enamel ring, guilloché centre, small seconds), blued spade hands, one weight, seconds pendulum with lenticular bob |
+| Cinema | seats | tip-up seats (folded when empty, down where someone sits), velvet back on a hard shell with a brass seat plate, shared iron standards with arms, velvet sheen |
+| Study | lanterns | swing on their cords as metre-long pendulums; candle light wavers |
+
+### Things you can touch
+
+- **Front desk:** ring the service bell; pull the lamp's chain, and the filament fades rather than cuts.
+- **Museum:** a flicked turntable rumbles on its bearing.
+- **Study:** the desk scroll rustles open and taps to rest.
+
+### Shading
+
+- **Ambient occlusion** (N8AO, half resolution, 0.6 m radius) darkens where things meet.
+  - Off on touch devices and machines with fewer than four cores.
+  - `?ao` forces it on and `?noao` forces it off.
+- **Loading:** the building fades in once it has drawn, with a filament loader until then.
+
+### Sound
+
+Each room has an ambience: a bed, a few sources, and a generated reverb sized to the room. Rooms crossfade on navigation.
+
+| Room | Ambience |
+| --- | --- |
+| Front desk | marble hall, regulator tick (tick and tock differ, on whole seconds of the page clock, in step with the pendulum), traffic outside, far footsteps |
+| Museum | air handling, case-light hum, far footsteps in the vault |
+| Study | charcoal, kettle at a simmer, bronze eave bells |
+| Cinema | room tone under the projector |
+
+- **Footsteps** are voiced by the floor: terrazzo, oak, old boards (which sometimes creak), or carpet.
+- **Links and buttons** get:
+  - a rollover breath;
+  - a key press;
+  - a rising figure for links to another room, unless their own handler already made a sound.
+
+### Controls and icons
+
+- **Lobby rooms:** door plates with a sign per room (reel, case, book, nib), a lit transom strip, and a leaning arrow.
+- **Front desk buttons:** sealing wax with a nib and an envelope; links show their logos; Copy pops a check.
+- **Cinema transport:** domed projector keys, with a lit play key.
+- **Museum:** text glyphs replaced with icons.
+- **Sound toggle:** speaker icons and a breathing level meter.
+- **Mobile menu:** a directory of the rooms.
+
 ## Diagnostics
+
+- `?ao` / `?noao`: force ambient occlusion on or off.
 
 `?cam=x,y,z,tx,ty,tz[,fov]` pins the camera; `?slow=N` plays camera moves N times slower.
