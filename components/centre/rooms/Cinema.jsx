@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ROOMS, SCREEN, WALL_H, BOOTH, PROJECTOR_AT, SEATING } from "@/lib/centre/world";
+import { ROOMS, SCREEN, WALL_H, BOOTH, PROJECTOR_AT, SEATING, MY_ROW } from "@/lib/centre/world";
 import { blinkAt } from "@/lib/centre/projector-model";
 import { getCentre } from "@/lib/centre/store";
 import Projector3D from "./Projector3D";
@@ -14,53 +14,77 @@ const R = ROOMS.cinema;
 const { rows: ROWS, row0: ROW0, rowD: ROW_D, rise: RISE, seatW: SEAT_W } = SEATING;
 const BRASS = { color: "#a8875a", metalness: 0.75, roughness: 0.35 };
 
-// One seat: cushion, back and arms, rounded, merged so a whole room of them is one instanced draw.
-function seatGeometry() {
-  const parts = [];
-  const add = (g, x, y, z, rx = 0) => {
-    if (rx) g.rotateX(rx);
-    g.translate(x, y, z);
-    parts.push(g.toNonIndexed());
-  };
-  add(new RoundedBoxGeometry(0.5, 0.14, 0.5, 2, 0.05), 0, 0.46, 0.02);
-  add(new RoundedBoxGeometry(0.52, 0.66, 0.1, 2, 0.05), 0, 0.82, 0.3, -0.18);
-  add(new RoundedBoxGeometry(0.06, 0.08, 0.46, 1, 0.025), -0.28, 0.66, 0.06);
-  add(new RoundedBoxGeometry(0.06, 0.08, 0.46, 1, 0.025), 0.28, 0.66, 0.06);
-  add(new RoundedBoxGeometry(0.05, 0.42, 0.06, 1, 0.02), -0.28, 0.21, 0.06);
-  add(new RoundedBoxGeometry(0.05, 0.42, 0.06, 1, 0.02), 0.28, 0.21, 0.06);
-  const g = mergeGeometries(parts.map((p) => { p.deleteAttribute("uv"); return p; }));
+// The auditorium chair, as theatre seating is built: a tip-up seat on a spring (empty seats stand folded up; only
+// the occupied ones are down), an upholstered back with a hard shell behind it and a brass seat plate on its
+// crown, and between every two seats a shared standard, the iron end frame that carries the armrest. Velvet
+// takes a sheen: brighter at grazing angles, the way the pile catches the light.
+const AUDIENCE = [[1, 4], [1, 15], [2, 8], [2, 18], [3, 2], [3, 12], [4, 6], [4, 16], [4, 10], [5, 3], [5, 19], [6, 16], [6, 7], [7, 10], [7, 18]];
+const seatX = (i) => R.x0 + 1.8 + i * SEAT_W + (i >= 11 ? 1.1 : 0); // a centre aisle after the eleventh seat
+const BACK_TILT = -0.18;
+function merged(list) {
+  const g = mergeGeometries(list.map((p) => { const q = p.toNonIndexed(); q.deleteAttribute("uv"); return q; }));
   g.computeVertexNormals();
   return g;
 }
-
+function seatParts() {
+  const at = (g, x, y, z, rx = 0) => { if (rx) g.rotateX(rx); g.translate(x, y, z); return g; };
+  const back = at(new RoundedBoxGeometry(0.5, 0.62, 0.1, 2, 0.045), 0, 0.86, 0.31, BACK_TILT);
+  const down = at(new RoundedBoxGeometry(0.5, 0.12, 0.48, 2, 0.045), 0, 0.45, 0.01);
+  // folded: the cushion hinged at its back edge and sprung up to about 78 degrees
+  const upG = new RoundedBoxGeometry(0.5, 0.11, 0.46, 2, 0.045);
+  upG.translate(0, 0, -0.23);
+  const up = at(upG, 0, 0.47, 0.23, 1.36);
+  const shell = at(new RoundedBoxGeometry(0.54, 0.7, 0.035, 2, 0.015), 0, 0.84, 0.385, BACK_TILT);
+  const plate = at(new THREE.BoxGeometry(0.07, 0.02, 0.006), 0, 1.16, 0.33, BACK_TILT);
+  // a standard: the iron end frame, foot to arm, and the padded arm on top
+  const standard = merged([at(new RoundedBoxGeometry(0.045, 0.58, 0.44, 1, 0.015), 0, 0.29, 0.12), at(new RoundedBoxGeometry(0.075, 0.045, 0.5, 2, 0.02), 0, 0.64, 0.08)]);
+  return { occupied: merged([back, down]), empty: merged([back, up]), shell: merged([shell]), plate, standard };
+}
 function Seating() {
-  const ref = useRef();
-  const { geo, matrices, count } = useMemo(() => {
-    const geo = seatGeometry();
-    const m = new THREE.Matrix4(), list = [];
+  const { parts, sets } = useMemo(() => {
+    const parts = seatParts();
+    const m = new THREE.Matrix4();
+    const sets = { occupied: [], empty: [], shell: [], standard: [] };
+    const sat = new Set([...AUDIENCE.map(([r, i]) => `${r}:${i}`), `${MY_ROW}:13`]);
     for (let r = 0; r < ROWS; r++) {
       const z = ROW0 + r * ROW_D, y = r * RISE;
       for (let i = 0; i < 22; i++) {
-        const x = R.x0 + 1.8 + i * SEAT_W + (i >= 11 ? 1.1 : 0); // a centre aisle
+        const x = seatX(i);
         if (x > R.x1 - 1.6) continue;
         m.makeTranslation(x, y, z);
-        list.push(m.clone());
+        (sat.has(`${r}:${i}`) ? sets.occupied : sets.empty).push(m.clone());
+        sets.shell.push(m.clone());
+        // a standard on the seat's left, and one more at the right-hand end of each block
+        sets.standard.push(new THREE.Matrix4().makeTranslation(x - SEAT_W / 2, y, z));
+        if (i === 10 || i === 21) sets.standard.push(new THREE.Matrix4().makeTranslation(x + SEAT_W / 2, y, z));
       }
     }
-    return { geo, matrices: list, count: list.length };
+    return { parts, sets };
   }, []);
-  return (
+  const mats = useMemo(() => ({
+    velvet: new THREE.MeshPhysicalMaterial({ color: "#6a1420", roughness: 0.82, sheen: 1, sheenColor: new THREE.Color("#ff5a6a"), sheenRoughness: 0.32 }),
+    frame: new THREE.MeshStandardMaterial({ color: "#191313", roughness: 0.55, metalness: 0.2 }),
+    brass: new THREE.MeshStandardMaterial(BRASS),
+  }), []);
+  const inst = (geo, mat, list, key) => (
     <instancedMesh
+      key={key}
+      args={[geo, mat, list.length]}
       ref={(node) => {
-        ref.current = node;
         if (!node) return;
-        matrices.forEach((m, i) => node.setMatrixAt(i, m));
+        list.forEach((mm, i) => node.setMatrixAt(i, mm));
         node.instanceMatrix.needsUpdate = true;
       }}
-      args={[geo, undefined, count]}
-    >
-      <meshStandardMaterial color="#6e1620" roughness={0.78} />
-    </instancedMesh>
+    />
+  );
+  return (
+    <group>
+      {inst(parts.occupied, mats.velvet, sets.occupied, "o")}
+      {inst(parts.empty, mats.velvet, sets.empty, "e")}
+      {inst(parts.shell, mats.frame, sets.shell, "s")}
+      {inst(parts.plate, mats.brass, sets.shell, "p")}
+      {inst(parts.standard, mats.frame, sets.standard, "t")}
+    </group>
   );
 }
 
@@ -229,9 +253,8 @@ function Booth() {
 // A few people in the rows ahead, dark against the screen, so the seat reads as a seat in an audience.
 function Audience() {
   const people = useMemo(() => {
-    const picks = [[1, 4], [1, 15], [2, 8], [2, 18], [3, 2], [3, 12], [4, 6], [4, 16], [4, 10], [5, 3], [5, 19], [6, 16], [6, 7], [7, 10], [7, 18]];
-    return picks.map(([row, i]) => {
-      const x = R.x0 + 1.8 + i * SEAT_W + (i >= 11 ? 1.1 : 0);
+    return AUDIENCE.map(([row, i]) => {
+      const x = seatX(i);
       return { x, y: row * RISE, z: ROW0 + row * ROW_D, lean: ((i * 37) % 7 - 3) * 0.03, tall: 0.92 + ((i * 13) % 5) * 0.03 };
     });
   }, []);
