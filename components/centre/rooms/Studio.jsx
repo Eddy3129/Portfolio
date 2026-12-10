@@ -839,7 +839,7 @@ function handScroll() {
 // colophon with the name seal at the tail, by the roller. No body text: the page sets the words on the field.
 function bioScroll() {
   const D = DESK_SCROLL;
-  return paint(3200, Math.round(3200 * (D.h / D.w)), (g, w, h) => {
+  return paintWith(["/avatar.jpg"], 3200, Math.round(3200 * (D.h / D.w)), (g, w, h, [face]) => {
     const bt = Math.round(h * D.band), fw = Math.round(w * D.front), cw = Math.round(w * D.colophon);
     const wrap = Math.round(w * WRAP), sep = 18, x1 = w - cw; // the text field runs from fw to x1
     brocade(g, 0, 0, w, h, "#4c6670", "rgba(214,192,140,0.22)", 18);
@@ -866,10 +866,41 @@ function bioScroll() {
     g.font = `600 26px ${SERIF}`;
     g.fillText("EDDY LIM", fx, h - bt - 44);
     seal(g, wrap + sep + 30, bt + 66, 34, 64, "如意", false);
-    // the colophon at the right end: the name and its seal
-    const cx = (x1 + sep + w) / 2;
-    g.fillText("E. LIM", cx, h * 0.34);
-    seal(g, cx, h * 0.56, 104, 180, "林印");
+    // the colophon at the right end: his portrait in a tall oval, faded into the paper, then the name and its seal
+    const cx = (x1 + sep + w) / 2, ow = Math.min(220, cw - 110), oh = Math.round(ow * 1.55), oy = bt + 30 + oh / 2;
+    if (face) {
+      const o = document.createElement("canvas");
+      o.width = ow;
+      o.height = oh;
+      const q = o.getContext("2d");
+      // cover the oval with the face centred: the photo's face sits right of its centre and a little high
+      const k = Math.max(ow / face.width, oh / face.height) * 1.12;
+      q.drawImage(face, (ow - face.width * k) * 0.42, (oh - face.height * k) * 0.3, face.width * k, face.height * k);
+      // the fade: an elliptical vignette, solid in the middle, gone at the rim
+      q.globalCompositeOperation = "destination-in";
+      q.save();
+      q.translate(ow / 2, oh / 2);
+      q.scale(1, oh / ow);
+      const fade = q.createRadialGradient(0, 0, ow * 0.18, 0, 0, ow / 2);
+      fade.addColorStop(0, "rgba(0,0,0,1)");
+      fade.addColorStop(0.62, "rgba(0,0,0,0.85)");
+      fade.addColorStop(1, "rgba(0,0,0,0)");
+      q.fillStyle = fade;
+      q.beginPath();
+      q.arc(0, 0, ow / 2, 0, Math.PI * 2);
+      q.fill();
+      q.restore();
+      // laid on the paper softly, a touch warm, as if printed on it
+      g.save();
+      g.globalAlpha = 0.78;
+      g.filter = "sepia(0.35) saturate(0.85) contrast(0.95)";
+      g.drawImage(o, cx - ow / 2, oy - oh / 2);
+      g.restore();
+    }
+    g.fillStyle = "#17120f";
+    g.font = `600 30px ${SERIF}`;
+    g.fillText("E. LIM", cx, oy + oh / 2 + 34);
+    seal(g, cx, Math.min(oy + oh / 2 + 118, h - bt - 72), 80, 130, "林印");
   });
 }
 
