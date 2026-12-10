@@ -250,24 +250,92 @@ function Booth() {
   );
 }
 
-// A few people in the rows ahead, dark against the screen, so the seat reads as a seat in an audience.
+// A few people in the rows ahead, dark against the screen, so the seat reads as a seat in an audience. Seen from
+// behind, a sitter is a silhouette, so the silhouette is what is modelled: the trapezius sloping from the neck to
+// the point of the shoulder (shoulders about 2.3 heads wide), the deltoid's round, the upper arms hanging just
+// clear of the ribs, a neck narrower than the head, and a skull egg-shaped, deeper than wide, with ears standing
+// off it. Hair is what tells one head from the next: cropped, a bun, a ponytail, long over the shoulders, a cap.
+// smooth: every part here is indexed, so merge them as they are and keep their own normals
+function smooth(list) {
+  return mergeGeometries(list.map((g) => { g.deleteAttribute("uv"); return g; }));
+}
+function sitterParts() {
+  const flat = (g, sz) => { g.scale(1, 1, sz); return g; };
+  // torso, waist to collar, as a lathe flattened front to back; the neck rises out of it
+  const torso = flat(new THREE.LatheGeometry(
+    [[0.001, 0.46], [0.16, 0.47], [0.175, 0.62], [0.185, 0.8], [0.2, 0.95], [0.212, 1.03], [0.2, 1.08], [0.15, 1.12], [0.085, 1.15], [0.05, 1.17], [0.001, 1.18]].map(([r, y]) => new THREE.Vector2(r, y)),
+    28,
+  ), 0.58);
+  const neck = new THREE.CylinderGeometry(0.045, 0.054, 0.16, 14);
+  neck.translate(0, 1.2, 0.005);
+  const delt = (sx) => { const g = new THREE.SphereGeometry(0.068, 14, 10); g.scale(1, 1.05, 1.15); g.translate(sx * 0.19, 1.02, 0); return g; };
+  const arm = (sx) => { const g = new THREE.CapsuleGeometry(0.05, 0.26, 4, 10); g.rotateZ(sx * -0.08); g.rotateX(-0.25); g.translate(sx * 0.215, 0.84, -0.03); return g; };
+  const body = smooth([torso, neck, delt(1), delt(-1), arm(1), arm(-1)]);
+  // the head: an egg, a touch forward of the neck, with the ears at eye level
+  const skull = new THREE.SphereGeometry(1, 22, 16);
+  skull.scale(0.078, 0.104, 0.095);
+  skull.translate(0, 1.33, -0.012);
+  const ear = (sx) => { const g = new THREE.SphereGeometry(1, 10, 8); g.scale(0.012, 0.03, 0.02); g.translate(sx * 0.079, 1.325, 0.0); return g; };
+  const head = smooth([skull, ear(1), ear(-1)]);
+  // hair: a cap of it over the crown and back of the skull, then what each style adds
+  const cap = (k = 1.08, low = 1.3) => {
+    const g = new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, 0, Math.acos((low - 1.33) / 0.104) || 2);
+    g.scale(0.078 * k, 0.104 * k, 0.095 * k);
+    g.translate(0, 1.33, -0.004);
+    return g;
+  };
+  const bun = new THREE.SphereGeometry(0.045, 14, 10); bun.translate(0, 1.42, 0.06);
+  // a ponytail: gathered at the back of the crown, then falling against the nape, fuller at the middle
+  const tail = new THREE.LatheGeometry([[0.001, 0.0], [0.02, 0.015], [0.034, 0.07], [0.03, 0.13], [0.014, 0.18], [0.001, 0.19]].map(([r, y]) => new THREE.Vector2(r, y)), 12);
+  tail.rotateX(Math.PI * 0.94); tail.translate(0, 1.37, 0.095);
+  const fall = new THREE.CylinderGeometry(0.085, 0.11, 0.24, 18, 1, true, -Math.PI * 0.55, Math.PI * 1.1);
+  fall.rotateY(Math.PI); fall.scale(1, 1, 0.9); fall.translate(0, 1.2, 0.01);
+  const brim = new THREE.CylinderGeometry(0.075, 0.075, 0.012, 20); brim.scale(1, 1, 1.3); brim.translate(0, 1.4, -0.06);
+  const crown = cap(1.12, 1.36);
+  const hair = [smooth([cap(1.06, 1.31)]), smooth([cap(1.08, 1.29), bun]), smooth([cap(1.08, 1.3), tail]), smooth([cap(1.09, 1.27), fall]), smooth([crown, brim])];
+  return { body, head, hair };
+}
+const SITTER = [
+  { color: "#0e0d0d" }, // clothes
+  { color: "#171312", roughness: 0.7 }, // skin, a little lifted by the screen
+  { color: "#0a0908", roughness: 0.55 }, // hair, with a little sheen
+];
 function Audience() {
-  const people = useMemo(() => {
-    return AUDIENCE.map(([row, i]) => {
-      const x = seatX(i);
-      return { x, y: row * RISE, z: ROW0 + row * ROW_D, lean: ((i * 37) % 7 - 3) * 0.03, tall: 0.92 + ((i * 13) % 5) * 0.03 };
-    });
+  const { parts, people } = useMemo(() => {
+    const parts = sitterParts();
+    const people = AUDIENCE.map(([row, i], n) => ({
+      x: seatX(i), y: row * RISE, z: ROW0 + row * ROW_D,
+      lean: ((i * 37) % 7 - 3) * 0.025, // settled to one side or the other
+      nod: ((n * 5) % 4 - 1) * 0.05, // chin up or down a little
+      turn: ((n * 11) % 5 - 2) * 0.06,
+      tall: 0.93 + ((i * 13) % 5) * 0.03,
+      broad: 0.92 + ((n * 7) % 4) * 0.05,
+      hair: (n * 3 + row) % 5,
+      phase: n * 1.7,
+    }));
+    return { parts, people };
   }, []);
+  const heads = useRef([]);
+  // the small movements of people watching: a breath, a head settling
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    heads.current.forEach((h, n) => {
+      if (!h) return;
+      const p = people[n];
+      h.rotation.x = p.nod + Math.sin(t * 0.21 + p.phase) * 0.025;
+      h.rotation.y = p.turn + Math.sin(t * 0.13 + p.phase * 2) * 0.04;
+    });
+  });
   return people.map((p, n) => (
-    <group key={n} position={[p.x, p.y, p.z + 0.12]} rotation-z={p.lean} scale-y={p.tall}>
-      <mesh position-y={0.86}>
-        <capsuleGeometry args={[0.2, 0.34, 6, 16]} />
-        <meshStandardMaterial color="#0d0c0c" roughness={0.9} />
-      </mesh>
-      <mesh position-y={1.3}>
-        <sphereGeometry args={[0.115, 20, 16]} />
-        <meshStandardMaterial color="#121010" roughness={0.75} />
-      </mesh>
+    <group key={n} position={[p.x, p.y, p.z + 0.14]} rotation-z={p.lean} scale={[p.broad, p.tall, 1]}>
+      <mesh geometry={parts.body}><meshStandardMaterial {...SITTER[0]} roughness={0.95} /></mesh>
+      {/* the head pivots on the top of the neck */}
+      <group position-y={1.24} ref={(el) => { heads.current[n] = el; }}>
+        <group position-y={-1.24} scale={[1 / p.broad, 1, 1]}>
+          <mesh geometry={parts.head}><meshStandardMaterial {...SITTER[1]} /></mesh>
+          <mesh geometry={parts.hair[p.hair]}><meshStandardMaterial {...SITTER[2]} side={THREE.DoubleSide} /></mesh>
+        </group>
+      </group>
     </group>
   ));
 }

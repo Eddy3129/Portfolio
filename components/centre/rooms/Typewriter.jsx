@@ -603,6 +603,7 @@ export default function Typewriter({ active, reduced }) {
     const c = getCentre();
     if (c.desk === "lobby") {
       SFX.play("tick");
+      setCentre({ tip: null });
       setCentre({ desk: "typing" });
     } else if (c.desk === "typing") document.getElementById(`letter-${c.letter?.field ?? "message"}`)?.focus();
   };
@@ -611,8 +612,16 @@ export default function Typewriter({ active, reduced }) {
     <group position={[m.x, m.y, m.z]}>
       <group
         onClick={sit}
-        onPointerOver={() => active && getCentre().desk !== "posted" && (document.body.style.cursor = "pointer")}
-        onPointerOut={() => active && (document.body.style.cursor = "")}
+        onPointerOver={() => {
+          if (!active || getCentre().desk === "posted") return;
+          document.body.style.cursor = "pointer";
+          setCentre({ tip: getCentre().desk === "lobby" ? "Sit down at the typewriter" : null });
+        }}
+        onPointerOut={() => {
+          if (!active) return;
+          document.body.style.cursor = "";
+          setCentre({ tip: null });
+        }}
       >
         <Machine keysRef={keysRef} barsRef={barsRef} carriageRef={carriageRef} paperRef={paperRef} leverRef={leverRef} spoolsRef={spoolsRef} vibratorRef={vibratorRef} tex={tex} />
       </group>

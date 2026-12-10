@@ -94,18 +94,19 @@ function Hotspots({ enabled }) {
         if (!enabled) return;
         e.stopPropagation();
         if (getCentre().hoverRoom !== k) SFX.play("hover");
-        setCentre({ hoverRoom: k });
+        setCentre({ hoverRoom: k, tip: `${r.page}: step into the ${r.name.toLowerCase()}` });
         document.body.style.cursor = "pointer";
       }}
       onPointerOut={() => {
         if (!enabled) return;
-        setCentre({ hoverRoom: null });
+        setCentre({ hoverRoom: null, tip: null });
         document.body.style.cursor = "";
       }}
       onClick={(e) => {
         if (!enabled) return;
         e.stopPropagation();
         document.body.style.cursor = "";
+        setCentre({ tip: null });
         window.dispatchEvent(new CustomEvent("centre:navigate", { detail: r.route }));
       }}
     >

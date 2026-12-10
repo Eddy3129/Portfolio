@@ -261,7 +261,7 @@ function CameraRig({ pathname, reduced }) {
       const phi = THREE.MathUtils.clamp(Math.acos(o.off.y / o.off.length()) - o.pitch, 0.25, 1.5);
       camera.position.set(o.look.x + r * Math.sin(phi) * Math.sin(theta), o.look.y + r * Math.cos(phi), o.look.z + r * Math.sin(phi) * Math.cos(theta));
       camera.lookAt(o.look);
-    } else if (inCinema && !reduced) {
+    } else if (inCinema && !reduced && !CAM) {
       // seated: the head eases toward the mouse (a little) or round to the booth (the "look back" button)
       const back = getCentre().look === "back", { mx, my } = head.current;
       const ty = back ? Math.PI - 0.08 - mx * 0.1 : -mx * 0.11;
