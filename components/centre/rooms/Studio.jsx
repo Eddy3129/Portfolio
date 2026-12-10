@@ -1028,6 +1028,7 @@ function Boxes({ list, m }) {
 // languages. On the about page only, the pointer turns to a hand over the thing and `hot` lifts its halo; a click
 // turns the camera to it. Clicking anywhere else does nothing (the page has Esc and "Roll it up").
 const onAbout = () => location.pathname.startsWith("/about");
+const HOT_TIP = { story: "Unroll the scroll: my story", tools: "The curio shelf: my toolkit", languages: "The languages I speak" };
 function useHotspot(focus) {
   const hot = useRef(0);
   const bind = {
@@ -1036,17 +1037,20 @@ function useHotspot(focus) {
       e.stopPropagation();
       hot.current = 1;
       document.body.style.cursor = "pointer";
+      setCentre({ tip: HOT_TIP[focus] ?? null });
     },
     onPointerOut: () => {
       if (!hot.current) return;
       hot.current = 0;
       document.body.style.cursor = "";
+      setCentre({ tip: null });
     },
     onClick: (e) => {
       if (!onAbout()) return;
       e.stopPropagation();
       hot.current = 0;
       document.body.style.cursor = "";
+      setCentre({ tip: null });
       if (getCentre().studio === focus) return;
       SFX.play("tick");
       setCentre({ studio: focus });

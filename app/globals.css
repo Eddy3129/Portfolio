@@ -321,6 +321,33 @@ canvas {
   border-radius: 8px;
   padding: 10px 12px;
 }
+/* the handling notice that follows the cursor over things in the building */
+.hover-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 70;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.hover-tip span {
+  display: inline-block;
+  padding: 5px 10px;
+  font: 500 10.5px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #1a140d;
+  background: #f1e6cf;
+  border-radius: 3px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(120, 90, 40, 0.25);
+  transform: translateY(4px);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hover-tip[data-on] { opacity: 1; }
+.hover-tip[data-on] span { transform: none; }
+@media (pointer: coarse) { .hover-tip { display: none; } }
+
 .centre-fallback {
   position: fixed;
   inset: 0;

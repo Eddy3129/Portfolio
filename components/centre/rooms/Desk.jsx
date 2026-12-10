@@ -9,7 +9,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ROOMS, DESK } from "@/lib/centre/world";
-import { getCentre } from "@/lib/centre/store";
+import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import Typewriter from "./Typewriter";
 
@@ -438,8 +438,8 @@ function ServiceBell({ active, ...props }) {
   return (
     <group
       {...props}
-      onPointerOver={(e) => { if (!active) return; e.stopPropagation(); document.body.style.cursor = "pointer"; }}
-      onPointerOut={() => { if (active) document.body.style.cursor = ""; }}
+      onPointerOver={(e) => { if (!active) return; e.stopPropagation(); document.body.style.cursor = "pointer"; setCentre({ tip: "Ring the bell" }); }}
+      onPointerOut={() => { if (active) { document.body.style.cursor = ""; setCentre({ tip: null }); } }}
       onClick={(e) => {
         if (!active) return;
         e.stopPropagation();
@@ -699,8 +699,8 @@ function BankersLamp({ active, ...props }) {
         <group
           ref={chain}
           onClick={pull}
-          onPointerOver={(e) => { if (active) { e.stopPropagation(); document.body.style.cursor = "pointer"; } }}
-          onPointerOut={() => { if (active) document.body.style.cursor = ""; }}
+          onPointerOver={(e) => { if (active) { e.stopPropagation(); document.body.style.cursor = "pointer"; setCentre({ tip: on.current ? "Pull the chain: lamp off" : "Pull the chain: lamp on" }); } }}
+          onPointerOut={() => { if (active) { document.body.style.cursor = ""; setCentre({ tip: null }); } }}
         >
           {[0, 1, 2, 3, 4, 5, 6].map((k) => <mesh key={k} material={M.brass} position={[0.05, -0.02 - k * 0.011, -0.02]}><sphereGeometry args={[0.0025, 6, 4]} /></mesh>)}
           <Cyl r={0.004} r2={0.0025} h={0.016} m={M.brass} position={[0.05, -0.1, -0.02]} />

@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import WorldBoundary from "./WorldBoundary";
+import HoverTip from "./HoverTip";
 
 const CentreCanvas = dynamic(() => import("./CentreCanvas"), { ssr: false });
 
@@ -46,6 +47,7 @@ export default function Centre({ projects = [] }) {
   return (
     <WorldBoundary>
       <CentreCanvas pathname={pathname} reduced={reduced} projects={projects} />
+      <HoverTip />
     </WorldBoundary>
   );
 }

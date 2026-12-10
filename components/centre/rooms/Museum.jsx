@@ -566,10 +566,11 @@ function Plinth({ x, z, ry, index, project, active }) {
           if (!active) return;
           e.stopPropagation();
           if (getCentre().hoverExhibit !== index) SFX.play("hover");
-          setCentre({ hoverExhibit: index });
+          const tip = !at ? `${shortName(project?.title) || "This work"}: walk up to it` : getCentre().inspect ? null : "Drag to turn it · double-click to look closer";
+          setCentre({ hoverExhibit: index, tip });
           document.body.style.cursor = at ? "grab" : "pointer";
         }}
-        onPointerOut={() => { if (active) { setCentre({ hoverExhibit: -1 }); document.body.style.cursor = ""; } }}
+        onPointerOut={() => { if (active) { setCentre({ hoverExhibit: -1, tip: null }); document.body.style.cursor = ""; } }}
         onPointerDown={(e) => {
           if (!active || !at || getCentre().inspect) return; // inspecting, a drag orbits the camera instead
           e.stopPropagation();
@@ -586,7 +587,7 @@ function Plinth({ x, z, ry, index, project, active }) {
           if (!active || at) return;
           e.stopPropagation();
           SFX.play("tick");
-          setCentre({ exhibit: index, hoverExhibit: -1 });
+          setCentre({ exhibit: index, hoverExhibit: -1, tip: null });
         }}
       >
         {/* a square pedestal: recessed dark kick, pale body, a thin top; the number on a small plate */}
