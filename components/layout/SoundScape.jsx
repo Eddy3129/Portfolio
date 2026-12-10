@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { SFX } from "@/lib/sfx";
+import { useCentre } from "@/lib/centre/store";
 
 // Each route is a room, and each room has its own sound (see lib/sfx.js: the bed, its sources, its reverb).
 const ROOM_SOUND = { "/": "overview", "/contact": "hall", "/projects": "museum", "/about": "study", "/experience": "cinema" };
@@ -13,9 +14,13 @@ const PRESSABLE = 'a[href], button, [role="button"], summary, input[type="checkb
 // made a sound, and a short rising figure when a link sets off for another room.
 export default function SoundScape() {
   const pathname = usePathname();
+  const travel = useCentre((s) => s.travel);
+  // the room's sound follows the camera: lifted over the building on a crane you hear the building's air (the
+  // overview), and the next room fills in as you come down into it; walking, it changes as you go through the door
+  const aloft = travel?.phase === "go" && travel.kind === "fly";
   useEffect(() => {
-    SFX.ambience(ROOM_SOUND[pathname] ?? null);
-  }, [pathname]);
+    SFX.ambience(aloft ? "overview" : (ROOM_SOUND[pathname] ?? null));
+  }, [pathname, aloft]);
   useEffect(() => {
     let last = null, at = 0;
     const over = (e) => {
