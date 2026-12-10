@@ -12,11 +12,12 @@ import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import CopyEmail from "./CopyEmail";
+import { ArrowRightIcon, ArrowUpRightIcon, ArrowLeftIcon, EnvelopeSimpleIcon, GithubLogoIcon, LinkedinLogoIcon, PenNibIcon, CheckIcon } from "../PhosphorIcons";
 
 const EMAIL = "eddylim095@protonmail.com";
 const LINKS = [
-  { name: "GitHub", href: "https://github.com/Eddy3129", handle: "Eddy3129" },
-  { name: "LinkedIn", href: "https://www.linkedin.com/in/eddy-limfy/", handle: "eddy-limfy" },
+  { name: "GitHub", href: "https://github.com/Eddy3129", handle: "Eddy3129", Icon: GithubLogoIcon },
+  { name: "LinkedIn", href: "https://www.linkedin.com/in/eddy-limfy/", handle: "eddy-limfy", Icon: LinkedinLogoIcon },
 ];
 const ACCESS_KEY = "2547556b-b432-436a-abbb-5df814268c6c";
 const SITE_KEY = "50b2fe65-b00b-4b9e-ad62-3ba471098be2";
@@ -145,13 +146,19 @@ export default function FrontDesk() {
           <h1 className="desk-title">Write me a letter</h1>
           <p className="desk-lede">Open to new roles, collaborations and interesting problems. Sit at the typewriter: it goes straight to my inbox.</p>
           <button ref={sitButton} type="button" className="desk-cta" onClick={sit}>
-            Sit at the typewriter <span aria-hidden="true">→</span>
+            <PenNibIcon className="desk-cta-icon" size={20} weight="duotone" aria-hidden="true" />
+            Sit at the typewriter
+            <ArrowRightIcon className="desk-cta-go" size={18} weight="bold" aria-hidden="true" />
           </button>
           <ul className="desk-cards" aria-label="Or reach me directly">
             <li><CopyEmail email={EMAIL} /></li>
             {LINKS.map((l) => (
               <li key={l.name}>
-                <a href={l.href} target="_blank" rel="noopener noreferrer"><span>{l.name}</span> {l.handle} ↗</a>
+                <a href={l.href} target="_blank" rel="noopener noreferrer">
+                  <l.Icon size={16} weight="fill" aria-hidden="true" />
+                  <span>{l.name}</span> {l.handle}
+                  <ArrowUpRightIcon className="desk-out" size={12} weight="bold" aria-hidden="true" />
+                </a>
               </li>
             ))}
           </ul>
@@ -195,6 +202,7 @@ export default function FrontDesk() {
                 onClick={() => focus(f.name)}
               >
                 {f.label}
+                {letter[f.name].trim() && <CheckIcon className="desk-line-done" size={10} weight="bold" aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -204,9 +212,9 @@ export default function FrontDesk() {
           </p>
           <div className="desk-actions">
             <button type="button" className="desk-stand" onMouseDown={(e) => e.preventDefault()} onClick={standUp}>
-              Stand up <kbd>Esc</kbd>
+              <ArrowLeftIcon size={12} weight="bold" aria-hidden="true" /> Stand up <kbd>Esc</kbd>
             </button>
-            <button type="submit" className="desk-post">Post the letter</button>
+            <button type="submit" className="desk-post"><EnvelopeSimpleIcon size={17} weight="duotone" aria-hidden="true" /> Post the letter</button>
           </div>
         </form>
       )}
@@ -220,7 +228,7 @@ export default function FrontDesk() {
               <p className="desk-note-title">Your letter is posted</p>
               <p className="desk-note-sub">Thank you, {letter.name || "friend"}. I’ll reply to {letter.email || "you"}.</p>
               <div className="desk-note-actions">
-                <button type="button" className="desk-post" onClick={() => fresh("typing")}>Write another</button>
+                <button type="button" className="desk-post" onClick={() => fresh("typing")}><PenNibIcon size={16} weight="duotone" aria-hidden="true" /> Write another</button>
                 <button type="button" className="desk-stand" onClick={() => fresh("lobby")}>Stand up</button>
               </div>
             </>

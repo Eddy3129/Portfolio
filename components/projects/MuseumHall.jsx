@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, ArrowUpRightIcon, GithubLogoIcon, XIcon } from "../PhosphorIcons";
 import { entityOf, shortName } from "@/components/centre/exhibits";
 
 const no = (i) => `No. ${String(i + 1).padStart(2, "0")}`;
@@ -71,16 +72,16 @@ export default function MuseumHall({ projects = [] }) {
 
       {here && (
         <nav className="hall-bar" aria-label={`${no(at)}: ${here.title}`}>
-          <button className="hall-back" onClick={() => go(-1)}>← The hall</button>
+          <button className="hall-back" onClick={() => go(-1)}><ArrowLeftIcon size={13} weight="bold" aria-hidden="true" /> The hall</button>
           <span className="hall-sep" aria-hidden="true" />
-          <button className="hall-arrow" onClick={() => go((at - 1 + items.length) % items.length)} aria-label="Previous work">‹</button>
+          <button className="hall-arrow" onClick={() => go((at - 1 + items.length) % items.length)} aria-label="Previous work"><CaretLeftIcon size={15} weight="bold" aria-hidden="true" /></button>
           <span className="hall-now">
             <b>{no(at)}</b> {here.title.split(/[:\-–(]/)[0].trim()} <i>{year(here.date)}</i>
           </span>
-          <button className="hall-arrow" onClick={() => go((at + 1) % items.length)} aria-label="Next work">›</button>
+          <button className="hall-arrow" onClick={() => go((at + 1) % items.length)} aria-label="Next work"><CaretRightIcon size={15} weight="bold" aria-hidden="true" /></button>
           {(here.demo || here.github) && <span className="hall-sep" aria-hidden="true" />}
-          {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
-          {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
+          {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live <ArrowUpRightIcon size={12} weight="bold" aria-hidden="true" /></a>}
+          {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer"><GithubLogoIcon size={14} weight="fill" aria-hidden="true" /> Source</a>}
           {/* the board in the hall opens the details; this button is the same door for keyboards and screen readers */}
           <button className="sr-only" aria-expanded={details} aria-controls="hall-label" onClick={() => setDetails((d) => !d)}>Details and photos</button>
           <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit · scroll or pinch to zoom" : "Click the board for details"}</span>
@@ -103,7 +104,7 @@ export default function MuseumHall({ projects = [] }) {
       {/* the work's wall label, set like a museum's: a tombstone block of facts, the interpretation, the plates */}
       {here && details && (
         <aside id="hall-label" className="hall-label" aria-label={`${here.title}: label`}>
-          <button className="hall-label-x" onClick={() => setDetails(false)} aria-label="Close the label">×</button>
+          <button className="hall-label-x" onClick={() => setDetails(false)} aria-label="Close the label"><XIcon size={16} weight="bold" aria-hidden="true" /></button>
           <div className="hall-label-sheet">
             <p className="hall-label-no">{no(at)}</p>
             <h2 className="hall-label-title">{shortName(here.title)}</h2>
@@ -152,8 +153,8 @@ export default function MuseumHall({ projects = [] }) {
           <img src={sized(photos[shown].url, 1600)} alt={`${here.title}, image ${shown + 1}`} onClick={(e) => e.stopPropagation()} />
           {photos.length > 1 && (
             <>
-              <button className="hall-lb-arrow" style={{ left: 16 }} aria-label="Previous image" onClick={(e) => { e.stopPropagation(); setShown((shown + photos.length - 1) % photos.length); }}>‹</button>
-              <button className="hall-lb-arrow" style={{ right: 16 }} aria-label="Next image" onClick={(e) => { e.stopPropagation(); setShown((shown + 1) % photos.length); }}>›</button>
+              <button className="hall-lb-arrow" style={{ left: 16 }} aria-label="Previous image" onClick={(e) => { e.stopPropagation(); setShown((shown + photos.length - 1) % photos.length); }}><CaretLeftIcon size={22} weight="bold" aria-hidden="true" /></button>
+              <button className="hall-lb-arrow" style={{ right: 16 }} aria-label="Next image" onClick={(e) => { e.stopPropagation(); setShown((shown + 1) % photos.length); }}><CaretRightIcon size={22} weight="bold" aria-hidden="true" /></button>
             </>
           )}
           <p className="hall-lb-count">{shortName(here.title)} · Plate {shown + 1} of {photos.length} · Esc to close</p>

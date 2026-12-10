@@ -354,7 +354,7 @@ export default function Cinema({ experiences = [] }) {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg>
                 </button>
                 <button className="cin-notes-link" onClick={() => openNotes(shown)}>
-                  Programme notes <span aria-hidden="true">⟶</span>
+                  Programme notes <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
                 </button>
                 <span ref={clock} className="cin-tc">{tc(starts[shown])}</span>
               </div>
@@ -368,9 +368,19 @@ export default function Cinema({ experiences = [] }) {
         {rect && (
           <div className="cin-controls">
             <div className="cin-transport">
-              <button onClick={() => { SFX.play("tick"); go(scene - 1); }} aria-label="Previous scene">‹</button>
-              <button onClick={() => { SFX.play("tick"); setPlaying((p) => !p); }} aria-label={playing ? "Pause the reel" : "Play the reel"}>{playing ? "❚❚" : "▶"}</button>
-              <button onClick={() => { SFX.play("tick"); go(scene + 1); }} aria-label="Next scene">›</button>
+              <button className="cin-key" onClick={() => { SFX.play("tick"); go(scene - 1); }} aria-label="Previous scene">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path className="fill" d="M18 6v12l-8.5-6z" /><path d="M6 6v12" /></svg>
+              </button>
+              <button className="cin-key cin-key-main" onClick={() => { SFX.play("tick"); setPlaying((p) => !p); }} aria-label={playing ? "Pause the reel" : "Play the reel"} aria-pressed={playing}>
+                {playing ? (
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect className="fill" x="6.5" y="5.5" width="3.6" height="13" rx="1" /><rect className="fill" x="13.9" y="5.5" width="3.6" height="13" rx="1" /></svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path className="fill" d="M8 5.5v13l10.5-6.5z" /></svg>
+                )}
+              </button>
+              <button className="cin-key" onClick={() => { SFX.play("tick"); go(scene + 1); }} aria-label="Next scene">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path className="fill" d="M6 6v12l8.5-6z" /><path d="M18 6v12" /></svg>
+              </button>
               <div className="cin-progress" aria-hidden="true"><span ref={bar} /></div>
               <button
                 className="cin-look"
