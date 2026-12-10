@@ -393,15 +393,33 @@ function TrackLight({ x, z, index }) {
   });
   return (
     <group>
+      {/* the head, as a track spotlight is built: an adapter clipped into the rail's slot (its rotary lock on the
+          side), a stem, a yoke straddling the can with a tilt knuckle each side, and the can itself: cooling fins
+          at the back, the body, a bezel, a snoot to cut the glare, and the lens at the bottom of it */}
       <group position={[x, H - 1.2, z + 0.4]}>
-        <mesh rotation-x={0.25}>
-          <cylinderGeometry args={[0.11, 0.15, 0.36, 24]} />
-          <meshStandardMaterial {...METAL} />
-        </mesh>
-        <mesh position-y={-0.19} rotation-x={Math.PI / 2 + 0.25}>
-          <circleGeometry args={[0.13, 24]} />
-          <meshBasicMaterial color={[3, 2.7, 2.2]} toneMapped={false} />
-        </mesh>
+        <mesh position-y={0.145}><boxGeometry args={[0.05, 0.04, 0.1]} /><meshStandardMaterial {...METAL} /></mesh>
+        <mesh position={[0.03, 0.145, 0]} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.012, 0.012, 0.012, 10]} /><meshStandardMaterial {...METAL} /></mesh>
+        <mesh position-y={0.1}><cylinderGeometry args={[0.009, 0.009, 0.07, 8]} /><meshStandardMaterial {...METAL} /></mesh>
+        <mesh position-y={0.065}><boxGeometry args={[0.3, 0.014, 0.03]} /><meshStandardMaterial {...METAL} /></mesh>
+        {[-1, 1].map((sx) => (
+          <group key={sx} position-x={sx * 0.143}>
+            <mesh position-y={0.03}><boxGeometry args={[0.014, 0.08, 0.03]} /><meshStandardMaterial {...METAL} /></mesh>
+            <mesh rotation-z={Math.PI / 2}><cylinderGeometry args={[0.02, 0.02, 0.016, 14]} /><meshStandardMaterial color="#2a2b2e" metalness={0.6} roughness={0.4} /></mesh>
+          </group>
+        ))}
+        <group rotation-x={0.25}>
+          {[0, 1, 2, 3, 4, 5].map((k) => (
+            <mesh key={k} position-y={0.05 + k * 0.016}><cylinderGeometry args={[0.122, 0.122, 0.007, 28]} /><meshStandardMaterial {...METAL} /></mesh>
+          ))}
+          <mesh position-y={0.09}><cylinderGeometry args={[0.085, 0.085, 0.1, 20]} /><meshStandardMaterial {...METAL} /></mesh>
+          <mesh position-y={-0.03}><cylinderGeometry args={[0.112, 0.105, 0.16, 28]} /><meshStandardMaterial {...METAL} /></mesh>
+          <mesh position-y={-0.112}><cylinderGeometry args={[0.118, 0.118, 0.012, 28]} /><meshStandardMaterial color="#26272a" metalness={0.8} roughness={0.25} /></mesh>
+          <mesh position-y={-0.16}><cylinderGeometry args={[0.1, 0.1, 0.09, 28, 1, true]} /><meshStandardMaterial color="#0c0c0d" roughness={0.9} side={THREE.DoubleSide} /></mesh>
+          <mesh position-y={-0.118} rotation-x={Math.PI / 2}>
+            <circleGeometry args={[0.09, 28]} />
+            <meshBasicMaterial color={[3, 2.7, 2.2]} toneMapped={false} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
       </group>
       <mesh ref={cone} geometry={coneGeo} material={coneMat} position={[x, H - 1.3, z + 0.3]} rotation-x={0.06} />
       <mesh ref={pool} material={poolMat} position={[x, 0.03, z + 0.9]} rotation-x={-Math.PI / 2}>
@@ -695,10 +713,23 @@ export default function Museum({ active, projects = [] }) {
           <group position={[x, 0, z]} rotation-y={ry}>
             {wall > 0 && !OFF.has("partitions") && <Partition x={0} z={-wall} project={projects[i]} />}
             {/* its own short track, hung on two rods from the vault, and the light over it */}
-            <mesh position={[0, H - 1, 0.4]}>
-              <boxGeometry args={[1.6, 0.07, 0.07]} />
+            {/* the track: an extruded profile, its open slot underneath (two lips and a back) */}
+            <mesh position={[0, H - 0.985, 0.4]}>
+              <boxGeometry args={[1.6, 0.03, 0.07]} />
               <meshStandardMaterial {...METAL} />
             </mesh>
+            {[-1, 1].map((sz) => (
+              <mesh key={sz} position={[0, H - 1.02, 0.4 + sz * 0.028]}>
+                <boxGeometry args={[1.6, 0.05, 0.014]} />
+                <meshStandardMaterial {...METAL} />
+              </mesh>
+            ))}
+            {[-1, 1].map((sx) => (
+              <mesh key={sx} position={[sx * 0.805, H - 1.0, 0.4]}>
+                <boxGeometry args={[0.012, 0.075, 0.075]} />
+                <meshStandardMaterial {...METAL} />
+              </mesh>
+            ))}
             {[-0.7, 0.7].map((dx) => (
               <mesh key={dx} position={[dx, H - 0.2, 0.4]}>
                 <cylinderGeometry args={[0.012, 0.012, 1.6, 6]} />
