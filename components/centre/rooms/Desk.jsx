@@ -344,6 +344,64 @@ function clockFace() {
     g.fillText("EDDY LIM · WIEN", c, c + 92);
   });
 }
+// the letters in the rack, as post is: the addressee's three lines in ink a little left of centre and low, a stamp
+// in the top right corner (perforated, printed, a coloured portrait), and the postmark struck across it, a ring
+// with the town and date and the wavy cancelling lines running left. Airmail has its red and blue barber-pole
+// border; kraft is a manila business envelope.
+const ENVELOPES = [
+  { ground: "#efe6d2" },
+  { ground: "#d4b98e" },
+  { ground: "#f2eee6", airmail: true },
+  { ground: "#e3c9bc" },
+];
+function envelopeTex({ ground, airmail }, seed) {
+  return paint(256, 196, (g, w, h) => {
+    g.fillStyle = ground;
+    g.fillRect(0, 0, w, h);
+    if (airmail) {
+      for (let n = 0, i = -22; i < (w + h) * 2; i += 22, n++) {
+        g.fillStyle = ["#c2393a", "#f2eee6", "#2f4f8f", "#f2eee6"][n % 4];
+        const along = (x0) => { g.save(); g.beginPath(); g.rect(0, 0, w, h); g.rect(9, 9, w - 18, h - 18); g.clip("evenodd"); g.translate(x0, 0); g.rotate(-0.6); g.fillRect(0, -40, 11, h * 3); g.restore(); };
+        along(i);
+      }
+    }
+    // the address: three lines of handwriting, scribbled as ink strokes
+    g.strokeStyle = "rgba(30,28,40,0.85)";
+    g.lineWidth = 2.2;
+    g.lineCap = "round";
+    for (let l = 0; l < 3; l++) {
+      const y = h * 0.55 + l * 20, x0 = w * 0.3, len = w * (0.42 - l * 0.06 + rand(seed + l) * 0.08);
+      g.beginPath();
+      g.moveTo(x0, y);
+      for (let x = x0; x < x0 + len; x += 4) g.lineTo(x, y + Math.sin(x * 0.9 + seed + l) * 3 * rand(seed + x));
+      g.stroke();
+    }
+    // the stamp: white perforated paper, a printed frame and a head in profile
+    const sx = w - 58, sy = 16, sw = 40, sh = 48;
+    g.fillStyle = "#fbf8f0";
+    g.fillRect(sx, sy, sw, sh);
+    g.fillStyle = ground;
+    for (let x = sx; x <= sx + sw; x += 5) { g.beginPath(); g.arc(x, sy, 1.6, 0, 7); g.arc(x, sy + sh, 1.6, 0, 7); g.fill(); }
+    for (let y = sy; y <= sy + sh; y += 5) { g.beginPath(); g.arc(sx, y, 1.6, 0, 7); g.arc(sx + sw, y, 1.6, 0, 7); g.fill(); }
+    g.fillStyle = ["#8a2f3a", "#2f5a7a", "#3d6b45", "#7a5a2f"][seed % 4];
+    g.fillRect(sx + 4, sy + 4, sw - 8, sh - 8);
+    g.fillStyle = "rgba(255,245,225,0.8)";
+    g.beginPath();
+    g.ellipse(sx + sw / 2, sy + sh / 2 - 2, 9, 12, 0, 0, 7);
+    g.fill();
+    // the postmark: a ring, and the cancelling waves running off to the left across the stamp
+    g.strokeStyle = "rgba(25,25,35,0.6)";
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.arc(sx - 6, sy + 26, 18, 0, 7);
+    g.stroke();
+    for (let k = 0; k < 4; k++) {
+      g.beginPath();
+      for (let x = sx - 80; x < sx + sw; x += 3) g.lineTo(x, sy + 14 + k * 7 + Math.sin(x * 0.25) * 2.5);
+      g.stroke();
+    }
+  });
+}
 // the rack's slot labels and the badge on the counter
 function rackLabels(row) {
   return paint(1024, 40, (g, w, h) => {
@@ -676,6 +734,8 @@ function Regulator({ face, ...props }) {
 
 function Reception({ active }) {
   const tex = useMemo(() => ({ name: nameBoard(), clock: clockFace(), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
+  // two of each kind of envelope, each its own hand and stamp
+  const env = useMemo(() => ENVELOPES.flatMap((e, i) => [0, 1].map((j) => S("#ffffff", 0.85, { map: envelopeTex(e, i * 2 + j + 3) }))), []);
   const L = 6, Dp = 0.72, H = C.top;
   const flutes = (el) => {
     if (!el) return;
@@ -693,8 +753,9 @@ function Reception({ active }) {
     const out = [];
     for (let r = 0; r < RACK.rows; r++) for (let c = 0; c < RACK.cols; c++) {
       const k = r * RACK.cols + c;
-      if (rand(k) < 0.48) continue;
-      out.push({ r, c, m: [M.cream, M.kraft, M.blue, M.cream, M.rose][Math.floor(rand(k + 1) * 5)], tilt: (rand(k + 2) - 0.5) * 0.25, n: 1 + Math.floor(rand(k + 3) * 3) });
+      // an empty slot sometimes holds its room key instead, hung on a cup hook under the shelf above
+      if (rand(k) < 0.48) { if (rand(k + 9) < 0.35) out.push({ r, c, key: true, sway: (rand(k + 4) - 0.5) * 0.2 }); continue; }
+      out.push({ r, c, e: Math.floor(rand(k + 1) * 8), tilt: (rand(k + 2) - 0.5) * 0.25, n: 1 + Math.floor(rand(k + 3) * 3) });
     }
     return out;
   }, []);
@@ -754,10 +815,21 @@ function Reception({ active }) {
             <meshStandardMaterial map={tex.labels[r]} roughness={0.4} metalness={0.4} />
           </mesh>
         ))}
-        {slots.map(({ r, c, m, tilt, n }) =>
-          Array.from({ length: n }, (_, j) => (
-            <Box key={`${r}${c}${j}`} s={[cw - 0.06, 0.2, 0.004]} m={j ? M.cream : m} position={[-RACK.w / 2 + (c + 0.5) * cw, r * rh + 0.11, -0.04 - j * 0.03]} rotation={[-0.28 - j * 0.1, 0, tilt]} />
-          ))
+        {slots.map(({ r, c, e, tilt, n, key, sway }) =>
+          key ? (
+            // the key: a brass bit-key on its ring, a turned wooden fob with the room number below
+            <group key={`${r}${c}k`} position={[-RACK.w / 2 + (c + 0.5) * cw, (r + 1) * rh - 0.012, RACK.d / 2 - 0.05]} rotation-z={sway}>
+              <mesh material={M.brass} position-y={-0.012} rotation-y={Math.PI / 2}><torusGeometry args={[0.012, 0.0018, 6, 16]} /></mesh>
+              <mesh material={M.brass} position-y={-0.065}><cylinderGeometry args={[0.0028, 0.0028, 0.08, 8]} /></mesh>
+              <mesh material={M.brass} position={[0.008, -0.1, 0]}><boxGeometry args={[0.014, 0.012, 0.003]} /></mesh>
+              <mesh material={M.brass} position-y={-0.024} rotation-y={Math.PI / 2}><torusGeometry args={[0.01, 0.003, 6, 16]} /></mesh>
+              <mesh material={M.walnut} position-y={-0.15}><capsuleGeometry args={[0.014, 0.05, 4, 10]} /></mesh>
+            </group>
+          ) : (
+            Array.from({ length: n }, (_, j) => (
+              <Box key={`${r}${c}${j}`} s={[cw - 0.06, 0.2, 0.004]} m={env[(e + j * 3) % env.length]} position={[-RACK.w / 2 + (c + 0.5) * cw, r * rh + 0.11, -0.04 - j * 0.03]} rotation={[-0.28 - j * 0.1, 0, tilt]} />
+            ))
+          )
         )}
       </group>
       {/* the house's name, and the clock */}
