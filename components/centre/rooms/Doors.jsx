@@ -171,6 +171,9 @@ function useMats() {
       bronze: new THREE.MeshStandardMaterial({ color: "#5d4428", metalness: 0.85, roughness: 0.32 }),
       brass: new THREE.MeshStandardMaterial({ color: "#b08d55", metalness: 0.85, roughness: 0.28 }),
       glass: new THREE.MeshStandardMaterial({ color: "#a9bcbd", metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
+      band: new THREE.MeshStandardMaterial({ map: carvedTex("#45200f"), roughness: 0.5 }),
+      steel: new THREE.MeshStandardMaterial({ color: "#9a9a96", metalness: 0.9, roughness: 0.3 }),
+      closer: new THREE.MeshStandardMaterial({ color: "#2a2826", metalness: 0.6, roughness: 0.45 }),
       porthole: new THREE.MeshStandardMaterial({ color: "#0b0908", metalness: 0.3, roughness: 0.1, transparent: true, opacity: 0.85 }),
       casing: {
         lattice: new THREE.MeshStandardMaterial({ color: "#331509", roughness: 0.45 }),
@@ -194,31 +197,49 @@ function Box({ s, m, ...p }) {
 function Leaf({ style, lw, lh, M }) {
   const t = LEAF_T;
   if (style === "lattice") {
-    const st = 0.09, lat0 = 1.06, lat1 = lh - 0.11;
+    // a Qing 六抹隔扇: two stiles (邊梃) and six rails (抹頭) framing, from the top, a small panel (上縧環板), the
+    // lattice heart (格心), the middle panel (中縧環板, at hand height), the skirt panel (裙板) and a low panel
+    // (下縧環板). The rule is 上六下四: the leaf divides six to four at the middle panel, lattice above, panels below
+    const st = 0.085, r = 0.062, sw = lw - 2 * st, split = lh * 0.4, band = 0.15, small = 0.14;
+    const rails = [0, r + small, split - band / 2 - r, split + band / 2, lh - 2 * r - small, lh - r];
+    const lat0 = split + band / 2 + r, lat1 = lh - 2 * r - small;
+    const panel = (y0, y1, m, k) => <Box key={k} s={[sw, y1 - y0, t * 0.45]} m={m} position={[lw / 2, (y0 + y1) / 2, 0]} />;
     return (
       <group>
         <Box s={[st, lh, t]} m={M.zitan} position={[st / 2, lh / 2, 0]} />
         <Box s={[st, lh, t]} m={M.zitan} position={[lw - st / 2, lh / 2, 0]} />
-        {[[0, 0.12], [0.6, 0.68], [0.96, lat0], [lat1, lh]].map(([a, b]) => (
-          <Box key={a} s={[lw - 2 * st, b - a, t]} m={M.zitan} position={[lw / 2, (a + b) / 2, 0]} />
-        ))}
-        {/* the skirt panel and the carved apron above it */}
-        <Box s={[lw - 2 * st, 0.48, t * 0.5]} m={M.carved} position={[lw / 2, 0.36, 0]} />
-        <Box s={[lw - 2 * st, 0.28, t * 0.5]} m={M.carved} position={[lw / 2, 0.82, 0]} />
-        {/* the lattice, with paper pasted on its inner face */}
+        {rails.map((y) => <Box key={y} s={[sw, r, t]} m={M.zitan} position={[lw / 2, y + r / 2, 0]} />)}
+        {panel(r, r + small, M.band, "lo")}
+        {panel(2 * r + small, split - band / 2 - r, M.carved, "skirt")}
+        {panel(split - band / 2, split + band / 2, M.band, "mid")}
+        {panel(lh - r - small, lh - r, M.band, "top")}
+        {/* the lattice heart, with paper pasted on its inner face */}
         <mesh material={M.lattice} position={[lw / 2, (lat0 + lat1) / 2, t * 0.2]}>
-          <planeGeometry args={[lw - 2 * st, lat1 - lat0]} />
+          <planeGeometry args={[sw, lat1 - lat0]} />
         </mesh>
         <mesh material={M.paper} position={[lw / 2, (lat0 + lat1) / 2, -t * 0.15]}>
-          <planeGeometry args={[lw - 2 * st, lat1 - lat0]} />
+          <planeGeometry args={[sw, lat1 - lat0]} />
         </mesh>
-        {/* a bronze ring pull on a round plate, both faces */}
         {[-1, 1].map((f) => (
-          <group key={f} position={[lw - 0.2, 1.0, f * (t / 2 + 0.01)]}>
-            <mesh material={M.bronze} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.045, 0.045, 0.012, 20]} /></mesh>
-            <mesh material={M.bronze} position={[0, -0.05, f * 0.012]}><torusGeometry args={[0.04, 0.007, 8, 24]} /></mesh>
+          <group key={f} position-z={f * (t / 2 + 0.003)}>
+            {/* 面葉: bronze angle plates over the joints of the stiles with the rails round the middle panel */}
+            {[split - band / 2 - r, split + band / 2 + r].map((y) =>
+              [st, lw - st].map((x) => (
+                <group key={x + "," + y} position={[x, y, 0]}>
+                  <Box s={[0.16, 0.035, 0.004]} m={M.bronze} position={[x < lw / 2 ? 0.04 : -0.04, 0, 0]} />
+                  <Box s={[0.035, 0.16, 0.004]} m={M.bronze} position={[x < lw / 2 ? -st / 2 + 0.02 : st / 2 - 0.02, y > split ? -0.04 : 0.04, 0]} />
+                </group>
+              ))
+            )}
+            {/* the 看葉 on the meeting stile at the middle panel, and its ring pull (門鈕) */}
+            <Box s={[0.07, band + 2 * r, 0.004]} m={M.bronze} position={[lw - st / 2, split, 0]} />
+            <mesh material={M.bronze} position={[lw - st / 2, split + 0.02, f * 0.008]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.022, 0.022, 0.014, 16]} /></mesh>
+            <mesh material={M.bronze} position={[lw - st / 2, split - 0.035, f * 0.016]}><torusGeometry args={[0.042, 0.007, 8, 24]} /></mesh>
           </group>
         ))}
+        {/* the pivot (門軸): the hanging stile runs on past the leaf into the 連楹 above and the 門枕 below */}
+        <mesh material={M.zitanDark} position={[0.03, lh + 0.05, 0]}><cylinderGeometry args={[0.022, 0.022, 0.1, 10]} /></mesh>
+        <mesh material={M.zitanDark} position={[0.03, -0.04, 0]}><cylinderGeometry args={[0.022, 0.022, 0.08, 10]} /></mesh>
       </group>
     );
   }
@@ -228,7 +249,11 @@ function Leaf({ style, lw, lh, M }) {
         <Box s={[lw, lh, t]} m={M.leather} position={[lw / 2, lh / 2, 0]} />
         {/* brass edging round the leaf */}
         <Box s={[lw, 0.03, t + 0.006]} m={M.brass} position={[lw / 2, lh - 0.015, 0]} />
-        <Box s={[lw, 0.12, t + 0.006]} m={M.brass} position={[lw / 2, 0.06, 0]} />
+        {/* the kick plate, deep, for a crowd's feet */}
+        <Box s={[lw - 0.04, 0.28, t + 0.006]} m={M.brass} position={[lw / 2, 0.16, 0]} />
+        {/* the overhead closer on the auditorium face: its body on the leaf by the hinges, the arm folded under the head */}
+        <Box s={[0.32, 0.065, 0.06]} m={M.closer} position={[0.3, lh - 0.12, -(t / 2 + 0.03)]} />
+        <Box s={[0.36, 0.02, 0.025]} m={M.closer} position={[0.42, lh - 0.06, -(t / 2 + 0.07)]} />
         <Box s={[0.025, lh, t + 0.006]} m={M.brass} position={[lw - 0.0125, lh / 2, 0]} />
         {/* the porthole and the push plate, both faces */}
         {[-1, 1].map((f) => (
@@ -306,6 +331,7 @@ function Door({ door, M }) {
   // the street's wide opening takes two pairs with a mullion between; every other doorway one pair
   const pairs = w > 4.5 ? 2 : 1, mull = pairs > 1 ? 0.1 : 0;
   const segW = (w - mull) / pairs, lw = segW / 2 - 0.012;
+  const sill = style === "lattice" ? 0.15 : 0.014; // the leaves stand on the threshold
   useFrame((state, dt) => {
     const cam = state.camera.position, s = st.current;
     local.copy(cam);
@@ -338,14 +364,38 @@ function Door({ door, M }) {
   return (
     <group ref={g} position={[door.x, 0, door.z]} rotation-y={door.along === "x" ? 0 : Math.PI / 2}>
       {hinges.map((x, i) => (
-        <group key={i} ref={(el) => (leaves.current[i] = el)} position={[x, 0.012, 0]} scale-x={i % 2 ? -1 : 1}>
-          <Leaf style={style} lw={lw} lh={leaf - 0.02} M={M} />
-          {/* the hinges on the jamb side */}
-          {[0.3, leaf / 2, leaf - 0.3].map((y) => (
-            <mesh key={y} material={M.brass} position={[0.004, y, 0]}><cylinderGeometry args={[0.012, 0.012, 0.11, 8]} /></mesh>
-          ))}
+        <group key={i} ref={(el) => (leaves.current[i] = el)} position={[x, sill + 0.008, 0]} scale-x={i % 2 ? -1 : 1}>
+          <Leaf style={style} lw={lw} lh={leaf - sill - 0.016} M={M} />
+          {/* only the cinema's doors hang on butt hinges; the rest turn on pivots (the study's on pins of the stile,
+              the glazed ones on floor springs, a cover plate in the floor and a pivot at the head) */}
+          {style === "leather" &&
+            [0.3, leaf / 2, leaf - 0.3].map((y) => (
+              <mesh key={y} material={M.brass} position={[0.004, y, 0]}><cylinderGeometry args={[0.012, 0.012, 0.11, 8]} /></mesh>
+            ))}
         </group>
       ))}
+      {(style === "gallery" || style === "entrance") &&
+        hinges.map((x, i) => (
+          <group key={"p" + i} position-x={x + (i % 2 ? -0.06 : 0.06)}>
+            <Box s={[0.1, 0.006, 0.32]} m={M.steel} position={[0, 0.003, 0]} />
+            <Box s={[0.05, 0.04, 0.06]} m={M.steel} position={[0, leaf - 0.02, 0]} />
+          </group>
+        ))}
+      {/* the threshold: the study's raised wooden 門檻 with a 門枕 block under each pivot, 連楹 boards over the
+          pivots on its face; elsewhere a flush strip, brass for the cinema and the street, oak for the gallery */}
+      {style === "lattice" ? (
+        <>
+          <Box s={[w, sill, 0.16]} m={M.zitan} position={[0, sill / 2, 0]} />
+          {hinges.map((x, i) => (
+            <group key={"m" + i} position-x={x + (i % 2 ? -0.03 : 0.03)}>
+              <Box s={[0.16, 0.1, 0.42]} m={M.zitanDark} position={[0, 0.05, 0]} />
+              <Box s={[0.26, 0.09, 0.1]} m={M.zitan} position={[0, leaf + 0.045, 0.1]} />
+            </group>
+          ))}
+        </>
+      ) : (
+        <Box s={[w, 0.014, T]} m={style === "gallery" ? M.oak : M.brass} position={[0, 0.007, 0]} />
+      )}
       {mull > 0 && <Box s={[mull, leaf, 0.12]} m={casing} position={[0, leaf / 2, 0]} />}
       <Transom style={style} w={w} y0={leaf} y1={top} M={M} />
       {/* the soffit under the head, and the casings round the opening on both faces */}

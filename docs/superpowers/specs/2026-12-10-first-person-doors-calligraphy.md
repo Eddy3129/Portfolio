@@ -40,6 +40,18 @@ pairs and a mullion), a transom and casings on both faces. Four kinds:
 | museum ↔ front desk | oak, glazed nearly full height, tall bronze pulls |
 | street | bronze-framed glass, brass push bars (shown only from inside) |
 
+Each door is modelled to its real anatomy:
+
+- **隔扇** (Qing 六抹 form): two stiles (邊梃), six rails (抹頭); from the top a small panel (上縧環板), the lattice heart
+  (格心), the middle panel (中縧環板) at hand height, the carved skirt (裙板), a low panel (下縧環板), divided 上六下四
+  (six to four at the middle panel). No butt hinges: each leaf turns on pins of its hanging stile (門軸) held in a 連楹
+  board above and a 門枕 block below, and stands on a raised wooden threshold (門檻). Bronze angle plates (面葉) over
+  the joints round the middle panel, a 看葉 with a ring pull (門鈕) on the meeting stile.
+- **Cinema**: hung on three butt hinges, a deep brass kick plate, push plates, a round vision panel, an overhead closer
+  on the auditorium face.
+- **Gallery and street**: on floor springs (a cover plate in the floor, a pivot at the head), no visible hinges; a
+  flush threshold.
+
 A door opens while the camera is walking and within reach of it, swinging away from the walker (quick off the
 latch, slowing to the stop), and falls shut once they are past, with procedural latch and thump sounds.
 
