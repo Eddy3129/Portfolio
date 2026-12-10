@@ -1,6 +1,7 @@
 import { Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/layout/Navbar";
+import SoundScape from "../components/layout/SoundScape";
 import Centre from "../components/centre/Centre";
 import { getProjects } from "@/lib/actions";
 import { Analytics } from '@vercel/analytics/next';
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }) {
       <body className="antialiased text-[#e0e0e0]">
         <Centre projects={projects} />
         <Navbar />
+        <SoundScape />
         <main className="relative z-10 min-h-screen">{children}</main>
         <Analytics />
         <SpeedInsights />

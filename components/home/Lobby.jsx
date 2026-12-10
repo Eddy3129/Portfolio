@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ROOMS } from "@/lib/centre/world";
 import { setCentre, useCentre } from "@/lib/centre/store";
-import { SFX } from "@/lib/sfx";
 
 const ORDER = ["cinema", "museum", "studio", "desk"];
 
@@ -33,10 +32,7 @@ export default function Lobby() {
               href={r.route}
               className="lobby-door"
               data-on={hover === k ? "" : undefined}
-              onPointerEnter={() => {
-                setCentre({ hoverRoom: k });
-                SFX.play("tick");
-              }}
+              onPointerEnter={() => setCentre({ hoverRoom: k })}
               onPointerLeave={() => setCentre({ hoverRoom: null })}
               onFocus={() => setCentre({ hoverRoom: k })}
               onBlur={() => setCentre({ hoverRoom: null })}

@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore, ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ListIcon, XIcon } from "../PhosphorIcons";
+import { ListIcon, XIcon, SpeakerHighIcon, SpeakerSlashIcon } from "../PhosphorIcons";
 import { SFX } from "@/lib/sfx";
 
 // Each page is a room in the building; the label says which.
@@ -29,7 +29,10 @@ function SoundToggle() {
       aria-label={on ? "Turn sound off" : "Turn sound on"}
       onClick={() => SFX.setOn(!SFX.on)}
     >
-      <span aria-hidden="true">{on ? "♪" : "♪̸"}</span> {on ? "Sound on" : "Sound off"}
+      {on ? <SpeakerHighIcon size={15} weight="duotone" aria-hidden="true" /> : <SpeakerSlashIcon size={15} aria-hidden="true" />}
+      <span>{on ? "Sound on" : "Sound off"}</span>
+      {/* a level meter that breathes while the room is playing */}
+      <span className="nav-sound-meter" aria-hidden="true"><i /><i /><i /></span>
     </button>
   );
 }

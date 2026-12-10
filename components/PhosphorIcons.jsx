@@ -18,5 +18,22 @@ export {
   ListIcon,
   XIcon,
   LinkIcon,
-  InfoIcon
+  InfoIcon,
+  SpeakerHighIcon,
+  SpeakerSlashIcon,
+  ArrowRightIcon,
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  CopyIcon,
+  CheckIcon,
+  FilmSlateIcon,
+  CubeIcon,
+  BookOpenTextIcon,
+  PenNibIcon,
+  CornersOutIcon,
+  CornersInIcon,
+  HandGrabbingIcon,
+  ImagesIcon,
+  SignOutIcon,
+  KeyboardIcon
 } from "@phosphor-icons/react";
