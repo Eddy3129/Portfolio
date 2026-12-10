@@ -1697,10 +1697,17 @@ function silkTexture() {
     }
   });
 }
-function Lantern({ silk, light = 0, ...p }) {
+function Lantern({ silk, light = 0, cord, seed = 0, ...p }) {
+  const lamp = useRef();
+  // the candle inside: a flame's light wavers, a slow breathing under a quicker flutter, never quite repeating
+  useFrame(({ clock }) => {
+    if (!lamp.current) return;
+    const t = clock.elapsedTime + seed * 7.3;
+    lamp.current.intensity = light * (0.9 + Math.sin(t * 1.7) * 0.035 + Math.sin(t * 5.3 + 1) * 0.025 + Math.sin(t * 11.9 + 2) * 0.015);
+  });
   return (
     <group {...p}>
-      <Rod a={[0, 0.3, 0]} b={[0, BEAM_Y - p.position[1], 0]} r={0.006} m={M.ink} seg={5} />
+      <Rod a={[0, 0.3, 0]} b={[0, cord ?? BEAM_Y - p.position[1], 0]} r={0.006} m={M.ink} seg={5} />
       <Cyl r={0.025} h={0.06} m={M.gold} position-y={0.29} />
       <Cyl r={0.24} r2={0.27} h={0.07} seg={6} m={M.zitan} position-y={0.24} />
       <Cyl r={0.2} h={0.08} seg={6} m={M.zitan} position-y={0.3} />
@@ -1726,7 +1733,22 @@ function Lantern({ silk, light = 0, ...p }) {
       {/* under the finial, the long centre tassel hung from a knot (盤長結) */}
       <Box s={[0.05, 0.05, 0.012]} m={M.tassel} position-y={-0.38} rotation-z={Math.PI / 4} />
       <Cyl r={0.006} r2={0.024} h={0.34} seg={8} m={M.tassel} position-y={-0.6} />
-      {light > 0 && <pointLight intensity={light} distance={10} color="#ffcf94" position-y={-0.05} />}
+      {light > 0 && <pointLight ref={lamp} intensity={light} distance={10} color="#ffcf94" position-y={-0.05} />}
+    </group>
+  );
+}
+// A lantern hung from the beam on its cord is a pendulum (about a metre: a two-second swing). The room's air keeps
+// it moving a very little, each one on its own phase, so the light it throws drifts.
+function Hanging({ x, y, z, ...p }) {
+  const pivot = useRef();
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime, k = x * 1.37;
+    pivot.current.rotation.z = Math.sin(t * Math.PI + k) * 0.014 + Math.sin(t * 0.37 + k) * 0.008;
+    pivot.current.rotation.x = Math.sin(t * Math.PI * 0.97 + k * 2) * 0.009;
+  });
+  return (
+    <group ref={pivot} position={[x, BEAM_Y, z]}>
+      <Lantern {...p} cord={BEAM_Y - y} seed={x} position={[0, y - BEAM_Y, 0]} />
     </group>
   );
 }
@@ -1737,9 +1759,9 @@ function Lanterns() {
     <group>
       {/* a pair over the hall, one by the window; all from the one beam */}
       <Box s={[RX - WX, 0.14, 0.16]} m={M.zitan} position={[(WX + RX) / 2, BEAM_Y, LANTERN_Z]} />
-      <Lantern silk={silk} light={6} position={[HX - 2.3, 3.3, LANTERN_Z]} />
-      <Lantern silk={silk} light={6} position={[HX + 2.3, 3.3, LANTERN_Z]} />
-      <Lantern silk={silk} light={6} position={[-6.6, 3.45, LANTERN_Z]} />
+      <Hanging silk={silk} light={6} x={HX - 2.3} y={3.3} z={LANTERN_Z} />
+      <Hanging silk={silk} light={6} x={HX + 2.3} y={3.3} z={LANTERN_Z} />
+      <Hanging silk={silk} light={6} x={-6.6} y={3.45} z={LANTERN_Z} />
       {/* the standing lantern by the curio shelf: a square silk shade on a post with crossed feet */}
       <group position={[-20.35, 0, -1.3]}>
         {[0, Math.PI / 2].map((r) => <Box key={r} s={[0.5, 0.05, 0.06]} m={M.zitan} position-y={0.03} rotation-y={r} />)}
