@@ -1399,6 +1399,10 @@ canvas {
 @media (hover: none) {
   .cin-arrow { opacity: 0.85; }
 }
+/* on a phone the screen is too narrow for arrows beside the title card, and the transport has the same keys */
+@media (hover: none) and (max-width: 600px) {
+  .cin-arrow { display: none; }
+}
 
 /* --- MUSEUM (projects): the works stand in the 3D hall; the page adds a heading and a slim bar --- */
 .hall {
