@@ -368,6 +368,50 @@ canvas {
   color: var(--ink);
 }
 
+/* the mobile menu: the building's directory */
+.nav-sheet {
+  position: absolute;
+  top: 80px;
+  left: 0;
+  width: 100%;
+  padding: 14px 16px 20px;
+  /* opaque: a backdrop blur nested in the nav's own can only blur the nav, so the page would show through */
+  background: #0b0908;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+  animation: sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sheet-in { from { opacity: 0; transform: translateY(-8px); } }
+.nav-sheet ul { display: grid; gap: 8px; margin-bottom: 14px; }
+.nav-sheet-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.2s, background 0.2s;
+}
+.nav-sheet-link:active { background: rgba(255, 200, 120, 0.06); }
+.nav-sheet-link[aria-current="page"] { border-color: color-mix(in srgb, var(--lamp) 55%, transparent); background: rgba(255, 200, 120, 0.05); }
+.nav-sheet-sign {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--lamp);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lamp) 35%, transparent);
+  flex: none;
+}
+.nav-sheet-text { display: grid; flex: 1; }
+.nav-sheet-room { font: 500 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--lamp); }
+.nav-sheet-page { font: 600 18px var(--font-sans); color: var(--ink); }
+.nav-sheet-go { color: var(--ink-3, #8a8178); }
+.nav-sheet-link[aria-current="page"] .nav-sheet-go { color: var(--lamp); }
+@media (prefers-reduced-motion: reduce) { .nav-sheet { animation: none; } }
+
 /* --- LOBBY (home) --- */
 .lobby {
   position: relative;

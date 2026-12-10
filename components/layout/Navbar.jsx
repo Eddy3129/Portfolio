@@ -3,15 +3,15 @@
 import { useState, useSyncExternalStore, ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ListIcon, XIcon, SpeakerHighIcon, SpeakerSlashIcon } from "../PhosphorIcons";
+import { ListIcon, XIcon, SpeakerHighIcon, SpeakerSlashIcon, FilmSlateIcon, CubeIcon, BookOpenTextIcon, PenNibIcon, ArrowRightIcon } from "../PhosphorIcons";
 import { SFX } from "@/lib/sfx";
 
 // Each page is a room in the building; the label says which.
 const NAV_LINKS = [
-  { name: "Experience", room: "Cinema", href: "/experience", colorClass: "text-[var(--lamp)]" },
-  { name: "Projects", room: "Museum", href: "/projects", colorClass: "text-[var(--lamp)]" },
-  { name: "About", room: "Studio", href: "/about", colorClass: "text-[var(--lamp)]" },
-  { name: "Contact", room: "Front desk", href: "/contact", colorClass: "text-[var(--lamp)]" },
+  { name: "Experience", room: "Cinema", href: "/experience", colorClass: "text-[var(--lamp)]", Sign: FilmSlateIcon },
+  { name: "Projects", room: "Museum", href: "/projects", colorClass: "text-[var(--lamp)]", Sign: CubeIcon },
+  { name: "About", room: "Studio", href: "/about", colorClass: "text-[var(--lamp)]", Sign: BookOpenTextIcon },
+  { name: "Contact", room: "Front desk", href: "/contact", colorClass: "text-[var(--lamp)]", Sign: PenNibIcon },
 ];
 
 const onSfx = (fn) => {
@@ -100,22 +100,24 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Menu Overlay */}
+      {/* Mobile Menu Overlay: the building's directory, a plate for each room, and the sound switch */}
       {isMobileMenuOpen && (
-        <div className="md:hidden absolute top-20 left-0 w-full bg-black/95 border-b border-white/10 backdrop-blur-xl p-6 flex flex-col gap-6 shadow-2xl">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.name}
-              href={link.href}
-              className={`font-mono text-lg ${getLinkStyle(
-                link.href,
-                link.colorClass
-              )}`}
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              {link.name}
-            </Link>
-          ))}
+        <div className="md:hidden nav-sheet">
+          <ul>
+            {NAV_LINKS.map((link) => (
+              <li key={link.name}>
+                <Link href={link.href} className="nav-sheet-link" aria-current={pathname === link.href ? "page" : undefined} onClick={() => setIsMobileMenuOpen(false)}>
+                  <span className="nav-sheet-sign" aria-hidden="true"><link.Sign size={18} weight="duotone" /></span>
+                  <span className="nav-sheet-text">
+                    <span className="nav-sheet-room">{link.room}</span>
+                    <span className="nav-sheet-page">{link.name}</span>
+                  </span>
+                  <ArrowRightIcon className="nav-sheet-go" size={16} weight="bold" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <SoundToggle />
         </div>
       )}
     </nav>
