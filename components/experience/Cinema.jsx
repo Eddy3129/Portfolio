@@ -243,6 +243,8 @@ export default function Cinema({ experiences = [] }) {
       if (notes !== null || e.target.closest?.("input, textarea, [contenteditable]")) return;
       if (e.key === "ArrowLeft") { SFX.play("tick"); go(scene - 1); }
       if (e.key === "ArrowRight") { SFX.play("tick"); go(scene + 1); }
+      // Space plays and pauses, unless a button has focus (Space presses it)
+      if (e.key === " " && !e.target.closest?.("button, a")) { e.preventDefault(); SFX.play("tick"); setPlaying((p) => !p); }
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
