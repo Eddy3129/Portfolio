@@ -253,6 +253,10 @@ function Room() {
     [(9.5 + RX) / 2, WZ + 0.002, RX - 9.5, 0],
     [WX + 0.002, (WZ - 4) / 2, -4 - WZ, Math.PI / 2],
     [WX + 0.002, (-0.5 + FZ) / 2, FZ + 0.5, Math.PI / 2],
+    // the street wall either side of the entrance, and the right-hand wall: sills from the overview, walls inside
+    [(WX + 6) / 2, FZ - 0.002, 6 - WX, Math.PI],
+    [(12 + RX) / 2, FZ - 0.002, RX - 12, Math.PI],
+    [RX - 0.002, (WZ + FZ) / 2, FZ - WZ, -Math.PI / 2],
   ];
   return (
     <group>
@@ -482,10 +486,54 @@ function WritingTable() {
   );
 }
 
+// The ceiling, seen only from inside: plaster in shallow coffers between cased beams, a stepped cornice round the
+// walls, and a plaster rose over each of the three pendants above the counter.
+const CEIL_Y = 4.6;
+function Ceiling() {
+  const g = useRef();
+  const map = useMemo(() => {
+    const t = plaster();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(4, 3);
+    return t;
+  }, []);
+  const mats = useMemo(() => ({ plaster: new THREE.MeshStandardMaterial({ map, color: "#e9e1d2", roughness: 0.95 }), trim: S("#d9cfbd", 0.85) }), [map]);
+  useFrame(({ camera }) => {
+    g.current.visible = camera.position.y < CEIL_Y - 0.02;
+  });
+  const W = RX - WX, D = FZ - WZ, cx = (WX + RX) / 2, cz = (WZ + FZ) / 2;
+  return (
+    <group ref={g}>
+      <mesh material={mats.plaster} position={[cx, CEIL_Y, cz]} rotation-x={Math.PI / 2}>
+        <planeGeometry args={[W, D]} />
+      </mesh>
+      {/* the beams: three across, two along, cased in plaster */}
+      {[-1, 0, 1].map((k) => <Box key={"x" + k} s={[0.34, 0.3, D]} m={mats.trim} position={[cx + (k * W) / 4, CEIL_Y - 0.15, cz]} />)}
+      {[-1, 1].map((k) => <Box key={"z" + k} s={[W, 0.3, 0.34]} m={mats.trim} position={[cx, CEIL_Y - 0.15, cz + (k * D) / 6]} />)}
+      {/* the cornice: two steps */}
+      {[[0.22, 0.12], [0.12, 0.26]].map(([d, h], i) => (
+        <group key={i}>
+          <Box s={[W, h, d]} m={mats.trim} position={[cx, CEIL_Y - h / 2, WZ + d / 2]} />
+          <Box s={[W, h, d]} m={mats.trim} position={[cx, CEIL_Y - h / 2, FZ - d / 2]} />
+          <Box s={[d, h, D]} m={mats.trim} position={[WX + d / 2, CEIL_Y - h / 2, cz]} />
+          <Box s={[d, h, D]} m={mats.trim} position={[RX - d / 2, CEIL_Y - h / 2, cz]} />
+        </group>
+      ))}
+      {[-2, 0, 2].map((dx) => (
+        <group key={dx} position={[C.x + dx, CEIL_Y, C.z]}>
+          <mesh material={mats.trim} position-y={-0.02}><cylinderGeometry args={[0.32, 0.36, 0.04, 32]} /></mesh>
+          <mesh material={mats.trim} position-y={-0.05}><cylinderGeometry args={[0.18, 0.24, 0.04, 32]} /></mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export default function Desk({ active = false, reduced = false }) {
   return (
     <group>
       <Room />
+      <Ceiling />
       <Reception />
       <WritingTable />
       <Typewriter active={active} reduced={reduced} />

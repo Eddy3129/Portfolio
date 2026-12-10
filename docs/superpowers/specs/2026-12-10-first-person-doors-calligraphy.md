@@ -1,0 +1,60 @@
+# First person, doors and calligraphy — refinement pass
+
+Date: 2026-12-10 · Builds on `2026-12-08-immersive-centre-design.md`
+
+## Intent
+
+Make the building feel like a place you stand in, not a model you look down on: eye-level views, real doors that
+open as you walk through them, rooms closed in by full-height walls and ceilings, and calligraphy in the study that
+reads as brush and ink rather than a system font.
+
+## First person
+
+- **Walls close round the camera.** The shell's partitions and street walls rise from their cutaway heights (4.6 m
+  partitions, 1.1 m street sills) to full height as the camera comes down into a room, and sink as it lifts away. The
+  rise follows the camera's height (`ENCLOSED.v` in `Shell.jsx`: 0 above 15 m, 1 below 9 m), so the lobby overview
+  is unchanged and every flight between them is continuous. Lintels close every doorway over its doors.
+- **Ceilings** appear whenever the camera is below them: the study's 井口天花 (zitan joists, coffers painted with a
+  lotus roundel), the front desk's plaster coffers, cornice and ceiling roses, the cinema's acoustic tiles with
+  downlights. The museum already had its vaults.
+- **Walking between rooms.** Moving from one room to a neighbour joined on foot (front desk ↔ study, front desk ↔
+  museum, and study ↔ museum through the front desk) is a walk at eye height (1.65 m) along a Catmull-Rom path:
+  up to each door, through it, a stride beyond, round obstacles by per-door waypoints (`via`), to the destination's
+  shot. The view looks ahead along the path and turns onto the destination in the last stretch; footsteps fall
+  every 0.78 m with a slight head bob. Walks take 1.6–3.6 s. The cinema is entered at your seat: its two doors open
+  onto the stadium rake, so moves into and out of it (and from the lobby) still lift over the walls.
+- **Looking around.** Standing in any room, the view turns a little toward the pointer (±4° yaw, ±2° pitch), as the
+  cinema seat already did. Not while reading the desk scroll (its text is pinned flat to the view) or seated at the
+  typewriter.
+- `prefers-reduced-motion` keeps every move an instant cut and the head still.
+
+## Doors
+
+`Doors.jsx`, placed from `DOORS` in `lib/centre/world.js`. Each doorway has a pair of hinged leaves (the street two
+pairs and a mullion), a transom and casings on both faces. Four kinds:
+
+| Doorway | Kind |
+|---|---|
+| study ↔ cinema, study ↔ front desk | 隔扇: zitan frame, a fine lattice with a cartouche backed by glowing paper, a carved apron and skirt panel, bronze ring pulls |
+| cinema ↔ museum | padded oxblood leather, buttoned with brass studs, brass edging, porthole and push plates |
+| museum ↔ front desk | oak, glazed nearly full height, tall bronze pulls |
+| street | bronze-framed glass, brass push bars (shown only from inside) |
+
+A door opens while the camera is walking and within reach of it, swinging away from the walker (quick off the
+latch, slowing to the stop), and falls shut once they are past, with procedural latch and thump sounds.
+
+## Calligraphy
+
+- The study's characters were drawn with macOS-only fonts (Xingkai, Kaiti); elsewhere they fell back to a plain
+  sans. Two subset fonts are now bundled (`public/fonts`, SIL OFL): **Yuji Boku** (a wet brush) for the plaque, the
+  couplet, the scroll frontispieces and signatures, and **LXGW WenKai TC** (regular script) for small text, seals and
+  any character the brush lacks. `scripts/subset-brush-fonts.mjs` rebuilds the subsets from the characters used.
+  The study suspends (its own `Suspense`) until they load, so no texture paints with the wrong face.
+- `brushChar` now writes each character as ink on rice paper: uneven tone (paler watery pools, darker wet ones, the
+  paper's fibres through the stroke), dry-brush 飛白 as split bristle tracks, ink bleed 洇 as a soft halo, and a
+  slight turn and size change per character. The plaque runs from wet to dry across its four characters, as one
+  loading of the brush would; gold on the couplet barely bleeds.
+
+## Diagnostics
+
+`?cam=x,y,z,tx,ty,tz[,fov]` pins the camera; `?slow=N` plays camera moves N times slower.

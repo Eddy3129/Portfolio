@@ -6,7 +6,7 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { EffectComposer, Bloom, Vignette, Noise } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
-import { shotFor, surfaceFor, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
+import { shotFor, surfaceFor, ROOM_OF_ROUTE, SEAT_PITCH, walkRoute, walkPoints } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { blinkAt } from "@/lib/centre/projector-model";
@@ -18,8 +18,20 @@ import Desk from "./rooms/Desk";
 
 RectAreaLightUniformsLib.init();
 
+// ?cam=x,y,z,tx,ty,tz[,fov] pins the camera to a pose (a diagnostic, for looking closely at one thing)
+const CAM = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("cam")?.split(",").map(Number);
+// ?slow=N plays the camera's moves N times slower (a diagnostic, for looking at a walk frame by frame)
+const SLOW = (typeof location !== "undefined" && Number(new URLSearchParams(location.search).get("slow"))) || 1;
+const pinned = (shot) => (CAM?.length >= 6 ? { position: CAM.slice(0, 3), target: CAM.slice(3, 6), fov: CAM[6] || 50 } : shot);
+
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+// a walk sets off and slows to a stop more gently than a flight, and keeps an even pace between
+// (a steady acceleration over the first 18%, an even speed, the same deceleration over the last 18%)
+const walkEase = (t) => Math.min(1, Math.max(0, (t < 0.18 ? (t * t) / 0.36 : t > 0.82 ? 0.91 - ((1 - t) * (1 - t)) / 0.36 : t - 0.09) / 0.91));
+const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const v3 = (a) => new THREE.Vector3(...a);
+const UP = new THREE.Vector3(0, 1, 0);
+const STRIDE = 0.78; // metres a step: the walk's footfalls and the slight rise and fall of the head go by it
 
 // A CSS matrix3d that maps a w×h box onto a quad (top-left, top-right, bottom-right, bottom-left),
 // the square-to-quad projective map (Heckbert), so HTML can sit on a surface seen in perspective.
@@ -52,16 +64,18 @@ function CameraRig({ pathname, reduced }) {
   const orbit = useRef({ on: false, look: new THREE.Vector3(), off: new THREE.Vector3(), yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
   // head: in the cinema the visitor can look around from the seat (mouse) or turn to the booth
   const head = useRef({ yaw: 0, pitch: 0, mx: 0, my: 0 });
+  // gaze: standing anywhere else, the head turns a little toward the pointer, as a visitor's eyes would
+  const gaze = useRef({ yaw: 0, pitch: 0 });
 
   useEffect(() => {
     const camera = get().camera;
     const aspect = size.width / size.height;
-    const shot = shotFor(pathname, aspect, exhibit, inspect, studio, desk);
+    const shot = pinned(shotFor(pathname, aspect, exhibit, inspect, studio, desk));
     const to = { p: v3(shot.position), t: v3(shot.target), fov: shot.fov };
     Object.assign(orbit.current, { on: !!shot.orbit, yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 });
     orbit.current.look.copy(to.t);
     orbit.current.off.subVectors(to.p, to.t);
-    const sameRoom = lastRoom.current === ROOM_OF_ROUTE[pathname];
+    const prevRoom = lastRoom.current, sameRoom = prevRoom === ROOM_OF_ROUTE[pathname];
     lastRoom.current = ROOM_OF_ROUTE[pathname];
     if (first.current || reduced) {
       first.current = false;
@@ -76,12 +90,25 @@ function CameraRig({ pathname, reduced }) {
     }
     const from = { p: camera.position.clone(), t: look.current.clone(), fov: camera.fov };
     const dist = from.p.distanceTo(to.p);
-    const mid = from.p.clone().lerp(to.p, 0.5);
-    // between rooms the camera arcs over the cut walls; within a room it dollies level, like walking
-    mid.y = Math.max(from.p.y, to.p.y) + (sameRoom ? 0 : dist * 0.22);
-    flight.current = { from, to, mid, t: 0, dur: sameRoom ? Math.min(1.3, 0.7 + dist / 12) : Math.min(1.8, Math.max(1.1, 0.9 + dist / 45)) };
-    setCentre({ arrived: false, screenRect: null, look: "screen" });
+    gaze.current = { yaw: 0, pitch: 0 };
     head.current = { ...head.current, yaw: 0, pitch: 0 };
+    // standing in one room and going to the next one along: walk there at eye height, through the doors
+    const steps = sameRoom || from.p.y > 6 ? null : walkRoute(prevRoom, ROOM_OF_ROUTE[pathname]);
+    if (steps) {
+      const path = new THREE.CatmullRomCurve3(walkPoints(from.p.toArray(), shot.position, steps).map(v3), false, "centripetal");
+      const len = path.getLength();
+      flight.current = { from, to, path, len, t: 0, walked: 0, dur: Math.min(3.6, Math.max(1.6, 0.8 + len / 8)) };
+      setCentre({ arrived: false, walking: true, screenRect: null, look: "screen" });
+      SFX.play("whoosh", { dur: flight.current.dur, peak: 0.02 });
+      return;
+    }
+    const mid = from.p.clone().lerp(to.p, 0.5);
+    // between rooms not joined on foot the camera lifts over the walls (they sink as it rises, and close round it
+    // again as it comes down); within a room it dollies level, like walking
+    mid.y = Math.max(from.p.y, to.p.y) + (sameRoom ? 0 : dist * 0.22);
+    if (!sameRoom) mid.y = Math.max(mid.y, 17);
+    flight.current = { from, to, mid, t: 0, dur: sameRoom ? Math.min(1.3, 0.7 + dist / 12) : Math.min(1.8, Math.max(1.1, 0.9 + dist / 45)) };
+    setCentre({ arrived: false, walking: false, screenRect: null, look: "screen" });
     if (dist > 0.5) SFX.play("whoosh", { dur: flight.current.dur, peak: sameRoom ? 0.03 : 0.06 });
     if (sameRoom && dist > 0.5) for (let i = 0; i < Math.round(flight.current.dur / 0.42); i++) setTimeout(() => SFX.play("step"), 80 + i * 420);
     // the route and the museum's case drive flights; size changes are handled below
@@ -153,7 +180,7 @@ function CameraRig({ pathname, reduced }) {
   useEffect(() => {
     if (flight.current) return;
     const camera = get().camera;
-    const shot = shotFor(pathname, size.width / size.height, getCentre().exhibit, getCentre().inspect, getCentre().studio, getCentre().desk);
+    const shot = pinned(shotFor(pathname, size.width / size.height, getCentre().exhibit, getCentre().inspect, getCentre().studio, getCentre().desk));
     camera.position.set(...shot.position);
     look.current.set(...shot.target);
     camera.fov = shot.fov;
@@ -173,12 +200,40 @@ function CameraRig({ pathname, reduced }) {
   const quadEl = useRef(null);
   const tmp = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector3()), []);
   const dir = useMemo(() => new THREE.Vector3(), []);
+  const side = useMemo(() => new THREE.Vector3(), []);
+  const ahead = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame((state, dt) => {
-    const camera = state.camera;
+  useFrame((state, delta) => {
+    const camera = state.camera, dt = Math.min(delta, 0.1) / SLOW;
     const f = flight.current;
     const inCinema = ROOM_OF_ROUTE[pathname] === "cinema";
-    if (f) {
+    if (f?.path) {
+      // walking: along the path at an even pace, looking ahead along it (a little down, as one does walking), and
+      // in the last stretch turning onto the destination's view; the head rises and falls a little with each step
+      f.t = Math.min(1, f.t + dt / f.dur);
+      const u = walkEase(f.t), at = f.path.getPointAt(u);
+      const walked = u * f.len, bob = Math.sin((walked / STRIDE) * Math.PI) ** 2 * 0.022 * smooth(Math.min(f.t, 1 - f.t) * 6);
+      if (Math.floor(walked / STRIDE) > Math.floor(f.walked / STRIDE)) SFX.play("step");
+      f.walked = walked;
+      camera.position.set(at.x, at.y + (reduced ? 0 : bob), at.z);
+      f.path.getPointAt(Math.min(1, u + 2.2 / f.len), ahead);
+      dir.subVectors(ahead, at);
+      dir.setY(0);
+      if (dir.lengthSq() < 1e-6) dir.subVectors(f.to.t, at);
+      dir.normalize().multiplyScalar(4);
+      ahead.set(at.x + dir.x, at.y - 0.35, at.z + dir.z);
+      look.current.lerpVectors(f.from.t, ahead, smooth(f.t / 0.2)).lerp(f.to.t, smooth((f.t - 0.6) / 0.4));
+      camera.fov = f.from.fov + (f.to.fov - f.from.fov) * smooth((f.t - 0.55) / 0.45);
+      camera.lookAt(look.current);
+      camera.updateProjectionMatrix();
+      if (f.t >= 1) {
+        flight.current = null;
+        camera.position.copy(f.to.p);
+        look.current.copy(f.to.t);
+        camera.lookAt(look.current);
+        setCentre({ arrived: true, walking: false });
+      }
+    } else if (f) {
       f.t = Math.min(1, f.t + dt / f.dur);
       const e = ease(f.t), u = 1 - e;
       // quadratic Bézier through the raised midpoint
@@ -218,6 +273,21 @@ function CameraRig({ pathname, reduced }) {
       const pt = pitch + (back ? 0 : SEAT_PITCH);
       dir.set(-Math.sin(yaw) * Math.cos(pt), Math.sin(pt), -Math.cos(yaw) * Math.cos(pt));
       camera.lookAt(camera.position.x + dir.x, camera.position.y + dir.y, camera.position.z + dir.z);
+    } else if (!reduced) {
+      // standing: the gaze turns a little toward the pointer, round the shot's own line of sight. Not while
+      // reading the desk scroll (its words are pinned flat to the view) or seated at the typewriter
+      const c = getCentre(), room = ROOM_OF_ROUTE[pathname];
+      const still = (room === "studio" && c.studio === "story") || (room === "desk" && c.desk !== "lobby");
+      const reach = still ? 0 : room ? 1 : 0.4, { mx, my } = head.current, g = gaze.current;
+      const k = 1 - Math.exp(-dt / 0.5);
+      g.yaw += (-mx * 0.075 * reach - g.yaw) * k;
+      g.pitch += (-my * 0.04 * reach - g.pitch) * k;
+      if (Math.abs(g.yaw) > 1e-4 || Math.abs(g.pitch) > 1e-4 || reach) {
+        dir.subVectors(look.current, camera.position).normalize().applyAxisAngle(UP, g.yaw);
+        side.crossVectors(dir, UP).normalize();
+        dir.applyAxisAngle(side, g.pitch);
+        camera.lookAt(camera.position.x + dir.x, camera.position.y + dir.y, camera.position.z + dir.z);
+      }
     }
 
     // the projected page: warp the HTML onto the screen's four projected corners
@@ -319,7 +389,10 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           <Shell pathname={pathname} />
           <Cinema active={ROOM_OF_ROUTE[pathname] === "cinema"} />
           <Museum active={ROOM_OF_ROUTE[pathname] === "museum"} projects={collection} />
-          <Studio />
+          {/* the study waits for its calligraphy fonts on its own, so the rest of the building isn't held back */}
+          <Suspense fallback={null}>
+            <Studio />
+          </Suspense>
           <Desk active={ROOM_OF_ROUTE[pathname] === "desk"} reduced={reduced} />
           <CameraRig pathname={pathname} reduced={reduced} />
           {fx && <EffectComposer multisampling={4}>

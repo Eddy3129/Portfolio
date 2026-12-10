@@ -10,13 +10,14 @@
 // wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere carries the spoken languages; the
 // folding screen, the notes from Copenhagen. The desk, the shelf and the sphere take the visitor's click. Every word
 // on a tablet, flag or slip comes from aboutData; the tea follows the Chaozhou standard's fourteen steps.
-import { useMemo, useRef } from "react";
+import { use, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ROOMS, STUDIO, DESK_SCROLL } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { aboutData } from "@/components/about/aboutData";
+import { BRUSH, KAI, calligraphyFonts } from "@/lib/centre/fonts";
 
 const R = ROOMS.studio;
 const WX = R.x0 + 0.175; // inner face of the left wall
@@ -188,8 +189,6 @@ const GLOW = typeof document === "undefined" ? null : paint(256, 256, (g, w) => 
 });
 const SANS = "ui-sans-serif, system-ui, -apple-system, Helvetica, Arial, sans-serif";
 const SERIF = "Baskerville, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
-const BRUSH = '"Xingkai TC", "Xingkai SC", "STXingkai", "Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", serif'; // running script
-const KAI = '"Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", "Songti TC", "Songti SC", serif';
 // write text no wider than maxW, shrinking the type until it fits
 function fitText(g, text, x, y, maxW, size, weight = 600, family = SANS) {
   let s = size;
@@ -281,11 +280,14 @@ function seal(g, x, y, w, h, chars, white = true) {
   g.restore();
 }
 
-// one character, boldly brushed: the glyph filled and then stroked again in the same ink with a fat round pen (about
-// a tenth of the type size, so every stroke is several times the font's own weight), then a few dry-brush streaks
-// (飛白) scraped out where the brush ran short of ink
-function brushChar(g, ch, x, y, fs, ink, seed, weight = 0.11, dry = 1) {
-  const s = Math.ceil(fs * 1.45), c = document.createElement("canvas");
+// one character written with a loaded brush, as it sits in rice paper: the glyph (a real brush face) laid down in
+// ink that is never flat (wetter, paler ink pooled where the brush paused, the paper's fibres showing through the
+// body of a stroke), the dry-brush streaks (飛白) where the bristles ran short and split into tracks, and the ink's
+// bleed (洇) into the paper round every edge. Each character is set a little off the line and a touch turned, as a
+// hand writes. bleed is for ink on absorbent paper (gold paint on sized paper hardly spreads); weight thickens a
+// face that is too light with a round pen, as a fraction of the size
+function brushChar(g, ch, x, y, fs, ink, seed, { weight = 0, dry = 1, bleed = 1, wobble = 1 } = {}) {
+  const s = Math.ceil(fs * 1.5), c = document.createElement("canvas");
   c.width = c.height = s;
   const k = c.getContext("2d");
   k.font = `${fs}px ${BRUSH}`;
@@ -293,24 +295,78 @@ function brushChar(g, ch, x, y, fs, ink, seed, weight = 0.11, dry = 1) {
   k.textBaseline = "middle";
   k.fillStyle = k.strokeStyle = ink;
   k.lineJoin = k.lineCap = "round";
-  k.lineWidth = fs * weight;
   k.fillText(ch, s / 2, s / 2);
-  k.strokeText(ch, s / 2, s / 2);
+  if (weight) {
+    k.lineWidth = fs * weight;
+    k.strokeText(ch, s / 2, s / 2);
+  }
+  // the ink's tone, painted only where there is ink: watery pools, then the paper's grain through the strokes
+  k.globalCompositeOperation = "source-atop";
+  for (let i = 0; i < 7; i++) {
+    const q = seed * 53 + i * 11, r = fs * (0.12 + rand(q) * 0.3), px = s * (0.2 + rand(q + 1) * 0.6), py = s * (0.2 + rand(q + 2) * 0.6);
+    const gr = k.createRadialGradient(px, py, 0, px, py, r);
+    const pale = rand(q + 3) > 0.35;
+    gr.addColorStop(0, pale ? `rgba(255,248,232,${0.06 + rand(q + 4) * 0.1})` : `rgba(0,0,0,${0.12 + rand(q + 4) * 0.15})`);
+    gr.addColorStop(1, "rgba(0,0,0,0)");
+    k.fillStyle = gr;
+    k.fillRect(px - r, py - r, 2 * r, 2 * r);
+  }
+  const grains = Math.min(5000, (s * s) / 90);
+  for (let i = 0; i < grains; i++) {
+    const q = seed * 7919 + i;
+    k.fillStyle = `rgba(255,246,226,${0.03 + rand(q) * 0.08})`;
+    k.fillRect(rand(q + 1) * s, rand(q + 2) * s, 1 + rand(q + 3) * fs * 0.03, 1 + rand(q + 4) * 1.5);
+  }
+  // 飛白: a few strokes break into bristle tracks, parallel hairlines scraped out along the brush's run
   k.globalCompositeOperation = "destination-out";
-  k.lineCap = "butt";
-  for (let i = 0; i < 7 * dry; i++) {
-    const q = seed * 31 + i * 7, a = -0.5 + (rand(q) - 0.5) * 0.5, cx = s * (0.22 + rand(q + 1) * 0.56), cy = s * (0.22 + rand(q + 2) * 0.56), L = fs * (0.12 + rand(q + 3) * 0.2);
-    for (let j = 0; j < 4; j++) {
-      k.globalAlpha = 0.25 + rand(q + j + 4) * 0.45;
-      k.lineWidth = 1 + rand(q + j + 9) * fs * 0.008;
-      const o = (j - 1.5) * fs * 0.014;
+  k.lineCap = "round";
+  const runs = Math.round(6 * dry);
+  for (let i = 0; i < runs; i++) {
+    const q = seed * 31 + i * 17;
+    // brushes run mostly across (rising slightly to the right) or down
+    const a = rand(q) > 0.4 ? -0.12 + (rand(q + 1) - 0.5) * 0.3 : Math.PI / 2 + (rand(q + 1) - 0.5) * 0.3;
+    const cx = s * (0.2 + rand(q + 2) * 0.6), cy = s * (0.2 + rand(q + 3) * 0.6), L = fs * (0.1 + rand(q + 4) * 0.22);
+    const width = fs * (0.03 + rand(q + 5) * 0.05), n = 5 + Math.floor(rand(q + 6) * 6);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    for (let j = 0; j < n; j++) {
+      const o = (j / (n - 1) - 0.5) * width, t0 = rand(q + j + 7) * 0.45, t1 = 0.55 + rand(q + j + 8) * 0.45;
+      k.globalAlpha = 0.35 + rand(q + j + 9) * 0.6;
+      k.lineWidth = 0.6 + rand(q + j + 10) * fs * 0.006;
       k.beginPath();
-      k.moveTo(cx - Math.cos(a) * L - Math.sin(a) * o, cy - Math.sin(a) * L + Math.cos(a) * o);
-      k.lineTo(cx + Math.cos(a) * L * (0.5 + rand(q + j)) - Math.sin(a) * o, cy + Math.sin(a) * L + Math.cos(a) * o);
+      k.moveTo(cx + ca * L * (t0 - 0.5) * 2 - sa * o, cy + sa * L * (t0 - 0.5) * 2 + ca * o);
+      k.lineTo(cx + ca * L * (t1 - 0.5) * 2 - sa * o, cy + sa * L * (t1 - 0.5) * 2 + ca * o);
       k.stroke();
     }
   }
-  g.drawImage(c, x - s / 2, y - s / 2);
+  k.globalAlpha = 1;
+  // the bleed: the character's own soft halo, drawn under it (a shadow cast from far off, so only the blur lands)
+  let halo = null;
+  if (bleed > 0) {
+    halo = document.createElement("canvas");
+    halo.width = halo.height = s;
+    const h = halo.getContext("2d");
+    h.shadowColor = ink;
+    h.shadowBlur = Math.max(2, fs * 0.022);
+    h.shadowOffsetX = s;
+    h.drawImage(c, -s, 0);
+  }
+  g.save();
+  g.translate(x, y);
+  g.rotate((rand(seed * 3 + 1) - 0.5) * 0.06 * wobble);
+  const sc = 1 + (rand(seed * 3 + 2) - 0.5) * 0.06 * wobble;
+  g.scale(sc, sc);
+  if (halo) {
+    g.globalAlpha = 0.45 * bleed;
+    g.drawImage(halo, -s / 2, -s / 2);
+    g.globalAlpha = 1;
+  }
+  g.drawImage(c, -s / 2, -s / 2);
+  g.restore();
+}
+
+// a column (or row) of small brushed characters: an inscription, a signature
+function brushLine(g, text, x, y, fs, step, ink, seed, vertical = true) {
+  [...text].forEach((c, i) => brushChar(g, c, vertical ? x : x + i * step, vertical ? y + i * step : y, fs, ink, seed + i, { dry: 0.3, bleed: 0.6 }));
 }
 
 // ---- the plaque: 大展宏圖 on old paper in a carved frame, read right to left, the traditional 圖 ----
@@ -325,16 +381,12 @@ function plaqueTexture() {
     vg.addColorStop(1, "rgba(120,80,30,0.22)");
     g.fillStyle = vg;
     g.fillRect(px, py, pw, ph);
-    // the pen's weight eases off as the character gets denser, so 圖 keeps its counters open
-    const fs = 430, step = 492, right = w - 250, weight = [0.13, 0.1, 0.1, 0.06];
-    ["大", "展", "宏", "圖"].forEach((c, i) => brushChar(g, c, right - step / 2 - i * step + (rand(i) - 0.5) * 20, h / 2 + 8 + (rand(i + 4) - 0.5) * 28, fs, "#120e0b", i + 1, weight[i]));
+    // big characters written in one breath: the first loaded brush is the wettest, the last runs driest
+    const fs = 480, step = 492, right = w - 250;
+    ["大", "展", "宏", "圖"].forEach((c, i) => brushChar(g, c, right - step / 2 - i * step + (rand(i) - 0.5) * 20, h / 2 + 8 + (rand(i + 4) - 0.5) * 28, fs, "#120e0b", i + 1, { weight: 0.018, dry: 0.6 + i * 0.35, bleed: 1.2 - i * 0.15 }));
     // the leisure seal opens the piece at the right; the date and the name seals close it at the left
     seal(g, w - 120, 150, 66, 124, "長樂", false);
-    g.fillStyle = "#1a1410";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = `58px ${BRUSH}`;
-    "丙午冬月林書".split("").forEach((c, i) => g.fillText(c, 140, 110 + i * 64));
+    brushLine(g, "丙午冬月林書", 140, 110, 58, 64, "#1a1410", 60);
     seal(g, 140, 540, 88, 88, "林印");
     seal(g, 140, 650, 70, 70, "宏", false);
   });
@@ -358,17 +410,13 @@ function coupletTexture(side) {
       g.save();
       g.shadowColor = "rgba(40,8,4,0.55)";
       g.shadowBlur = 6;
-      brushChar(g, c, w / 2 + (rand(i + side.length) - 0.5) * 8, py + 70 + step * (i + 0.5), fs, "#d9b35a", i + (side === "left" ? 20 : 0), 0.1, 0.6);
+      brushChar(g, c, w / 2 + (rand(i + side.length) - 0.5) * 8, py + 70 + step * (i + 0.5), fs, "#d9b35a", i + (side === "left" ? 20 : 0), { dry: 0.5, bleed: 0.15 });
       g.restore();
     });
-    g.fillStyle = "#d9b35a";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = `26px ${KAI}`;
     // the 上聯 names the lines' author at its head; the 下聯 is signed at its foot, with the name seals
-    if (side === "right") [..."林文忠公句"].forEach((c, i) => g.fillText(c, w - 36, py + 34 + i * 28));
+    if (side === "right") brushLine(g, "林文忠公句", w - 36, py + 34, 26, 28, "#d9b35a", 70);
     else {
-      [..."後學林書"].forEach((c, i) => g.fillText(c, 36, py + ph - 230 + i * 28));
+      brushLine(g, "後學林書", 36, py + ph - 230, 26, 28, "#d9b35a", 80);
       seal(g, 36, py + ph - 92, 34, 34, "林");
       seal(g, 36, py + ph - 50, 30, 30, "宏", false);
     }
@@ -599,9 +647,8 @@ function shanshui() {
     g.fillStyle = "#1c1612";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    [..."溪山清遠"].forEach((c, i) => brushChar(g, c, px + pw - 60, py + 90 + i * 74, 62, "#1c1612", 40 + i, 0.06, 0));
-    g.font = `34px ${KAI}`;
-    [..."丙午冬林宏寫"].forEach((c, i) => g.fillText(c, px + pw - 120, py + 80 + i * 40));
+    [..."溪山清遠"].forEach((c, i) => brushChar(g, c, px + pw - 60, py + 90 + i * 74, 62, "#1c1612", 40 + i, { dry: 0.2, bleed: 0.8 }));
+    brushLine(g, "丙午冬林宏寫", px + pw - 120, py + 80, 34, 40, "#1c1612", 90);
     seal(g, px + pw - 120, py + 340, 40, 40, "林");
     seal(g, px + pw - 120, py + 392, 36, 36, "宏", false);
     seal(g, px + 60, py + ph - 70, 58, 58, "雅玩");
@@ -780,10 +827,9 @@ function handScroll() {
     g.textAlign = "center";
     g.textBaseline = "middle";
     // the frontispiece, at the right: read first
+    brushChar(g, "方", w - 150, 215, 210, "#17120f", 101);
+    brushChar(g, "法", w - 150, 445, 210, "#17120f", 102, { dry: 1.4 });
     g.fillStyle = "#17120f";
-    g.font = `210px ${BRUSH}`;
-    g.fillText("方", w - 150, 215);
-    g.fillText("法", w - 150, 445);
     g.font = `600 30px ${SERIF}`;
     g.fillText("THE METHOD", w - 150, 600);
     seal(g, w - 46, 120, 40, 74, "如意", false);
@@ -796,12 +842,7 @@ function handScroll() {
       g.font = `600 46px ${KAI}`;
       g.fillText("一二三四五"[i], cx, 104);
       g.fillStyle = "#17120f";
-      g.save();
-      g.shadowColor = "rgba(20,14,10,0.35)";
-      g.shadowBlur = 4;
-      g.font = `290px ${BRUSH}`;
-      g.fillText(zh, cx, 300);
-      g.restore();
+      brushChar(g, zh, cx, 300, 290, "#17120f", 110 + i, { dry: 0.5 + (i % 3) * 0.4 });
       fitText(g, en, cx, 498, sw - 50, 54, 700, SERIF);
       g.fillStyle = "#4a3d30";
       g.font = `italic 400 34px ${SERIF}`;
@@ -859,10 +900,9 @@ function bioScroll() {
     g.textBaseline = "middle";
     // the frontispiece at the left, read first: 自述, "in his own words"
     const fx = (wrap + fw) / 2;
+    brushChar(g, "自", fx, h * 0.31, 190, "#17120f", 121);
+    brushChar(g, "述", fx, h * 0.57, 190, "#17120f", 122, { dry: 1.3 });
     g.fillStyle = "#17120f";
-    g.font = `190px ${BRUSH}`;
-    g.fillText("自", fx, h * 0.31);
-    g.fillText("述", fx, h * 0.57);
     g.font = `600 26px ${SERIF}`;
     g.fillText("EDDY LIM", fx, h - bt - 44);
     seal(g, wrap + sep + 30, bt + 66, 34, 64, "如意", false);
@@ -1388,7 +1428,7 @@ const WALLS = [
   [(-10.5 + RX) / 2, WZ + 0.002, RX + 10.5, 0, 4.42],
   [RX - 0.002, (WZ - 4) / 2, -4 - WZ, -Math.PI / 2, 4.42],
   [RX - 0.002, (-0.5 + FZ) / 2, FZ + 0.5, -Math.PI / 2, 4.42],
-  [(WX + RX) / 2, FZ - 0.002, RX - WX, Math.PI, 0.92],
+  [(WX + RX) / 2, FZ - 0.002, RX - WX, Math.PI, 4.42], // the street wall: a sill from the overview, full height inside
 ];
 // the frame of the wall panels: a dado rail and a frieze rail along each tall wall and stiles between them every
 // bay or so, a few millimetres proud, all one instanced mesh; the window, the curio shelf and the 中堂 kept clear of
@@ -1527,6 +1567,107 @@ function Room() {
       {[-4.03, -0.47].map((z) => <Box key={z} s={[0.42, 4.2, 0.08]} m={M.zitan} position={[R.x1, 2.1, z]} />)}
       <Box s={[0.42, 0.14, 3.62]} m={M.zitan} position={[R.x1, 4.13, -2.25]} />
 
+    </group>
+  );
+}
+
+// ---- the ceiling: a 井口天花, a grid of square coffers between zitan joists, each panel painted with a roundel
+// (團花) of a lotus in cinnabar, gold and malachite on a deep green ground. Seen only from inside: from the
+// overview, or anywhere above it, it isn't there.
+const CEIL_Y = 4.6, BAY = 1.1;
+function cofferTexture() {
+  return paint(512, 512, (g, w) => {
+    // the joists round the bay
+    g.fillStyle = "#2a120b";
+    g.fillRect(0, 0, w, w);
+    g.fillStyle = "#3e1d12";
+    g.fillRect(10, 10, w - 20, w - 20);
+    // the panel, with a gold fillet round it
+    const p = 52;
+    g.fillStyle = "#24403b";
+    g.fillRect(p, p, w - 2 * p, w - 2 * p);
+    g.strokeStyle = "#b08a45";
+    g.lineWidth = 5;
+    g.strokeRect(p + 10, p + 10, w - 2 * p - 20, w - 2 * p - 20);
+    // the corners: a quarter cloud in each
+    g.strokeStyle = "rgba(176,138,69,0.75)";
+    g.lineWidth = 4;
+    for (const [cx, cy] of [[p, p], [w - p, p], [w - p, w - p], [p, w - p]]) {
+      g.beginPath();
+      g.arc(cx, cy, 46, 0, Math.PI * 2);
+      g.stroke();
+      g.beginPath();
+      g.arc(cx, cy, 28, 0, Math.PI * 2);
+      g.stroke();
+    }
+    // the roundel: a ring of eight petals round a seed head, in a gold ring
+    const c = w / 2;
+    g.fillStyle = "#1d3330";
+    g.beginPath();
+    g.arc(c, c, 138, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#c39a4e";
+    g.lineWidth = 7;
+    g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.save();
+      g.translate(c, c);
+      g.rotate(a);
+      g.fillStyle = i % 2 ? "#a3332a" : "#b8452f";
+      g.beginPath();
+      g.moveTo(0, -30);
+      g.quadraticCurveTo(48, -70, 0, -122);
+      g.quadraticCurveTo(-48, -70, 0, -30);
+      g.fill();
+      g.strokeStyle = "#d8b36a";
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = "#3f8f7a";
+      g.beginPath();
+      g.ellipse(0, -76, 9, 24, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    g.fillStyle = "#d6ad5c";
+    g.beginPath();
+    g.arc(c, c, 30, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#7a4a1c";
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      g.beginPath();
+      g.arc(c + Math.cos(a) * 17, c + Math.sin(a) * 17, 4, 0, Math.PI * 2);
+      g.fill();
+    }
+    // age: soot from the lanterns, flaking paint
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = `rgba(${rand(i) > 0.6 ? "230,210,170" : "10,6,4"},${rand(i + 1) * 0.08})`;
+      g.fillRect(rand(i + 2) * w, rand(i + 3) * w, 1 + rand(i + 4) * 4, 1 + rand(i + 5) * 4);
+    }
+  }, [(RX - WX) / BAY, (FZ - WZ) / BAY]);
+}
+function Ceiling() {
+  const g = useRef();
+  const map = useMemo(() => cofferTexture(), []);
+  useFrame(({ camera }) => {
+    g.current.visible = camera.position.y < CEIL_Y - 0.02;
+  });
+  const W = RX - WX, D = FZ - WZ, nx = Math.round(W / 4.4);
+  return (
+    <group ref={g}>
+      <mesh position={[(WX + RX) / 2, CEIL_Y, (WZ + FZ) / 2]} rotation-x={Math.PI / 2}>
+        <planeGeometry args={[W, D]} />
+        <meshStandardMaterial map={map} roughness={0.8} />
+      </mesh>
+      {/* the main joists, deeper, across the room; a cornice board round the walls */}
+      {Array.from({ length: nx - 1 }, (_, i) => (
+        <Box key={i} s={[0.16, 0.2, D]} m={M.zitan} position={[WX + ((i + 1) * W) / nx, CEIL_Y - 0.1, (WZ + FZ) / 2]} />
+      ))}
+      <Box s={[W, 0.16, 0.12]} m={M.zitan} position={[(WX + RX) / 2, CEIL_Y - 0.08, WZ + 0.06]} />
+      <Box s={[W, 0.16, 0.12]} m={M.zitan} position={[(WX + RX) / 2, CEIL_Y - 0.08, FZ - 0.06]} />
+      <Box s={[0.12, 0.16, D]} m={M.zitan} position={[WX + 0.06, CEIL_Y - 0.08, (WZ + FZ) / 2]} />
+      <Box s={[0.12, 0.16, D]} m={M.zitan} position={[RX - 0.06, CEIL_Y - 0.08, (WZ + FZ) / 2]} />
     </group>
   );
 }
@@ -2760,9 +2901,7 @@ function screenPanel(i) {
     g.fillStyle = "#3a2e26";
     s.lines.forEach((t, k) => fitText(g, t, w / 2, sy + 130 + s.title.length * 64 + k * 54, sw - 40, 38, 400, SERIF));
     if (s.tag) {
-      g.fillStyle = "#1d1714";
-      g.font = `64px ${BRUSH}`;
-      [...s.tag].forEach((c, k) => g.fillText(c, w - 90, sy + sh + 90 + k * 76));
+      [...s.tag].forEach((c, k) => brushChar(g, c, w - 90, sy + sh + 90 + k * 76, 64, "#1d1714", 130 + i * 9 + k, { dry: 0.4, bleed: 0.7 }));
     }
     seal(g, sx + 70, sy + sh - 70, 66, 66, ["記", "聯", "施", "學"][i]);
   });
@@ -3640,9 +3779,12 @@ function TeaSet() {
 }
 
 export default function Studio() {
+  // the calligraphy is painted into the room's textures as it mounts, so the brush must be loaded first
+  use(calligraphyFonts());
   return (
     <group>
       <Room />
+      <Ceiling />
       <Lanterns />
       <Hall />
       <PaintingTable />

@@ -273,10 +273,68 @@ function BackWall({ active }) {
   );
 }
 
+// The ceiling: dark acoustic tiles in a grid with a small warm downlight in every fourth, high over the house. Only
+// seen from inside (from the seat, looking up or back), never from the overview.
+function Ceiling() {
+  const g = useRef();
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const k = c.getContext("2d");
+    k.fillStyle = "#000";
+    k.fillRect(0, 0, 256, 256);
+    // the downlight: a tiny bright lens in a dim halo
+    const gr = k.createRadialGradient(128, 128, 0, 128, 128, 30);
+    gr.addColorStop(0, "#fff");
+    gr.addColorStop(0.18, "#ffcf8a");
+    gr.addColorStop(0.4, "rgba(120,70,20,0.35)");
+    gr.addColorStop(1, "rgba(0,0,0,0)");
+    k.fillStyle = gr;
+    k.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set((R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4);
+    const tiles = document.createElement("canvas");
+    tiles.width = tiles.height = 128;
+    const q = tiles.getContext("2d");
+    q.fillStyle = "#151112";
+    q.fillRect(0, 0, 128, 128);
+    q.fillStyle = "#070606";
+    q.fillRect(0, 0, 128, 3);
+    q.fillRect(0, 0, 3, 128);
+    for (let i = 0; i < 500; i++) {
+      const r = (k) => {
+        const x = Math.sin((i * 3 + k) * 127.1 + 311.7) * 43758.5453;
+        return x - Math.floor(x);
+      };
+      q.fillStyle = `rgba(255,255,255,${r(0) * 0.03})`;
+      q.fillRect(r(1) * 128, r(2) * 128, 1, 1);
+    }
+    const tt = new THREE.CanvasTexture(tiles);
+    tt.colorSpace = THREE.SRGBColorSpace;
+    tt.wrapS = tt.wrapT = THREE.RepeatWrapping;
+    tt.repeat.set((R.x1 - R.x0) / 1.2, (R.z1 - R.z0) / 1.2);
+    return { glow: t, tiles: tt };
+  }, []);
+  useFrame(({ camera }) => {
+    g.current.visible = camera.position.y < WALL_H - 0.2;
+  });
+  return (
+    <group ref={g}>
+      <mesh position={[(R.x0 + R.x1) / 2, WALL_H - 0.1, (R.z0 + R.z1) / 2]} rotation-x={Math.PI / 2}>
+        <planeGeometry args={[R.x1 - R.x0, R.z1 - R.z0]} />
+        <meshStandardMaterial map={tex.tiles} emissiveMap={tex.glow} emissive="#ffffff" emissiveIntensity={1.4} roughness={1} />
+      </mesh>
+    </group>
+  );
+}
+
 export default function Cinema({ active }) {
   return (
     <group>
       <Masking />
+      <Ceiling />
       <ScreenSurface active={active} />
       <Risers />
       <Seating />

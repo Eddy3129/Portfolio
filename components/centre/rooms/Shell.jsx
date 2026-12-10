@@ -3,13 +3,15 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { ROOMS, WALL_H } from "@/lib/centre/world";
+import { ROOMS, WALL_H, DOORS } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import Doors from "./Doors";
 
 const T = 0.35; // wall thickness
 const PART_H = 4.6; // partitions between rooms, cut so the overview sees in
 const LOW = 1.1; // the street-side walls, cut to a sill
+const FRONT_H = 5.0; // the street front and the front desk's side wall, standing (the study and the desk are ceiled at 4.6)
 
 const FLOOR = {
   cinema: { color: "#3a1418", roughness: 1 }, // carpet
@@ -18,22 +20,44 @@ const FLOOR = {
   desk: { color: "#3a3631", roughness: 0.4 }, // terrazzo
 };
 
-function Wall({ from, to, h, y0 = 0, color = "#1d1b1a" }) {
-  // a straight wall between two floor points, with a skirting board and a cap
+// How far the building has closed round the camera: 0 seen from above (the walls cut low so the overview sees into
+// every room), 1 standing in a room at eye height (every wall at its full height, lintels over the doorways, the
+// street front a real wall). It follows the camera's height, so the walls rise as the camera comes down into a room
+// and sink as it lifts away. Written once a frame by the shell, read by every wall.
+export const ENCLOSED = { v: 0 };
+const enclosure = (y) => {
+  const t = Math.min(1, Math.max(0, (15 - y) / 6));
+  return t * t * (3 - 2 * t);
+};
+
+function Wall({ from, to, h, full = h, y0 = 0, color = "#1d1b1a" }) {
+  // a straight wall between two floor points, with a skirting board and a cap; it rises from h (the cutaway) to
+  // full (standing in the room), and a lintel (y0 > 0) shows only once it has risen past its foot
   const [x0, z0] = from, [x1, z1] = to;
   const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const body = useRef(), cap = useRef(), grp = useRef();
+  useFrame(() => {
+    const top = h + (full - h) * ENCLOSED.v, hh = top - y0;
+    grp.current.visible = hh > 0.01;
+    if (hh <= 0.01) return;
+    body.current.scale.y = hh;
+    body.current.position.y = hh / 2;
+    cap.current.position.y = hh + 0.03;
+  });
   return (
-    <group position={[cx, y0, cz]} rotation-y={-ang}>
-      <mesh position-y={h / 2}>
-        <boxGeometry args={[len, h, T]} />
+    <group ref={grp} position={[cx, y0, cz]} rotation-y={-ang}>
+      <mesh ref={body}>
+        <boxGeometry args={[len, 1, T]} />
         <meshStandardMaterial color={color} roughness={0.92} />
       </mesh>
-      <mesh position-y={0.09}>
-        <boxGeometry args={[len, 0.18, T + 0.04]} />
-        <meshStandardMaterial color="#0f0e0d" roughness={0.6} />
-      </mesh>
-      <mesh position-y={h + 0.03}>
+      {!y0 && (
+        <mesh position-y={0.09}>
+          <boxGeometry args={[len, 0.18, T + 0.04]} />
+          <meshStandardMaterial color="#0f0e0d" roughness={0.6} />
+        </mesh>
+      )}
+      <mesh ref={cap}>
         <boxGeometry args={[len + 0.02, 0.06, T + 0.08]} />
         <meshStandardMaterial color="#8c7350" metalness={0.7} roughness={0.38} />
       </mesh>
@@ -91,7 +115,15 @@ function Hotspots({ enabled }) {
 }
 
 export default function Shell({ pathname }) {
-  const { cinema, museum, studio, desk } = ROOMS;
+  useFrame((state) => {
+    ENCLOSED.v = enclosure(state.camera.position.y);
+  });
+  // the lintel over each doorway, in its wall's line, from the head of the opening up
+  const lintels = DOORS.map((d) => {
+    const a = d.along === "x" ? [[d.x - d.w / 2, d.z], [d.x + d.w / 2, d.z]] : [[d.x, d.z - d.w / 2], [d.x, d.z + d.w / 2]];
+    const street = d.id === "street";
+    return <Wall key={d.id} from={a[0]} to={a[1]} y0={d.top} h={street ? LOW : PART_H} full={street ? FRONT_H : WALL_H} />;
+  });
   return (
     <group>
       {/* plinth the building stands on */}
@@ -107,18 +139,21 @@ export default function Shell({ pathname }) {
       {/* full-height back and left walls */}
       <Wall from={[-22, -34]} to={[22, -34]} h={WALL_H} color="#191716" />
       <Wall from={[-22, -34]} to={[-22, 4]} h={WALL_H} color="#1b1918" />
-      {/* street-side sills */}
-      <Wall from={[22, -34]} to={[22, 4]} h={LOW} />
-      <Wall from={[-22, 4]} to={[6, 4]} h={LOW} />
-      <Wall from={[12, 4]} to={[22, 4]} h={LOW} />
+      {/* the street side: cut to a sill for the overview, a real wall from inside */}
+      <Wall from={[22, -34]} to={[22, -12]} h={LOW} full={WALL_H} />
+      <Wall from={[22, -12]} to={[22, 4]} h={LOW} full={FRONT_H} />
+      <Wall from={[-22, 4]} to={[6, 4]} h={LOW} full={FRONT_H} />
+      <Wall from={[12, 4]} to={[22, 4]} h={LOW} full={FRONT_H} />
       {/* partitions with doorways */}
-      <Wall from={[0, -34]} to={[0, -22]} h={PART_H} />
-      <Wall from={[0, -18.5]} to={[0, -12]} h={PART_H} />
-      <Wall from={[-22, -12]} to={[-14, -12]} h={PART_H} />
-      <Wall from={[-10.5, -12]} to={[6, -12]} h={PART_H} />
-      <Wall from={[9.5, -12]} to={[22, -12]} h={PART_H} />
-      <Wall from={[0, -12]} to={[0, -4]} h={PART_H} />
-      <Wall from={[0, -0.5]} to={[0, 4]} h={PART_H} />
+      <Wall from={[0, -34]} to={[0, -22]} h={PART_H} full={WALL_H} />
+      <Wall from={[0, -18.5]} to={[0, -12]} h={PART_H} full={WALL_H} />
+      <Wall from={[-22, -12]} to={[-14, -12]} h={PART_H} full={WALL_H} />
+      <Wall from={[-10.5, -12]} to={[6, -12]} h={PART_H} full={WALL_H} />
+      <Wall from={[9.5, -12]} to={[22, -12]} h={PART_H} full={WALL_H} />
+      <Wall from={[0, -12]} to={[0, -4]} h={PART_H} full={WALL_H} />
+      <Wall from={[0, -0.5]} to={[0, 4]} h={PART_H} full={WALL_H} />
+      {lintels}
+      <Doors />
       <Hotspots enabled={pathname === "/"} />
     </group>
   );
