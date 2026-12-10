@@ -118,24 +118,25 @@ function parquet() {
       let b = 0;
       while (x < w) {
         const k = r * 40 + b++, len = 240 + rand(k + 11) * 300;
-        const l = 50 + rand(k) * 9, s = 22 + rand(k + 3) * 10;
-        g.fillStyle = `hsl(${32 + rand(k + 5) * 5}, ${s}%, ${l}%)`;
+        // boards sorted at the mill for colour, as the Kimbell's were: the tones sit close together
+        const l = 52 + rand(k) * 4.5, s = 20 + rand(k + 3) * 5;
+        g.fillStyle = `hsl(${33 + rand(k + 5) * 3}, ${s}%, ${l}%)`;
         g.fillRect(x, r * rowH, len, rowH);
         // the grain: fine straight lines, some darker, and the odd ray fleck quartersawn oak shows
-        for (let gr = 0; gr < 7; gr++) {
-          g.fillStyle = rand(k + gr * 3) > 0.5 ? "rgba(90, 60, 30, 0.10)" : "rgba(255, 236, 200, 0.10)";
-          g.fillRect(x, r * rowH + 2 + gr * 3 + rand(k + gr) * 2, len, 0.8 + rand(k * gr) * 0.8);
+        for (let gr = 0; gr < 11; gr++) {
+          g.fillStyle = rand(k + gr * 3) > 0.5 ? "rgba(90, 60, 30, 0.07)" : "rgba(255, 236, 200, 0.06)";
+          g.fillRect(x, r * rowH + 1 + gr * 2 + rand(k + gr) * 1.5, len, 0.6 + rand(k * gr) * 0.6);
         }
         for (let f = 0; f < 4; f++) {
           g.fillStyle = "rgba(255, 240, 210, 0.16)";
           g.fillRect(x + rand(k + f * 5) * len, r * rowH + rand(k + f) * rowH, 6 + rand(f + k) * 18, 1.5);
         }
-        g.fillStyle = "rgba(40, 24, 12, 0.45)"; // the butt joint
+        g.fillStyle = "rgba(40, 24, 12, 0.3)"; // the butt joint
         g.fillRect(x, r * rowH, 1.5, rowH);
         x += len;
       }
-      g.fillStyle = "rgba(40, 24, 12, 0.38)";
-      g.fillRect(0, r * rowH, w, 1.2);
+      g.fillStyle = "rgba(40, 24, 12, 0.24)";
+      g.fillRect(0, r * rowH, w, 1);
     }
   });
 }

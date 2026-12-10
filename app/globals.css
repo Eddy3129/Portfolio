@@ -2540,3 +2540,20 @@ canvas {
 @keyframes keys-fade { from { opacity: 0; } }
 @keyframes keys-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 @media (prefers-reduced-motion: reduce) { .keys-scrim, .keys-card { animation: none; } }
+/* keycaps inside a hint line */
+.hint-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin: 0 2px;
+  padding: 0 4px;
+  vertical-align: -5px;
+  font: 600 11px var(--font-mono);
+  letter-spacing: 0;
+  color: var(--ink);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #3a3129, #241e19);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 0 #0b0908;
+}

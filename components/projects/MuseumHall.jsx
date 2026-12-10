@@ -67,7 +67,7 @@ export default function MuseumHall({ projects = [] }) {
       </header>
 
       <p className="hall-hint" data-hide={here ? "" : undefined} aria-hidden="true">
-        <span className="hint-mouse">Click a work to walk up to it · ← → to browse</span>
+        <span className="hint-mouse">Click a work to walk up to it · <kbd className="hint-key">←</kbd><kbd className="hint-key">→</kbd> to browse</span>
         <span className="hint-touch">Tap a work to walk up to it</span>
       </p>
 
