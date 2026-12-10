@@ -233,13 +233,13 @@ function Booth() {
       </mesh>
       {/* floor, back, sides and roof of the booth */}
       <mesh position={[cx, B.floor - 0.05, (B.z0 + B.z1) / 2]}><boxGeometry args={[w, 0.1, d]} /><meshStandardMaterial color="#141210" roughness={0.9} /></mesh>
-      <mesh position={[cx, (B.y0 + B.y1) / 2, B.z1 - 0.08]}><boxGeometry args={[w, B.y1 - B.y0, 0.16]} /><meshStandardMaterial {...WALL} /></mesh>
+      <mesh position={[cx, (B.y0 + B.y1) / 2, B.z1 - 0.08]}><boxGeometry args={[w, B.y1 - B.y0, 0.16]} /><meshStandardMaterial color="#4a4038" roughness={0.9} /></mesh>
       {[B.x0 + 0.08, B.x1 - 0.08].map((x) => (
         <mesh key={x} position={[x, (B.y0 + B.y1) / 2, (B.z0 + B.z1) / 2]}><boxGeometry args={[0.16, B.y1 - B.y0, d]} /><meshStandardMaterial {...WALL} /></mesh>
       ))}
-      <mesh position={[cx, B.y1 - 0.08, (B.z0 + B.z1) / 2]}><boxGeometry args={[w, 0.16, d]} /><meshStandardMaterial {...WALL} /></mesh>
+      <mesh position={[cx, B.y1 - 0.08, (B.z0 + B.z1) / 2]}><boxGeometry args={[w, 0.16, d]} /><meshStandardMaterial color="#3a332e" roughness={0.9} /></mesh>
       {/* the projectionist's lamp and a rack of film cans */}
-      <pointLight position={[cx + 2.6, B.y1 - 0.6, B.z1 - 0.8]} intensity={5} distance={6} color="#ffcf91" />
+      <BoothLamp x={W.x1 - 0.9} y={W.y1 - 0.15} z={B.z0 + 0.75} />
       {[0, 1, 2, 3].map((i) => (
         <mesh key={i} position={[B.x1 - 0.8, B.floor + 0.25 + i * 0.12, B.z1 - 0.7]} rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[0.24, 0.24, 0.09, 32]} />
@@ -340,6 +340,138 @@ function Audience() {
   ));
 }
 
+// The exit sign over the side door, as the standard draws it (ISO 7010 E001): a green field, the white running
+// figure (round head; torso pitched forward; the leading arm bent forward and up, the trailing arm thrown back;
+// the front thigh lifted, the back leg pushing off) making for a white doorway, an arrow under, and the word. It is a
+// lightbox: a shallow steel case, the face a diffuser lit from behind, so it glows evenly and throws a little green
+// onto the wall round it. Exit signs stay lit through the film; they are the one light the house never dims.
+function exitTex() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 192;
+  const g = c.getContext("2d");
+  g.fillStyle = "#0b8a3e";
+  g.fillRect(0, 0, 512, 192);
+  // diffuser falloff: a touch brighter at the middle where the lamps sit
+  const gr = g.createRadialGradient(256, 96, 10, 256, 96, 300);
+  gr.addColorStop(0, "rgba(255,255,255,0.12)");
+  gr.addColorStop(1, "rgba(0,0,0,0.18)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 512, 192);
+  g.strokeStyle = g.fillStyle = "#f4fff6";
+  g.lineCap = g.lineJoin = "round";
+  // the doorway, open on the runner's side
+  g.fillRect(150, 26, 60, 140);
+  g.fillStyle = "#0b8a3e";
+  g.fillRect(160, 36, 40, 130);
+  g.fillStyle = "#f4fff6";
+  // the runner, heading right into the door
+  const L = (pts, w) => { g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  g.beginPath(); g.arc(104, 44, 13, 0, Math.PI * 2); g.fill();
+  L([[98, 66], [84, 106]], 20); // torso, pitched forward
+  L([[96, 70], [114, 84], [128, 72]], 11); // leading arm, bent and up
+  L([[93, 72], [76, 84], [62, 78]], 11); // trailing arm, thrown back
+  L([[84, 106], [106, 120], [114, 146]], 13); // front leg: thigh lifted, shin down
+  L([[84, 106], [70, 132], [46, 140]], 13); // back leg pushing off
+  // the arrow beneath, pointing the way
+  L([[40, 170], [130, 170]], 9);
+  L([[116, 158], [132, 170], [116, 182]], 9);
+  // the word
+  g.font = "700 96px Arial, Helvetica, sans-serif";
+  g.textBaseline = "middle";
+  g.fillText("EXIT", 236, 104);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function ExitSign({ position, rotation }) {
+  const tex = useMemo(() => exitTex(), []);
+  return (
+    <group position={position} rotation={rotation}>
+      {/* the case: a pressed steel box on a short wall bracket */}
+      <mesh position-z={0.05}>
+        <boxGeometry args={[0.86, 0.36, 0.08]} />
+        <meshStandardMaterial color="#d9dbd6" metalness={0.3} roughness={0.45} />
+      </mesh>
+      <mesh position-z={0.091}>
+        <planeGeometry args={[0.8, 0.3]} />
+        <meshBasicMaterial map={tex} color={[1.5, 1.5, 1.5]} toneMapped={false} />
+      </mesh>
+      <pointLight position={[0, -0.1, 0.4]} color="#3dff8a" intensity={1.4} distance={3.2} decay={2} />
+    </group>
+  );
+}
+
+// The exits down at the front, either side of the stage, as a cinema's are: a pair of flush steel leaves (no glass:
+// light must not leak in during the film) in a painted frame, each with a horizontal panic bar at hip height
+// (push to open, the bar's chassis at the hinge and the latch case at the meeting stiles), a kick plate at the foot,
+// and the sign above the head of the door.
+function ExitDoor({ x, z, face }) {
+  const W = 1.8, H = 2.2, leaf = W / 2 - 0.01;
+  const PAINT = { color: "#1a1615", roughness: 0.55, metalness: 0.25 };
+  const STEEL = { color: "#c9c9c4", metalness: 0.9, roughness: 0.25 };
+  return (
+    <group position={[x, 0, z]} rotation-y={face}>
+      {/* the frame: two jambs and a head */}
+      {[[-W / 2 - 0.05, H / 2, 0.1, H], [W / 2 + 0.05, H / 2, 0.1, H], [0, H + 0.05, W + 0.2, 0.1]].map(([px, py, w, h], i) => (
+        <mesh key={i} position={[px, py, 0.03]}>
+          <boxGeometry args={[w, h, 0.06]} />
+          <meshStandardMaterial color="#2a2422" roughness={0.6} />
+        </mesh>
+      ))}
+      {[-1, 1].map((sx) => (
+        <group key={sx} position-x={sx * (leaf / 2 + 0.005)}>
+          <mesh position={[0, H / 2, 0.012]}>
+            <boxGeometry args={[leaf, H - 0.02, 0.02]} />
+            <meshStandardMaterial {...PAINT} />
+          </mesh>
+          <mesh position={[0, 0.13, 0.025]}>
+            <boxGeometry args={[leaf - 0.04, 0.24, 0.004]} />
+            <meshStandardMaterial {...STEEL} roughness={0.4} />
+          </mesh>
+          {/* the panic bar: chassis at the hinge side, the push bar, and the latch case at the meeting stile */}
+          <mesh position={[sx * (leaf / 2 - 0.08), 1.0, 0.05]}>
+            <boxGeometry args={[0.08, 0.11, 0.06]} />
+            <meshStandardMaterial {...STEEL} />
+          </mesh>
+          <mesh position={[0, 1.0, 0.075]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.018, 0.018, leaf - 0.22, 12]} />
+            <meshStandardMaterial {...STEEL} />
+          </mesh>
+          <mesh position={[-sx * (leaf / 2 - 0.06), 1.0, 0.05]}>
+            <boxGeometry args={[0.07, 0.16, 0.06]} />
+            <meshStandardMaterial {...STEEL} />
+          </mesh>
+        </group>
+      ))}
+      <ExitSign position={[0, H + 0.38, 0.02]} />
+    </group>
+  );
+}
+
+// A lamp to work by in the projection booth: a green enamel shade on a wall arm over the rewind bench, the
+// one warm point in the dark window behind you. The projectionist keeps it low so it does not spill on the screen.
+function BoothLamp({ x, y, z }) {
+  return (
+    <group position={[x, y, z]}>
+      <mesh position={[0, 0, 0.25]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.012, 0.012, 0.5, 8]} />
+        <meshStandardMaterial color="#2b2b2b" metalness={0.6} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, -0.08, 0]}>
+        <coneGeometry args={[0.17, 0.14, 24, 1, true]} />
+        <meshStandardMaterial color="#1f4a32" metalness={0.2} roughness={0.5} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, -0.13, 0]}>
+        <sphereGeometry args={[0.04, 12, 10]} />
+        <meshBasicMaterial color={[3, 2.2, 1.2]} toneMapped={false} />
+      </mesh>
+      <pointLight position={[0, -0.25, 0]} intensity={30} distance={7} decay={1.5} color="#ffc98a" />
+    </group>
+  );
+}
+
 // The cinema's back wall above the partitions. The lobby view looks in over a low wall, so this rises
 // out of the partition when you enter the cinema and sinks back when you leave.
 function BackWall({ active }) {
@@ -433,6 +565,8 @@ export default function Cinema({ active }) {
       <WallPanels />
       <BackWall active={active} />
       <Booth />
+      <ExitDoor x={R.x0 + 0.18} z={-29.6} face={Math.PI / 2} />
+      <ExitDoor x={R.x1 - 0.18} z={-29.6} face={-Math.PI / 2} />
       <Projector3D position={PROJECTOR_AT} active={active} />
     </group>
   );
