@@ -106,6 +106,7 @@ Each object below was modelled from how the real one is made, part by part.
 | Front desk | terrazzo | graded angular chips in a cement matrix, brass divider strips, a dark green border band with its own strips |
 | Front desk | rug | a Heriz: madder field with abrash bands, stepped indigo medallion with hooks and pendants, spandrels, scattered motifs, rosette-and-turtle main border between toothed guards, knot grid, wear by the chair, wool sheen, warp fringe at the short ends |
 | Museum | floor tone | boards sorted close in colour, finer grain, quieter joints |
+| Front desk | pigeonholes | envelopes with handwritten addresses, perforated stamps, ring postmarks with cancelling waves, airmail borders, manila; room keys with turned fobs on cup hooks in some empty slots |
 | Front desk | pendants | lathe-turned canopy, fitter with three set screws, necked opal globe |
 | Cinema | audience | sitters modelled as silhouettes: sloping trapezius, deltoids, hanging arms, a neck narrower than the head, egg-shaped skull with ears, five hair styles; heads settle and turn a little |
 | Cinema | exits | front exits by the stage: flush steel leaves, panic bars (chassis, push bar, latch case), kick plates, a green ISO 7010 running-man lightbox that stays lit |
