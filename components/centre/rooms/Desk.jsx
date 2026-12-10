@@ -125,31 +125,158 @@ function plaster() {
     }
   }, [6, 2]);
 }
+// The rug under the writing table, drawn as a hand-knotted Persian village rug (a Heriz) is laid out: a madder-red
+// field with a large indigo medallion in the middle, its stepped, hooked outline geometric (village weavers work
+// from memory, not a cartoon); quarter-medallions in the corners (the spandrels) echoing it; small motifs scattered
+// over the field; a main border of repeating rosettes between narrow guard stripes; an overcast selvedge down the
+// long sides. Two things a real one has that a printed one does not: abrash, the bands of slightly different red
+// where a new dye lot was started, and the knots themselves, a fine grid of pile. The warp ends come out at the
+// short ends as the fringe (modelled separately).
+const RUG = { w: 2.9, d: 2.0 };
 function rug() {
-  return paint(1024, 704, (g, w, h) => {
-    g.fillStyle = "#6e2f2a";
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#d9a441";
-    g.lineWidth = 10;
-    g.strokeRect(34, 34, w - 68, h - 68);
-    g.strokeStyle = "#efe6d2";
-    g.lineWidth = 4;
-    g.strokeRect(58, 58, w - 116, h - 116);
-    g.fillStyle = "#3d5c8a";
-    g.fillRect(90, 90, w - 180, h - 180);
-    // a field of small medallions
-    for (let x = 0; x < 7; x++) for (let y = 0; y < 4; y++) {
-      const cx = 140 + x * ((w - 280) / 6), cy = 150 + y * ((h - 300) / 3);
-      g.fillStyle = (x + y) % 2 ? "#d9a441" : "#c9714f";
+  const W = 1536, H = Math.round((W * RUG.d) / RUG.w);
+  const C = { red: "#8a2a1f", redDk: "#6e1f18", indigo: "#1f2d4f", ivory: "#e8dcc2", gold: "#c8923d", sky: "#5f7fa6", ink: "#1a1513", rust: "#b5532f", green: "#3f5e45" };
+  return paint(W, H, (g) => {
+    const step = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+    // a stepped diamond (the way knots draw a diagonal: in stairs), centred at cx,cy with half-sizes rx,ry
+    const stepped = (cx, cy, rx, ry, n, fill) => {
+      // one quadrant, top tip to right tip, in stairs; the other three are its mirrors, in order round the shape
+      const q = [];
+      for (let i = 0; i < n; i++) q.push([i / n, -(1 - i / n)], [(i + 1) / n, -(1 - i / n)]);
+      q.push([1, 0]);
+      const pts = [...q, ...q.map(([x, y]) => [x, -y]).reverse(), ...q.map(([x, y]) => [-x, -y]), ...q.map(([x, y]) => [-x, y]).reverse()];
+      step(pts.map(([x, y]) => [cx + x * rx, cy + y * ry]), fill);
+    };
+    const rosette = (cx, cy, r, petal, eye) => {
+      g.fillStyle = petal;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        g.beginPath();
+        g.ellipse(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.42, r * 0.22, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = eye;
       g.beginPath();
-      g.moveTo(cx, cy - 30);
-      g.lineTo(cx + 22, cy);
-      g.lineTo(cx, cy + 30);
-      g.lineTo(cx - 22, cy);
+      g.arc(cx, cy, r * 0.3, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = "#efe6d2";
-      g.fillRect(cx - 4, cy - 4, 8, 8);
+    };
+    // the selvedge and the borders, outside in
+    g.fillStyle = C.ink;
+    g.fillRect(0, 0, W, H);
+    const band = (inset, fill) => { g.fillStyle = fill; g.fillRect(inset, inset, W - inset * 2, H - inset * 2); };
+    band(8, C.redDk); // outer guard
+    band(22, C.ivory);
+    band(28, C.indigo); // main border ground
+    const mb0 = 28, mb1 = 128; // the main border runs between these insets
+    band(mb1, C.ivory); // inner guard
+    band(mb1 + 6, C.redDk);
+    band(mb1 + 20, C.ivory);
+    band(mb1 + 26, C.red); // the field
+    // the guards' reciprocal pattern: little alternating teeth
+    for (const [ins, col] of [[8, C.gold], [mb1 + 6, C.gold]]) {
+      g.fillStyle = col;
+      for (let x = ins + 8; x < W - ins - 8; x += 16) { g.fillRect(x, ins + 4, 6, 6); g.fillRect(x, H - ins - 10, 6, 6); }
+      for (let y = ins + 8; y < H - ins - 8; y += 16) { g.fillRect(ins + 4, y, 6, 6); g.fillRect(W - ins - 10, y, 6, 6); }
     }
+    // the main border: rosettes with a turtle (a stepped lozenge) between, turning the corners with a rosette
+    const mid = (mb0 + mb1) / 2, half = (mb1 - mb0) / 2;
+    const along = (len, at) => { const n = Math.round(len / 120); return Array.from({ length: n }, (_, i) => at + (i + 0.5) * (len / n)); };
+    const borderMotif = (x, y, i) => {
+      if (i % 2) stepped(x, y, half * 0.62, half * 0.62, 4, C.gold);
+      else rosette(x, y, half * 0.75, C.rust, C.ivory);
+      g.fillStyle = C.sky;
+      g.fillRect(x - 3, y - 3, 6, 6);
+    };
+    along(W - 2 * mb1, mb1).forEach((x, i) => { borderMotif(x, mid, i); borderMotif(x, H - mid, i); });
+    along(H - 2 * mb1, mb1).forEach((y, i) => { borderMotif(mid, y, i + 1); borderMotif(W - mid, y, i + 1); });
+    for (const [x, y] of [[mid, mid], [W - mid, mid], [mid, H - mid], [W - mid, H - mid]]) rosette(x, y, half * 0.85, C.gold, C.red);
+    // the field: abrash first, bands of a slightly different red across the rug
+    const f0 = mb1 + 26, fw = W - f0 * 2, fh = H - f0 * 2;
+    for (let k = 0; k < 6; k++) {
+      const x = f0 + rand(k + 300) * fw, bw = 30 + rand(k + 301) * 90;
+      g.fillStyle = rand(k + 302) > 0.5 ? "rgba(120,30,20,0.35)" : "rgba(170,70,45,0.18)";
+      g.fillRect(x, f0, bw, fh);
+    }
+    // scattered field motifs: little stepped stars, combs and blossoms, kept clear of the medallion
+    const cx = W / 2, cy = H / 2;
+    for (let i = 0; i < 70; i++) {
+      const x = f0 + 40 + rand(i * 3 + 500) * (fw - 80), y = f0 + 40 + rand(i * 3 + 501) * (fh - 80);
+      if (Math.abs(x - cx) / (fw * 0.3) + Math.abs(y - cy) / (fh * 0.36) < 1.05) continue;
+      const kind = i % 4, col = [C.ivory, C.indigo, C.gold, C.green][(i * 7) % 4];
+      if (kind === 0) stepped(x, y, 14, 14, 3, col);
+      else if (kind === 1) rosette(x, y, 12, col, C.ink);
+      else if (kind === 2) { g.fillStyle = col; for (let t = -2; t <= 2; t++) g.fillRect(x + t * 6 - 2, y - 10, 4, 20); g.fillRect(x - 14, y + 8, 28, 4); }
+      else { g.fillStyle = col; g.fillRect(x - 10, y - 2, 20, 4); g.fillRect(x - 2, y - 10, 4, 20); }
+    }
+    // the spandrels: an indigo quarter-medallion in each corner of the field, ivory edged
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const x = sx > 0 ? f0 : W - f0, y = sy > 0 ? f0 : H - f0;
+      g.save();
+      g.beginPath();
+      g.rect(f0, f0, fw, fh);
+      g.clip();
+      stepped(x, y, fw * 0.2, fh * 0.28, 6, C.ivory);
+      stepped(x, y, fw * 0.2 - 12, fh * 0.28 - 12, 6, C.indigo);
+      rosette(x + sx * fw * 0.07, y + sy * fh * 0.09, 20, C.rust, C.gold);
+      g.restore();
+    }
+    // the medallion: an ivory-edged indigo lozenge with hooked pendants up and down the axis, a red heart with a
+    // gold star, and a rosette at its centre
+    for (const sy of [-1, 1]) {
+      step([[cx - 26, cy + sy * fh * 0.34], [cx + 26, cy + sy * fh * 0.34], [cx + 16, cy + sy * fh * 0.42], [cx - 16, cy + sy * fh * 0.42]], C.indigo); // pendant
+      g.fillStyle = C.ivory;
+      g.fillRect(cx - 4, cy + sy * fh * 0.34 - (sy > 0 ? 40 : 0), 8, 40);
+    }
+    stepped(cx, cy, fw * 0.3, fh * 0.36, 9, C.ivory);
+    stepped(cx, cy, fw * 0.3 - 14, fh * 0.36 - 14, 9, C.indigo);
+    // hooks along the medallion's outline (the Heriz 'crab' feel)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, hx = cx + Math.cos(a) * fw * 0.2, hy = cy + Math.sin(a) * fh * 0.24;
+      g.fillStyle = C.gold;
+      g.fillRect(hx - 6, hy - 6, 12, 12);
+      g.fillStyle = C.indigo;
+      g.fillRect(hx - 2, hy - 2, 4, 4);
+    }
+    stepped(cx, cy, fw * 0.14, fh * 0.17, 6, C.red);
+    stepped(cx, cy, fw * 0.08, fh * 0.1, 4, C.gold);
+    rosette(cx, cy, 34, C.ivory, C.indigo);
+    // the pile: every knot a tiny cell, a little lighter on its top edge, and the wool's fuzz over everything
+    const img = g.getImageData(0, 0, W, H), d = img.data;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const o = (y * W + x) * 4, knot = (x % 4 === 0 ? -10 : 0) + (y % 4 === 0 ? 7 : 0);
+        const fuzz = (((x * 73856093) ^ (y * 19349663)) & 255) / 255 - 0.5;
+        const v = knot + fuzz * 16;
+        d[o] = Math.max(0, Math.min(255, d[o] + v));
+        d[o + 1] = Math.max(0, Math.min(255, d[o + 1] + v));
+        d[o + 2] = Math.max(0, Math.min(255, d[o + 2] + v));
+      }
+    }
+    g.putImageData(img, 0, 0);
+    // wear: the pile thinner and paler where the chair is pushed in and out
+    const wear = g.createRadialGradient(W * 0.5, H * 0.78, 10, W * 0.5, H * 0.78, W * 0.22);
+    wear.addColorStop(0, "rgba(230,210,180,0.12)");
+    wear.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = wear;
+    g.fillRect(0, 0, W, H);
+  });
+}
+// the fringe: the warp ends left long at each short end, knotted off in little bunches
+function fringeTex() {
+  return paint(512, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 128; i++) {
+      const x = (i + 0.5) * (w / 128) + (rand(i + 700) - 0.5) * 2, len = h * (0.8 + rand(i + 701) * 0.2), bend = (rand(i + 702) - 0.5) * 6;
+      g.strokeStyle = `rgba(${226 + rand(i) * 20},${214 + rand(i) * 18},${190 + rand(i) * 16},1)`;
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.quadraticCurveTo(x + bend, len * 0.5, x + bend * 1.6, len);
+      g.stroke();
+    }
+    // the knots that bunch them, just off the rug's end
+    g.fillStyle = "rgba(210,196,168,1)";
+    for (let i = 0; i < 32; i++) g.fillRect(i * 16 + 4, 6, 9, 5);
   });
 }
 // the house's name over the rack: gilt letters on a dark board
@@ -305,7 +432,7 @@ function Room() {
     const b = terrazzo("#2c3833", ["#e8e2d6", "#4f6b63", "#1d2622", "#9fb5a8", "#c9a68a"], [1, 1], false, 99);
     const rep = (w, d) => { const t = b.clone(); t.repeat.set(w / 2.4, d / 2.4); t.needsUpdate = true; return t; };
     const W = RX - WX, D = FZ - WZ;
-    return { floor: terrazzo(), borders: [[rep(W, BORDER), rep(BORDER, D - 2 * BORDER)], [rep(W, BORDER), rep(BORDER, D - 2 * BORDER)]], plaster: plaster(), rug: rug() };
+    return { floor: terrazzo(), borders: [[rep(W, BORDER), rep(BORDER, D - 2 * BORDER)], [rep(W, BORDER), rep(BORDER, D - 2 * BORDER)]], plaster: plaster(), rug: rug(), fringe: fringeTex() };
   }, []);
   const glow = useMemo(() => new THREE.Color("#ffb547"), []);
   useFrame((_, dt) => {
@@ -372,10 +499,19 @@ function Room() {
       {[6.03, 9.47].map((x) => <Box key={x} s={[0.06, top, 0.42]} m={M.walnut} position={[x, top / 2, R.z0]} />)}
       {[-3.97, -0.53].map((z) => <Box key={z} s={[0.42, top, 0.06]} m={M.walnut} position={[R.x0, top / 2, z]} />)}
       {/* the rug under the writing table */}
-      <mesh position={[TB.x, 0.03, TB.z + 0.3]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[2.9, 2.0]} />
-        <meshStandardMaterial map={tex.rug} roughness={1} />
-      </mesh>
+      <group position={[TB.x, 0.03, TB.z + 0.3]}>
+        {/* the pile: a thin slab, wool with a little sheen across the nap */}
+        <mesh position-y={-0.004}>
+          <boxGeometry args={[RUG.w, 0.012, RUG.d]} />
+          <meshPhysicalMaterial map={tex.rug} roughness={0.95} sheen={0.6} sheenRoughness={0.6} sheenColor="#c98a6a" />
+        </mesh>
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} position={[sx * (RUG.w / 2 + 0.04), 0.0, 0]} rotation={[-Math.PI / 2, 0, sx * Math.PI / 2]}>
+            <planeGeometry args={[RUG.d * 0.98, 0.08]} />
+            <meshStandardMaterial map={tex.fringe} transparent alphaTest={0.3} roughness={1} side={THREE.DoubleSide} />
+          </mesh>
+        ))}
+      </group>
       {/* three opal globes on rods over the counter, and the room's light */}
       {[-2, 0, 2].map((dx) => (
         <group key={dx} position={[C.x + dx, 0, C.z]}>
