@@ -16,6 +16,7 @@ import Typewriter from "./Typewriter";
 const R = ROOMS.desk;
 const WX = R.x0 + 0.175, WZ = R.z0 + 0.175, FZ = R.z1 - 0.175, RX = R.x1 - 0.175; // inner wall faces
 const C = DESK.counter, TB = DESK.table, MC = DESK.machine;
+const BORDER = 0.55; // the terrazzo's dark border band, wall to brass strip
 const RACK = { x: C.x, w: 3.2, h: 1.5, d: 0.32, cols: 10, rows: 5 };
 
 // ---- shared materials ----
@@ -65,22 +66,45 @@ function paint(w, h, draw, repeat) {
 const display = () => getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "Georgia, serif";
 
 // terrazzo: a warm grey ground thick with marble chips, and brass divider strips in a large grid
-function terrazzo() {
-  return paint(512, 512, (g, w, h) => {
-    g.fillStyle = "#b9b0a2";
+// Venetian terrazzo, as it is poured: marble chips graded from grit to thumbnail size (many small, few large),
+// angular as they come from the crusher, set in a tinted cement matrix with a fine sand between them, ground flat
+// and polished. The field is laid in bays between brass divider strips; a darker border runs round the walls.
+function terrazzo(matrix = "#b9b0a2", chips = ["#e8e2d6", "#8c8378", "#d6c3a5", "#6f665d", "#c9a68a", "#f3efe7"], repeat = [(R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4], strips = true, seed = 0) {
+  return paint(1024, 1024, (g, w, h) => {
+    g.fillStyle = matrix;
     g.fillRect(0, 0, w, h);
-    const chips = ["#e8e2d6", "#8c8378", "#d6c3a5", "#6f665d", "#c9a68a", "#f3efe7"];
-    for (let i = 0; i < 2600; i++) {
-      g.fillStyle = chips[Math.floor(rand(i) * chips.length)];
-      const s = 1 + rand(i + 1) * 5;
-      g.beginPath();
-      g.ellipse(rand(i + 2) * w, rand(i + 3) * h, s, s * (0.5 + rand(i + 4) * 0.5), rand(i + 5) * 3, 0, Math.PI * 2);
-      g.fill();
+    // the sand in the matrix
+    for (let i = 0; i < 14000; i++) {
+      g.fillStyle = rand(i + seed) > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.10)";
+      g.fillRect(rand(i + 1 + seed) * w, rand(i + 2 + seed) * h, 1.2, 1.2);
     }
-    g.fillStyle = "rgba(184,144,79,0.75)";
-    g.fillRect(0, 0, w, 2);
-    g.fillRect(0, 0, 2, h);
-  }, [(R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4]);
+    // chips: a power-law of sizes, each an irregular polygon with a lighter polished face
+    for (let i = 0; i < 4200; i++) {
+      const k = i * 7 + seed, size = 1.5 + Math.pow(rand(k), 3.2) * 13, x = rand(k + 1) * w, y = rand(k + 2) * h;
+      const n = 5 + Math.floor(rand(k + 3) * 3), a0 = rand(k + 4) * 6.3;
+      g.fillStyle = chips[Math.floor(rand(k + 5) * chips.length)];
+      g.beginPath();
+      for (let j = 0; j < n; j++) {
+        const a = a0 + (j / n) * Math.PI * 2, rr = size * (0.55 + rand(k + 6 + j) * 0.6);
+        j ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      g.closePath();
+      g.fill();
+      if (size > 6) {
+        g.fillStyle = "rgba(255,255,255,0.12)";
+        g.fill();
+      }
+    }
+    if (strips) {
+      // the brass strip at the bay's edge, 3 mm or so, catching the light
+      g.fillStyle = "#c9a15a";
+      g.fillRect(0, 0, w, 3);
+      g.fillRect(0, 0, 3, h);
+      g.fillStyle = "rgba(255, 236, 190, 0.6)";
+      g.fillRect(0, 1, w, 1);
+      g.fillRect(1, 0, 1, h);
+    }
+  }, repeat);
 }
 function plaster() {
   return paint(256, 256, (g, w, h) => {
@@ -267,7 +291,13 @@ function Plant({ big = false, m = M.pot, ...p }) {
 
 function Room() {
   const floor = useRef();
-  const tex = useMemo(() => ({ floor: terrazzo(), plaster: plaster(), rug: rug() }), []);
+  const tex = useMemo(() => {
+    // the border's chips stay their true size whichever way a strip runs: each strip gets its own repeat
+    const b = terrazzo("#2c3833", ["#e8e2d6", "#4f6b63", "#1d2622", "#9fb5a8", "#c9a68a"], [1, 1], false, 99);
+    const rep = (w, d) => { const t = b.clone(); t.repeat.set(w / 2.4, d / 2.4); t.needsUpdate = true; return t; };
+    const W = RX - WX, D = FZ - WZ;
+    return { floor: terrazzo(), borders: [[rep(W, BORDER), rep(BORDER, D - 2 * BORDER)], [rep(W, BORDER), rep(BORDER, D - 2 * BORDER)]], plaster: plaster(), rug: rug() };
+  }, []);
   const glow = useMemo(() => new THREE.Color("#ffb547"), []);
   useFrame((_, dt) => {
     const m = floor.current.material, on = getCentre().hoverRoom === "desk" ? 1 : 0;
@@ -292,6 +322,28 @@ function Room() {
         <planeGeometry args={[W, D]} />
         <meshStandardMaterial map={tex.floor} roughness={0.32} metalness={0.05} emissive="#000" />
       </mesh>
+      {/* the border: a band of dark green terrazzo round the walls, a brass strip along its inner edge */}
+      {[
+        [(WX + RX) / 2, WZ + BORDER / 2, W, BORDER],
+        [(WX + RX) / 2, FZ - BORDER / 2, W, BORDER],
+        [WX + BORDER / 2, (WZ + FZ) / 2, BORDER, D - 2 * BORDER],
+        [RX - BORDER / 2, (WZ + FZ) / 2, BORDER, D - 2 * BORDER],
+      ].map(([x, z, w, d], i) => (
+        <mesh key={i} position={[x, 0.026, z]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[w, d]} />
+          <meshStandardMaterial map={tex.borders[i % 2 ? 1 : 0][i < 2 ? 0 : 1]} roughness={0.3} metalness={0.05} />
+        </mesh>
+      ))}
+      {[
+        [(WX + RX) / 2, WZ + BORDER, W - 2 * BORDER, 0.014],
+        [(WX + RX) / 2, FZ - BORDER, W - 2 * BORDER, 0.014],
+        [WX + BORDER, (WZ + FZ) / 2, 0.014, D - 2 * BORDER],
+        [RX - BORDER, (WZ + FZ) / 2, 0.014, D - 2 * BORDER],
+      ].map(([x, z, w, d], i) => (
+        <mesh key={i} material={M.brass} position={[x, 0.027, z]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[w, d]} />
+        </mesh>
+      ))}
       {walls.map(([x, z, len, ry], i) => (
         <group key={i} position={[x, 0, z]} rotation-y={ry}>
           <mesh position={[0, (top + 0.18) / 2 + 0.6, 0.001]}>
