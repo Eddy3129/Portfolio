@@ -102,12 +102,19 @@ Each object below was modelled from how the real one is made, part by part.
 | Front desk | wall clock | Vienna regulator: glazed walnut case, pediment and finials, two-piece dial (enamel ring, guilloché centre, small seconds), blued spade hands, one weight, seconds pendulum with lenticular bob |
 | Cinema | seats | tip-up seats (folded when empty, down where someone sits), velvet back on a hard shell with a brass seat plate, shared iron standards with arms, velvet sheen |
 | Study | lanterns | swing on their cords as metre-long pendulums; candle light wavers |
+| Study | floor | 金砖: oiled fired-clay tiles two chi square in straight courses, hairline joints, mottled tones, a roughness map for the polish |
+| Front desk | terrazzo | graded angular chips in a cement matrix, brass divider strips, a dark green border band with its own strips |
+| Front desk | pendants | lathe-turned canopy, fitter with three set screws, necked opal globe |
+| Cinema | audience | sitters modelled as silhouettes: sloping trapezius, deltoids, hanging arms, a neck narrower than the head, egg-shaped skull with ears, five hair styles; heads settle and turn a little |
+| Cinema | exits | front exits by the stage: flush steel leaves, panic bars (chassis, push bar, latch case), kick plates, a green ISO 7010 running-man lightbox that stays lit |
+| Cinema | booth | hangs out over the last rows (it was hidden behind the shell wall); plastered inside, lit by a green-shaded work lamp |
 
 ### Things you can touch
 
 - **Front desk:** ring the service bell; pull the lamp's chain, and the filament fades rather than cuts.
 - **Museum:** a flicked turntable rumbles on its bearing.
 - **Study:** the desk scroll rustles open and taps to rest.
+- **Hover tips:** a small cream notice beside the cursor names what you can do with the thing under it (ring the bell, pull the chain, walk up to an exhibit, step into a room, sit at the typewriter).
 
 ### Shading
 
@@ -127,7 +134,7 @@ Each room has an ambience: a bed, a few sources, and a generated reverb sized to
 | Study | charcoal, kettle at a simmer, bronze eave bells |
 | Cinema | room tone under the projector |
 
-- **Footsteps** are voiced by the floor: terrazzo, oak, old boards (which sometimes creak), or carpet.
+- **Footsteps** are voiced by the floor: terrazzo, oak, the study's clay tiles (a dense knock with a little ring), or carpet.
 - **Links and buttons** get:
   - a rollover breath;
   - a key press;
@@ -141,9 +148,10 @@ Each room has an ambience: a bed, a few sources, and a generated reverb sized to
 - **Museum:** text glyphs replaced with icons.
 - **Sound toggle:** speaker icons and a breathing level meter.
 - **Mobile menu:** a directory of the rooms.
+- **Keyboard:** `1`–`4` walk to the rooms, `0` back to the lobby, `M` toggles sound, `?` (or the corner key button) opens a card of every key, including the current room's. Space plays and pauses the reel.
 
 ## Diagnostics
 
 - `?ao` / `?noao`: force ambient occlusion on or off.
 
-`?cam=x,y,z,tx,ty,tz[,fov]` pins the camera; `?slow=N` plays camera moves N times slower.
+`?cam=x,y,z,tx,ty,tz[,fov]` pins the camera (in the cinema too: the seated head-turn is held still); `?slow=N` plays camera moves N times slower.
