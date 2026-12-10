@@ -576,7 +576,25 @@ const LAMP = {
   capOut: new THREE.MeshPhysicalMaterial({ color: "#0f5a37", roughness: 0.08, clearcoat: 1, side: THREE.DoubleSide }),
   glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.8), toneMapped: false, transparent: true, opacity: 0.85 }),
 };
-function BankersLamp(props) {
+function BankersLamp({ active, ...props }) {
+  const on = useRef(1), lit = useRef(1), light = useRef(), chain = useRef();
+  useFrame((_, dt) => {
+    // a filament: it comes up and dies away over a fraction of a second, not at once
+    lit.current += (on.current - lit.current) * (1 - Math.exp(-dt / (on.current ? 0.08 : 0.18)));
+    const k = lit.current;
+    if (light.current) light.current.intensity = 1.6 * k;
+    LAMP.glassIn.emissiveIntensity = 1.3 * k;
+    LAMP.glow.opacity = 0.85 * k;
+    M.bulb.color.setRGB(0.25 + 2.75 * k, 0.22 + 2.18 * k, 0.18 + 1.32 * k);
+    if (chain.current) chain.current.position.y += (0 - chain.current.position.y) * (1 - Math.exp(-dt / 0.06));
+  });
+  const pull = (e) => {
+    if (!active) return;
+    e.stopPropagation();
+    on.current = on.current ? 0 : 1;
+    if (chain.current) chain.current.position.y = -0.018;
+    SFX.play("pullChain");
+  };
   const foot = useMemo(() => new THREE.LatheGeometry([[0, 0], [0.078, 0], [0.08, 0.006], [0.074, 0.01], [0.06, 0.016], [0.052, 0.024], [0.03, 0.03], [0, 0.031]].map(([x, y]) => new THREE.Vector2(x, y)), 40), []);
   const L = 0.26, R = 0.068;
   return (
@@ -608,11 +626,20 @@ function BankersLamp(props) {
         ))}
         <mesh material={M.bulb} position-y={-0.012}><sphereGeometry args={[0.02, 12, 8]} /></mesh>
         <mesh material={LAMP.glow} position-y={-0.002} rotation-x={Math.PI / 2}><planeGeometry args={[L - 0.01, 2 * R - 0.01]} /></mesh>
-        {/* the pull chain: beads hanging from the socket, a brass fob at the end */}
-        {[0, 1, 2, 3, 4, 5, 6].map((k) => <mesh key={k} material={M.brass} position={[0.05, -0.02 - k * 0.011, -0.02]}><sphereGeometry args={[0.0025, 6, 4]} /></mesh>)}
-        <Cyl r={0.004} r2={0.0025} h={0.016} m={M.brass} position={[0.05, -0.1, -0.02]} />
+        {/* the pull chain: beads hanging from the socket, a brass fob at the end; a tug switches the lamp */}
+        <group
+          ref={chain}
+          onClick={pull}
+          onPointerOver={(e) => { if (active) { e.stopPropagation(); document.body.style.cursor = "pointer"; } }}
+          onPointerOut={() => { if (active) document.body.style.cursor = ""; }}
+        >
+          {[0, 1, 2, 3, 4, 5, 6].map((k) => <mesh key={k} material={M.brass} position={[0.05, -0.02 - k * 0.011, -0.02]}><sphereGeometry args={[0.0025, 6, 4]} /></mesh>)}
+          <Cyl r={0.004} r2={0.0025} h={0.016} m={M.brass} position={[0.05, -0.1, -0.02]} />
+          {/* a generous, invisible handle round the chain */}
+          <mesh position={[0.05, -0.06, -0.02]}><boxGeometry args={[0.05, 0.11, 0.05]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
+        </group>
       </group>
-      <pointLight position-y={0.24} intensity={1.6} distance={2.4} color="#ffd49a" />
+      <pointLight ref={light} position-y={0.24} intensity={1.6} distance={2.4} color="#ffd49a" />
     </group>
   );
 }
@@ -676,7 +703,7 @@ function BentwoodChair(props) {
   );
 }
 
-function WritingTable() {
+function WritingTable({ active }) {
   const W = 1.6, Dp = 0.82, H = TB.top;
   const m = [MC.x - TB.x, MC.z - TB.z];
   return (
@@ -693,7 +720,7 @@ function WritingTable() {
           <Cyl r={0.022} h={0.02} m={M.brass} position-y={0.01} />
         </group>
       )))}
-      <BankersLamp position={[m[0] - 0.56, H, m[1] - 0.16]} rotation-y={0.35} />
+      <BankersLamp active={active} position={[m[0] - 0.56, H, m[1] - 0.16]} rotation-y={0.35} />
       {/* envelopes ready on the left, and a fountain pen */}
       {[0, 1, 2, 3].map((k) => <Box key={k} s={[0.226, 0.0024, 0.112]} m={k % 2 ? M.kraft : M.cream} position={[m[0] - 0.47, H + 0.002 + k * 0.0026, m[1] + 0.24]} rotation-y={0.1 - k * 0.05} />)}
       <group position={[m[0] - 0.33, H + 0.006, m[1] + 0.34]} rotation-y={0.6}>
@@ -756,7 +783,7 @@ export default function Desk({ active = false, reduced = false }) {
       <Room />
       <Ceiling />
       <Reception active={active} />
-      <WritingTable />
+      <WritingTable active={active} />
       <Typewriter active={active} reduced={reduced} />
     </group>
   );
