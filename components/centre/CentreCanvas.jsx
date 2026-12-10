@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { EffectComposer, Bloom, Vignette, Noise, N8AO } from "@react-three/postprocessing";
@@ -333,6 +333,16 @@ function CameraRig({ pathname, reduced }) {
   return null;
 }
 
+// mounted inside the scene's Suspense: once everything above it has loaded and two frames have drawn, the
+// house lights come up (the wrapper fades in from black) and the loader goes
+function Ready({ onReady }) {
+  const n = useRef(0);
+  useFrame(() => {
+    if (n.current++ === 2) onReady();
+  });
+  return null;
+}
+
 function Lights() {
   return (
     <>
@@ -348,6 +358,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   // the collection, hung in the order the work was made
   const collection = useMemo(() => [...projects].sort((a, b) => new Date(a.date) - new Date(b.date)), [projects]);
   const wrap = useRef(null);
+  const [ready, setReady] = useState(false);
 
   // the world scrolls away with the first screenful, so the HTML laid over it stays registered
   useEffect(() => {
@@ -377,7 +388,12 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   const dpr = useMemo(() => [1, Math.min(1.5, typeof window !== "undefined" ? window.devicePixelRatio : 1)], []);
 
   return (
-    <div ref={wrap} className="centre-canvas" aria-hidden="true">
+    <>
+    <div className="centre-loader" data-done={ready ? "" : undefined} aria-hidden="true">
+      <span className="centre-loader-lamp" />
+      <span>Lighting the building</span>
+    </div>
+    <div ref={wrap} className="centre-canvas" data-ready={ready ? "" : undefined} aria-hidden="true">
       <Canvas
         dpr={dpr}
         camera={{ position: [30, 34, 26], fov: 36, near: 0.1, far: 300 }}
@@ -402,6 +418,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           </Suspense>
           <Desk active={ROOM_OF_ROUTE[pathname] === "desk"} reduced={reduced} />
           <CameraRig pathname={pathname} reduced={reduced} />
+          <Ready onReady={() => setReady(true)} />
           {fx && <EffectComposer multisampling={4}>
             {/* ambient occlusion: the contact darkening where a foot meets the floor, a vitrine sits on its plinth
                 or a shelf meets the wall. Without it every object floats a hair above the room. */}
@@ -413,5 +430,6 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
         </Suspense>
       </Canvas>
     </div>
+    </>
   );
 }

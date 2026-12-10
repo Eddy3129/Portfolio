@@ -273,6 +273,40 @@ canvas {
   inset: 0;
   z-index: 0;
   will-change: transform;
+  /* the house lights come up once the building has drawn */
+  opacity: 0;
+  transition: opacity 1.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.centre-canvas[data-ready] { opacity: 1; }
+/* while it loads: a filament warming in the dark, and a line of type */
+.centre-loader {
+  position: fixed;
+  right: 24px;
+  bottom: 22px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 10.5px var(--font-mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(241, 233, 220, 0.5);
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+.centre-loader[data-done] { opacity: 0; }
+.centre-loader-lamp {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--lamp) 60%, transparent);
+  animation: filament 1.8s ease-in-out infinite;
+}
+@keyframes filament { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .centre-canvas { transition: none; }
+  .centre-loader-lamp { animation: none; }
 }
 .world-error {
   position: fixed;
