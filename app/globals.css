@@ -2668,3 +2668,27 @@ html[data-travel]::view-transition-new(*) { animation: none; opacity: 0; }
 .travel[data-kind="walk"][data-phase="land"] .travel-card { animation: travel-fade-out 0.45s ease-in both; }
 .travel[data-kind="walk"] .travel-name { margin-top: 8px; font-size: clamp(34px, 4.6vw, 64px); }
 .travel[data-kind="walk"] .travel-line { margin-top: 8px; }
+
+/* ---- entrances: each page's pieces come in, in order, the moment the camera lands (or on first load). They are
+   gated on html:not([data-travel]) so they run on landing, not unseen while the page is held back; `translate` and
+   a backwards fill leave each element's own transform and transitions alone once it is in */
+@keyframes enter-rise { from { opacity: 0; translate: 0 16px; filter: blur(6px); } }
+html:not([data-travel]) :is(.lobby-kicker, .lobby-name, .lobby-role, .lobby-lede, .lobby-door, .hall-head, .hall-hint, .studio-hint, .cin-controls) {
+  animation: enter-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) var(--enter, 0s) backwards;
+}
+.lobby-kicker { --enter: 0.05s; }
+.lobby-name { --enter: 0.14s; }
+.lobby-role { --enter: 0.28s; }
+.lobby-lede { --enter: 0.4s; }
+.lobby-door:nth-child(1) { --enter: 0.55s; }
+.lobby-door:nth-child(2) { --enter: 0.63s; }
+.lobby-door:nth-child(3) { --enter: 0.71s; }
+.lobby-door:nth-child(4) { --enter: 0.79s; }
+.hall-head { --enter: 0.1s; }
+.hall-hint, .studio-hint { --enter: 0.35s; }
+.cin-controls { --enter: 0.25s; }
+/* the front desk's own rise, likewise held for the landing */
+html[data-travel] .desk-intro { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-travel]) :is(.lobby-kicker, .lobby-name, .lobby-role, .lobby-lede, .lobby-door, .hall-head, .hall-hint, .studio-hint, .cin-controls) { animation: none; }
+}

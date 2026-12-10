@@ -170,6 +170,10 @@ One move in three beats, as a film cuts between scenes (`components/centre/Trave
   - The page is held back with `html[data-travel]`, and its view-transition snapshot is hidden too.
   - A 7 s cap releases it whatever happens.
 - **Root cross-fade:** the default root cross-fade is turned off; it froze the canvas for a moment on every navigation.
+- **Entrances:** each page's pieces (the lobby's kicker, name, role, lede and door plates in turn; the museum head and hint; the study hint; the cinema controls; the desk intro) rise in, staggered, at the moment of landing.
+  - The animations are gated on `html:not([data-travel])`, so they don't play unseen while the page is held.
+- **Sound follows the camera:** while craning, the building's air plays; the next room's ambience fills in on landing.
+- **First load:** the lobby opens on an establishing shot, a slow 4 s push-in from further out and higher while the world fades in.
 - **No travel** with reduced motion or without the 3D world.
 
 ## Diagnostics

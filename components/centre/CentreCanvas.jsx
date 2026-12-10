@@ -84,6 +84,21 @@ function CameraRig({ pathname, reduced }) {
     orbit.current.off.subVectors(to.p, to.t);
     const prevRoom = lastRoom.current, sameRoom = prevRoom === ROOM_OF_ROUTE[pathname];
     lastRoom.current = ROOM_OF_ROUTE[pathname];
+    // the first view of the building: an establishing shot, pushing in slowly from further out and higher up while
+    // the world fades in, the way a film opens on the outside of the place before the story starts
+    if (first.current && !reduced && !CAM && pathname === "/") {
+      first.current = false;
+      const back = to.p.clone().sub(to.t).multiplyScalar(0.32).add(v3([0, 2.5, 0]));
+      const from = { p: to.p.clone().add(back), t: to.t.clone(), fov: to.fov + 5 };
+      camera.position.copy(from.p);
+      look.current.copy(from.t);
+      camera.fov = from.fov;
+      camera.lookAt(look.current);
+      camera.updateProjectionMatrix();
+      flight.current = { from, to, c1: from.p.clone().lerp(to.p, 1 / 3), c2: from.p.clone().lerp(to.p, 2 / 3), intro: true, t: 0, dur: 4.2 };
+      setCentre({ arrived: false });
+      return;
+    }
     if (first.current || reduced) {
       first.current = false;
       camera.position.copy(to.p);
@@ -251,7 +266,7 @@ function CameraRig({ pathname, reduced }) {
       }
     } else if (f) {
       f.t = Math.min(1, f.t + dt / f.dur);
-      const e = f.cross ? glide(f.t) : ease(f.t), u = 1 - e;
+      const e = f.cross || f.intro ? glide(f.t) : ease(f.t), u = 1 - e;
       // the cubic Bézier: start, the two handles, end
       const b0 = u * u * u, b1 = 3 * u * u * e, b2 = 3 * u * e * e, b3 = e * e * e;
       const px = camera.position.x, pz = camera.position.z;
