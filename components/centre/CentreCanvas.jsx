@@ -367,6 +367,13 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
 
   // ?nofx renders without the post-processing pass (a diagnostic, and a lighter mode)
   const fx = useMemo(() => typeof location === "undefined" || !new URLSearchParams(location.search).has("nofx"), []);
+  // ambient occlusion is the costliest pass: off on touch devices and small machines; ?ao forces it on, ?noao off
+  const ao = useMemo(() => {
+    if (typeof window === "undefined" || !fx) return false;
+    const q = new URLSearchParams(location.search);
+    if (q.has("ao")) return true;
+    return !q.has("noao") && !matchMedia("(pointer: coarse)").matches && (navigator.hardwareConcurrency ?? 8) >= 4;
+  }, [fx]);
   const dpr = useMemo(() => [1, Math.min(1.5, typeof window !== "undefined" ? window.devicePixelRatio : 1)], []);
 
   return (
@@ -398,7 +405,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           {fx && <EffectComposer multisampling={4}>
             {/* ambient occlusion: the contact darkening where a foot meets the floor, a vitrine sits on its plinth
                 or a shelf meets the wall. Without it every object floats a hair above the room. */}
-            <N8AO halfRes aoRadius={0.9} distanceFalloff={0.6} intensity={2.2} color="#0b0806" quality="medium" />
+            {ao && <N8AO halfRes aoRadius={0.6} distanceFalloff={0.5} intensity={2.6} color="#0b0806" quality="medium" />}
             <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />
             <Noise opacity={0.035} premultiply />
             <Vignette offset={0.25} darkness={0.75} />
