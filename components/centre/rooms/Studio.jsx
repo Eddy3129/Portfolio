@@ -2383,7 +2383,14 @@ function DeskScroll() {
   const r = useRef({}), t = useRef(0);
   useFrame((_, dt) => {
     const o = r.current, D = DESK_SCROLL, end = TIE + UNROLL, step = Math.min(dt, 0.1);
-    t.current = getCentre().studio === "story" ? Math.min(end, t.current + step) : Math.max(0, t.current - step * 1.3);
+    const was = t.current, opening = getCentre().studio === "story";
+    t.current = opening ? Math.min(end, t.current + step) : Math.max(0, t.current - step * 1.3);
+    // the sound follows the film: the silk strap untied, the roll rustling across the desk, the knob's tap at rest
+    if (opening && was < 0.02 && t.current >= 0.02) SFX.play("scrollUntie");
+    if (opening && was < TIE && t.current >= TIE) SFX.play("scrollRoll", { dur: UNROLL });
+    if (opening && was < end && t.current >= end) SFX.play("scrollRest");
+    if (!opening && was >= end - 0.01 && t.current < end - 0.01) SFX.play("scrollRoll", { dur: UNROLL / 1.3 });
+    if (!opening && was > 0.02 && t.current <= 0.02) SFX.play("scrollRest");
     const a = ss(0, TIE, t.current), u = ss(TIE, end, t.current);
     // tell the page when the paper is fully open (the ink then comes up) or starts to close (it goes at once)
     const opened = u > 0.995;
