@@ -10,6 +10,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ROOMS, DESK } from "@/lib/centre/world";
 import { getCentre } from "@/lib/centre/store";
+import { SFX } from "@/lib/sfx";
 import Typewriter from "./Typewriter";
 
 const R = ROOMS.desk;
@@ -315,7 +316,59 @@ function Room() {
 }
 
 // the reception counter, the credenza, the pigeonhole rack, the name board and the clock
-function Reception() {
+// The service bell, as the desk bell is made: a cast base (japanned black, a felt pad under it), a nickel-plated
+// steel gong in a shallow dome with a flared rim, standing on a post, and through its crown the plunger, a domed
+// button on a rod. Pressing it trips a hammer inside against the rim. Here a click presses it, and it rings.
+const NICKEL = new THREE.MeshStandardMaterial({ color: "#d9dcdf", metalness: 1, roughness: 0.16 });
+function ServiceBell({ active, ...props }) {
+  const plunger = useRef(), gong = useRef();
+  const press = useRef(0), ring = useRef(0);
+  const geo = useMemo(() => {
+    const v = (pts) => pts.map(([x, y]) => new THREE.Vector2(x, y));
+    return {
+      base: new THREE.LatheGeometry(v([[0, 0], [0.05, 0], [0.052, 0.004], [0.05, 0.014], [0.044, 0.02], [0.012, 0.024], [0, 0.024]]), 40),
+      // the gong: a low dome, a shoulder, then the rim flaring out and down
+      gong: new THREE.LatheGeometry(v([[0.008, 0.062], [0.02, 0.06], [0.034, 0.054], [0.043, 0.044], [0.048, 0.032], [0.05, 0.022], [0.0505, 0.02]]), 48),
+      cap: new THREE.LatheGeometry(v([[0, 0.012], [0.008, 0.011], [0.012, 0.007], [0.0125, 0.002], [0.011, 0]]), 24),
+    };
+  }, []);
+  useFrame((_, dt) => {
+    press.current = Math.max(0, press.current - dt * 6);
+    ring.current = Math.max(0, ring.current - dt * 0.8);
+    if (plunger.current) plunger.current.position.y = 0.074 - Math.sin(Math.min(1, press.current) * Math.PI) * 0.006;
+    // the gong shivers as it rings
+    if (gong.current) gong.current.rotation.z = Math.sin(performance.now() * 0.09) * 0.012 * ring.current;
+  });
+  return (
+    <group
+      {...props}
+      onPointerOver={(e) => { if (!active) return; e.stopPropagation(); document.body.style.cursor = "pointer"; }}
+      onPointerOut={() => { if (active) document.body.style.cursor = ""; }}
+      onClick={(e) => {
+        if (!active) return;
+        e.stopPropagation();
+        press.current = 1;
+        ring.current = 1;
+        SFX.play("deskBell");
+      }}
+    >
+      <mesh geometry={geo.base} material={M.ink} />
+      <mesh material={M.leather} position-y={-0.0005} rotation-x={-Math.PI / 2}><circleGeometry args={[0.049, 32]} /></mesh>
+      <Cyl r={0.006} h={0.04} m={NICKEL} position-y={0.04} />
+      <mesh ref={gong} geometry={geo.gong}>
+        <meshStandardMaterial attach="material" color="#d9dcdf" metalness={1} roughness={0.16} side={THREE.DoubleSide} />
+      </mesh>
+      <group ref={plunger} position-y={0.074}>
+        <Cyl r={0.0025} h={0.02} m={NICKEL} position-y={-0.008} />
+        <mesh geometry={geo.cap} material={NICKEL} />
+      </group>
+      {/* a generous invisible target, so the bell is easy to hit */}
+      <mesh position-y={0.04}><cylinderGeometry args={[0.08, 0.08, 0.1, 12]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
+    </group>
+  );
+}
+
+function Reception({ active }) {
   const tex = useMemo(() => ({ name: nameBoard(), clock: clockFace(), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
   const hands = useRef([]);
   const tick = useRef(1);
@@ -367,12 +420,7 @@ function Reception() {
         <meshStandardMaterial map={tex.plate} roughness={0.35} metalness={0.5} />
       </mesh>
       {/* on the counter: the service bell, the visitor badges in their stand, the guest book and a fern */}
-      <group position={[C.x - 2.1, H + 0.03, C.z + 0.12]}>
-        <Cyl r={0.06} h={0.025} m={M.ink} position-y={0.0125} />
-        <mesh material={M.brass} position-y={0.025}><sphereGeometry args={[0.052, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
-        <Cyl r={0.006} h={0.03} m={M.brass} position-y={0.085} />
-        <Cyl r={0.012} h={0.008} m={M.brass} position-y={0.1} />
-      </group>
+      <ServiceBell position={[C.x - 2.1, H + 0.03, C.z + 0.12]} active={active} />
       <group position={[C.x - 1.15, H + 0.03, C.z + 0.14]} rotation-y={0.15}>
         <Box s={[0.34, 0.025, 0.14]} m={M.oak} position-y={0.0125} />
         {[0, 1, 2].map((k) => (
@@ -625,7 +673,7 @@ export default function Desk({ active = false, reduced = false }) {
     <group>
       <Room />
       <Ceiling />
-      <Reception />
+      <Reception active={active} />
       <WritingTable />
       <Typewriter active={active} reduced={reduced} />
     </group>
