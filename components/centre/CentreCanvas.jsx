@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
-import { EffectComposer, Bloom, Vignette, Noise } from "@react-three/postprocessing";
+import { EffectComposer, Bloom, Vignette, Noise, N8AO } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { shotFor, surfaceFor, ROOM_OF_ROUTE, SEAT_PITCH, walkRoute, walkPoints } from "@/lib/centre/world";
@@ -396,6 +396,9 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           <Desk active={ROOM_OF_ROUTE[pathname] === "desk"} reduced={reduced} />
           <CameraRig pathname={pathname} reduced={reduced} />
           {fx && <EffectComposer multisampling={4}>
+            {/* ambient occlusion: the contact darkening where a foot meets the floor, a vitrine sits on its plinth
+                or a shelf meets the wall. Without it every object floats a hair above the room. */}
+            <N8AO halfRes aoRadius={0.9} distanceFalloff={0.6} intensity={2.2} color="#0b0806" quality="medium" />
             <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />
             <Noise opacity={0.035} premultiply />
             <Vignette offset={0.25} darkness={0.75} />

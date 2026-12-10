@@ -49,54 +49,93 @@ const rand = (k) => {
   return x - Math.floor(x);
 };
 function travertine() {
-  return noiseCanvas(512, 512, (g, w, h) => {
-    g.fillStyle = "#d8cbb2";
+  // Roman travertine as the Kimbell laid it: large slabs (one texture = 2 x 4 slabs, about 0.8 x 1.6 m each) in
+  // running bond, the joints hairline and a shade lighter than the stone. The stone is a warm cream, and its
+  // character is in the bedding: long, wavering horizontal veins of darker and paler calcite, and the voids gas
+  // bubbles left, small dark lenses stretched along the bed.
+  return noiseCanvas(1024, 1024, (g, w, h) => {
+    g.fillStyle = "#d9ccb3";
     g.fillRect(0, 0, w, h);
-    // courses of stone, each its own shade, with fine horizontal veins and pits
-    for (let r = 0; r < 8; r++) {
-      const y = r * 64;
-      for (let c = 0; c < 2; c++) {
-        const k = r * 2 + c, x = c * 256 + (r % 2) * 128;
-        g.fillStyle = `hsl(38, ${22 + rand(k) * 10}%, ${74 + rand(k + 9) * 8}%)`;
-        g.fillRect(x % w, y, 256, 64);
-        if (x + 256 > w) g.fillRect(0, y, (x + 256) % w, 64);
+    const course = h / 4, slab = w / 2;
+    for (let r = 0; r < 4; r++) {
+      const y = r * course;
+      for (let c = -1; c < 2; c++) {
+        const k = r * 3 + c + 3, x = c * slab + (r % 2) * slab * 0.5;
+        g.fillStyle = `hsl(${36 + rand(k) * 4}, ${20 + rand(k + 1) * 7}%, ${77 + rand(k + 9) * 4}%)`;
+        g.fillRect(x, y, slab, course);
       }
-      for (let v = 0; v < 26; v++) {
-        g.strokeStyle = `rgba(120, 96, 64, ${0.03 + rand(r * 50 + v) * 0.06})`;
-        g.lineWidth = 0.6 + rand(v + r) * 1.4;
-        const yy = y + rand(r * 31 + v) * 64;
+      // the bedding: bands of veins that wander together
+      for (let v = 0; v < 70; v++) {
+        const dark = rand(r * 90 + v) > 0.35;
+        g.strokeStyle = dark ? `rgba(122, 96, 62, ${0.03 + rand(r * 50 + v) * 0.08})` : `rgba(255, 248, 230, ${0.05 + rand(v + 3) * 0.1})`;
+        g.lineWidth = 0.5 + rand(v + r) * (dark ? 2.2 : 3.5);
+        const yy = y + rand(r * 31 + v) * course, amp = 1 + rand(v * 3) * 4, fq = 0.004 + rand(v * 7) * 0.01;
+        const x0 = rand(v * 11 + r) * w * 0.6, len = w * (0.3 + rand(v * 13) * 0.9);
         g.beginPath();
-        g.moveTo(0, yy);
-        for (let x = 0; x <= w; x += 32) g.lineTo(x, yy + Math.sin(x * 0.02 + v) * 1.2);
+        for (let x = x0; x <= x0 + len; x += 16) {
+          const yv = yy + Math.sin(x * fq + v) * amp + Math.sin(x * fq * 3.1 + r) * amp * 0.3;
+          x === x0 ? g.moveTo(x % w, yv) : g.lineTo(x, yv);
+        }
         g.stroke();
       }
-      g.fillStyle = "rgba(90, 72, 50, 0.2)";
-      g.fillRect(0, y, w, 1);
+      // voids: dark lenses along the bed, each with a pale lip
+      for (let i = 0; i < 46; i++) {
+        const k = r * 300 + i, vx = rand(k) * w, vy = y + 6 + rand(k + 1) * (course - 12), vw = 2 + rand(k + 2) * 14, vh = 1 + rand(k + 3) * 2.6;
+        g.fillStyle = `rgba(92, 70, 44, ${0.25 + rand(k + 4) * 0.35})`;
+        g.beginPath();
+        g.ellipse(vx, vy, vw, vh, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "rgba(255, 250, 236, 0.35)";
+        g.fillRect(vx - vw * 0.7, vy + vh, vw * 1.4, 1);
+      }
+      // the joints: a hairline of pale grout, the slab edge just catching shadow beneath
+      g.fillStyle = "rgba(240, 232, 214, 0.9)";
+      g.fillRect(0, y, w, 2);
+      g.fillStyle = "rgba(96, 76, 52, 0.18)";
+      g.fillRect(0, y + 2, w, 1);
+      for (let c = 0; c < 3; c++) {
+        const x = (c * slab + (r % 2) * slab * 0.5) % w;
+        g.fillStyle = "rgba(240, 232, 214, 0.9)";
+        g.fillRect(x, y, 2, course);
+      }
     }
-    for (let i = 0; i < 400; i++) {
-      g.fillStyle = `rgba(110, 88, 60, ${0.08 + rand(i) * 0.15})`;
-      g.fillRect(rand(i + 1) * w, rand(i + 2) * h, 1 + rand(i + 3) * 5, 1);
+    // a faint mottle over all, so no two square metres match
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = `rgba(${rand(i + 7) > 0.5 ? "255,250,238" : "120,96,64"}, ${0.015 + rand(i) * 0.03})`;
+      g.beginPath();
+      g.arc(rand(i + 1) * w, rand(i + 2) * h, 6 + rand(i + 3) * 40, 0, Math.PI * 2);
+      g.fill();
     }
   });
 }
 function parquet() {
-  return noiseCanvas(512, 512, (g, w, h) => {
-    // rows of short oak strips, staggered, every strip its own tone, with dark joints
-    const rowH = 16, len = 96;
+  // the Kimbell's floor is quartersawn white oak: long, narrow boards, pale and barely figured, laid end-matched
+  // with the butt joints scattered. Each board gets its own tone and its own straight grain; a light finish.
+  return noiseCanvas(1024, 1024, (g, w, h) => {
+    const rowH = 24;
     for (let r = 0; r < h / rowH; r++) {
-      const off = rand(r * 7.3) * len;
-      for (let x = -len; x < w + len; x += len) {
-        const k = r * 40 + Math.floor((x + off) / len);
-        const l = 42 + rand(k) * 12, s = 24 + rand(k + 3) * 14;
-        g.fillStyle = `hsl(${30 + rand(k + 5) * 6}, ${s}%, ${l}%)`;
-        g.fillRect(x + off, r * rowH, len, rowH);
-        g.fillStyle = "rgba(255, 230, 190, 0.08)";
-        for (let gr = 0; gr < 3; gr++) g.fillRect(x + off, r * rowH + 3 + gr * 4 + rand(k + gr) * 2, len, 1);
-        g.fillStyle = "rgba(40, 24, 12, 0.55)";
-        g.fillRect(x + off, r * rowH, 1, rowH);
+      let x = -rand(r * 7.3) * 380;
+      let b = 0;
+      while (x < w) {
+        const k = r * 40 + b++, len = 240 + rand(k + 11) * 300;
+        const l = 50 + rand(k) * 9, s = 22 + rand(k + 3) * 10;
+        g.fillStyle = `hsl(${32 + rand(k + 5) * 5}, ${s}%, ${l}%)`;
+        g.fillRect(x, r * rowH, len, rowH);
+        // the grain: fine straight lines, some darker, and the odd ray fleck quartersawn oak shows
+        for (let gr = 0; gr < 7; gr++) {
+          g.fillStyle = rand(k + gr * 3) > 0.5 ? "rgba(90, 60, 30, 0.10)" : "rgba(255, 236, 200, 0.10)";
+          g.fillRect(x, r * rowH + 2 + gr * 3 + rand(k + gr) * 2, len, 0.8 + rand(k * gr) * 0.8);
+        }
+        for (let f = 0; f < 4; f++) {
+          g.fillStyle = "rgba(255, 240, 210, 0.16)";
+          g.fillRect(x + rand(k + f * 5) * len, r * rowH + rand(k + f) * rowH, 6 + rand(f + k) * 18, 1.5);
+        }
+        g.fillStyle = "rgba(40, 24, 12, 0.45)"; // the butt joint
+        g.fillRect(x, r * rowH, 1.5, rowH);
+        x += len;
       }
-      g.fillStyle = "rgba(40, 24, 12, 0.5)";
-      g.fillRect(0, r * rowH, w, 1);
+      g.fillStyle = "rgba(40, 24, 12, 0.38)";
+      g.fillRect(0, r * rowH, w, 1.2);
     }
   });
 }
@@ -125,7 +164,7 @@ function Surfaces() {
   const floor = useRef();
   const tex = useMemo(() => {
     const p = parquet(), tv = travertine(), tv2 = travertine();
-    p.repeat.set(9, 9);
+    p.repeat.set(5, 5);
     tv.repeat.set(R.x1 - R.x0, H).divideScalar(3.2);
     tv2.repeat.set((R.z1 - R.z0) / 3.2, H / 3.2);
     return { p, tv, tv2 };
@@ -293,16 +332,23 @@ function RisingWalls({ active }) {
     g.current.scale.y = Math.max(0.001, k.v);
     g.current.visible = k.v > 0.002;
   });
-  const wall = (x, z0, z1, y0, y1) => (
+  // faced in the same travertine as the rest of the hall (a box maps the whole texture to each face, so each
+  // wall gets its own repeat, sized to its face)
+  const tex = useMemo(() => [[4.6, H], [1.1, H]].map(([y0, y1]) => {
+    const t = travertine();
+    t.repeat.set((R.z1 - R.z0) / 3.2, (y1 - y0) / 3.2);
+    return t;
+  }), []);
+  const wall = (x, z0, z1, y0, y1, t) => (
     <mesh position={[x, (y0 + y1) / 2 - 1.1, (z0 + z1) / 2]}>
       <boxGeometry args={[0.3, y1 - y0, z1 - z0]} />
-      <meshStandardMaterial color="#d4c7ad" roughness={0.9} />
+      <meshStandardMaterial map={t} color="#f2ece2" roughness={0.88} />
     </mesh>
   );
   return (
     <group ref={g} position-y={1.1}>
-      {wall(0.35, R.z0, R.z1, 4.6, H)}
-      {wall(R.x1 - 0.2, R.z0, R.z1, 1.1, H)}
+      {wall(0.35, R.z0, R.z1, 4.6, H, tex[0])}
+      {wall(R.x1 - 0.2, R.z0, R.z1, 1.1, H, tex[1])}
     </group>
   );
 }
@@ -481,7 +527,8 @@ function Plinth({ x, z, ry, index, project, active }) {
             {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => (
               <mesh key={`${sx}${sz}`} position={[sx * (PLINTH.w / 2 - 0.02), 0.66, sz * (PLINTH.w / 2 - 0.02)]}>
                 <boxGeometry args={[0.012, 1.3, 0.012]} />
-                <meshStandardMaterial color="#f4f8f8" transparent opacity={0.5} />
+                {/* a glass edge seen end-on: even low-iron glass shows a thread of aqua at its polished arris */}
+                <meshStandardMaterial color="#cfeae2" transparent opacity={0.55} roughness={0.1} />
               </mesh>
             )))}
             {[0.015, 1.31].map((y) => (
@@ -504,6 +551,107 @@ function Plinth({ x, z, ry, index, project, active }) {
         </group>
       </group>
       {project && !OFF.has("boards") && <InfoBoard project={project} index={index} position={[BOARD_LOCAL.x, 0, BOARD_LOCAL.z]} rotationY={BOARD_LOCAL.ry} />}
+    </group>
+  );
+}
+
+// The gallery bench, built as one is: a deck board of walnut on a frame of blackened steel flat bar (two
+// inverted-U legs joined by a stretcher, nylon glides under the feet), and on the deck a deep cushion in saddle
+// leather, buttoned in a diamond grid so the pleats run corner to corner, with a welt piped round its top edge.
+function leatherTex() {
+  return noiseCanvas(1024, 256, (g, w, h) => {
+    g.fillStyle = "#7a4a2c";
+    g.fillRect(0, 0, w, h);
+    // pebble grain
+    for (let i = 0; i < 9000; i++) {
+      g.fillStyle = rand(i) > 0.5 ? `rgba(30, 14, 6, ${0.05 + rand(i + 1) * 0.08})` : `rgba(255, 210, 160, ${0.03 + rand(i + 2) * 0.05})`;
+      g.fillRect(rand(i + 3) * w, rand(i + 4) * h, 1 + rand(i + 5) * 2.4, 1 + rand(i + 6) * 2);
+    }
+    // the buttons, in two staggered rows, each a dark dimple with pleats running to its neighbours
+    const pts = [];
+    for (let c = 0; c < 9; c++) pts.push([(c + 0.5) * w / 9, h * 0.3], [(c + 1) * w / 9, h * 0.7]);
+    g.lineCap = "round";
+    for (const [x, y] of pts) for (const [x2, y2] of pts) {
+      const dx = x2 - x, dy = y2 - y;
+      if (dx <= 0 || Math.abs(dx) > w / 17 || Math.abs(dy) < 1) continue;
+      g.strokeStyle = "rgba(25, 10, 4, 0.35)";
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      g.strokeStyle = "rgba(255, 214, 170, 0.12)";
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x2, y2 + 3); g.stroke();
+    }
+    for (const [x, y] of pts) {
+      const r = g.createRadialGradient(x, y, 0, x, y, 30);
+      r.addColorStop(0, "rgba(20, 8, 2, 0.55)");
+      r.addColorStop(0.35, "rgba(20, 8, 2, 0.2)");
+      r.addColorStop(1, "rgba(255, 220, 180, 0.08)");
+      g.fillStyle = r;
+      g.beginPath(); g.arc(x, y, 30, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#3a1e10";
+      g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(255, 210, 160, 0.35)";
+      g.beginPath(); g.arc(x - 1.5, y - 1.5, 2, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+function Bench(props) {
+  const L = 3.2, D = 0.72;
+  const tex = useMemo(() => {
+    const t = leatherTex();
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    return t;
+  }, []);
+  const cushion = useMemo(() => new RoundedBoxGeometry(L - 0.04, 0.13, D - 0.04, 4, 0.05), []);
+  const steel = { color: "#1a1a1b", metalness: 0.75, roughness: 0.45 };
+  return (
+    <group {...props}>
+      {/* the frame: two inverted-U legs in 60 x 12 mm flat bar, set in from the ends, and a stretcher */}
+      {[-1, 1].map((sx) => (
+        <group key={sx} position-x={sx * (L / 2 - 0.32)}>
+          {[-1, 1].map((sz) => (
+            <mesh key={sz} position={[0, 0.2, sz * (D / 2 - 0.08)]}>
+              <boxGeometry args={[0.06, 0.4, 0.012]} />
+              <meshStandardMaterial {...steel} />
+            </mesh>
+          ))}
+          <mesh position-y={0.406}>
+            <boxGeometry args={[0.06, 0.012, D - 0.14]} />
+            <meshStandardMaterial {...steel} />
+          </mesh>
+          {[-1, 1].map((sz) => (
+            <mesh key={sz} position={[0, 0.004, sz * (D / 2 - 0.08)]}>
+              <boxGeometry args={[0.064, 0.008, 0.03]} />
+              <meshStandardMaterial color="#e8e2d6" roughness={0.7} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      <mesh position-y={0.25}>
+        <boxGeometry args={[L - 0.64, 0.05, 0.012]} />
+        <meshStandardMaterial {...steel} />
+      </mesh>
+      {/* the deck: walnut, its edge showing as a dark reveal below the cushion */}
+      <mesh position-y={0.43}>
+        <boxGeometry args={[L, 0.036, D]} />
+        <meshStandardMaterial color="#3b2416" roughness={0.45} />
+      </mesh>
+      {/* the cushion, crowned a little, buttoned on top, and its piped welt */}
+      <mesh geometry={cushion} position-y={0.513}>
+        <meshStandardMaterial map={tex} roughness={0.55} metalness={0.02} />
+      </mesh>
+      {[-1, 1].map((sz) => (
+        <mesh key={sz} position={[0, 0.572, sz * (D / 2 - 0.03)]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.008, 0.008, L - 0.1, 8]} />
+          <meshStandardMaterial color="#5e3520" roughness={0.5} />
+        </mesh>
+      ))}
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * (L / 2 - 0.03), 0.572, 0]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.008, 0.008, D - 0.1, 8]} />
+          <meshStandardMaterial color="#5e3520" roughness={0.5} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -562,7 +710,7 @@ export default function Museum({ active, projects = [] }) {
         </group>
       ))}
       {/* a soft ceiling wash over the plinths, then two spots; the cans and cones carry the look */}
-      <rectAreaLight args={["#fff3e2", 3.6, 20, 12]} position={[11, H - 0.6, -25]} rotation-x={-Math.PI / 2} />
+      <rectAreaLight args={["#fff3e2", 2.4, 20, 12]} position={[11, H - 0.6, -25]} rotation-x={-Math.PI / 2} />
       {/* daylight from the vault slots, and a low warm fill so the travertine glows */}
       {active && [R.z0 + 5.5, R.z0 + 16.5].map((z) => (
         <rectAreaLight key={z} args={["#eef3f8", 3, 20, 1.2]} position={[11, H + 0.6, z]} rotation-x={-Math.PI / 2} />
@@ -570,15 +718,8 @@ export default function Museum({ active, projects = [] }) {
       {active && <pointLight position={[11, 3.2, -18]} intensity={9} distance={18} color="#ffd9a8" />}
       <spotLight position={[7, H - 1.2, -20]} target-position={[6, 1, -26]} angle={0.9} penumbra={0.8} intensity={55} color="#fff0dc" distance={26} />
       <spotLight position={[15, H - 1.2, -20]} target-position={[16, 1, -26]} angle={0.9} penumbra={0.8} intensity={55} color="#fff0dc" distance={26} />
-      {/* benches facing the cases */}
-      {[[11, -20.4]].map(([x, z]) => (
-        <group key={x} position={[x, 0, z]}>
-          <mesh position-y={0.46}><boxGeometry args={[3.2, 0.09, 0.75]} /><meshStandardMaterial color="#8a6a48" roughness={0.5} /></mesh>
-          {[-1.35, 1.35].map((dx) => (
-            <mesh key={dx} position={[dx, 0.22, 0]}><boxGeometry args={[0.07, 0.44, 0.66]} /><meshStandardMaterial {...METAL} /></mesh>
-          ))}
-        </group>
-      ))}
+      {/* the bench facing the cases */}
+      <Bench position={[11, 0, -20.4]} />
     </group>
   );
 }
