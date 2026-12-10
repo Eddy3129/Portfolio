@@ -138,23 +138,50 @@ function nameBoard() {
   });
 }
 function clockFace() {
-  return paint(256, 256, (g, w) => {
-    g.fillStyle = "#f3eee3";
-    g.beginPath();
-    g.arc(128, 128, 126, 0, Math.PI * 2);
-    g.fill();
+  // a regulator's two-piece dial: an enamel chapter ring with Roman hours and a minute track, round an
+  // engine-turned (guilloché) brass centre, with the small seconds dial set in above the hands' arbor
+  return paint(512, 512, (g, w) => {
+    const c = w / 2;
+    g.fillStyle = "#c9a35d"; // the brass centre
+    g.beginPath(); g.arc(c, c, 250, 0, Math.PI * 2); g.fill();
+    // guilloché: fine concentric waves, cut by the rose engine
+    g.strokeStyle = "rgba(90, 62, 20, 0.35)";
+    g.lineWidth = 1;
+    for (let r = 6; r < 160; r += 4) {
+      g.beginPath();
+      for (let k = 0; k <= 180; k++) { const a = (k / 180) * Math.PI * 2, rr = r + Math.sin(a * 24) * 1.6; g.lineTo(c + Math.cos(a) * rr, c + Math.sin(a) * rr); }
+      g.stroke();
+    }
+    // the enamel ring
+    g.fillStyle = "#f6f1e6";
+    g.beginPath(); g.arc(c, c, 250, 0, Math.PI * 2); g.arc(c, c, 165, 0, Math.PI * 2, true); g.fill();
+    g.strokeStyle = "#23201d";
+    g.lineWidth = 2;
+    for (const r of [244, 226, 168]) { g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke(); }
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      g.lineWidth = i % 5 ? 1.5 : 3.5;
+      g.beginPath(); g.moveTo(c + Math.sin(a) * 226, c - Math.cos(a) * 226); g.lineTo(c + Math.sin(a) * 244, c - Math.cos(a) * 244); g.stroke();
+    }
     g.fillStyle = "#23201d";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.font = `400 30px ${display()}`;
+    g.font = `400 44px ${display()}`;
     ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"].forEach((n, i) => {
       const a = (i / 12) * Math.PI * 2;
-      g.fillText(n, w / 2 + Math.sin(a) * 92, w / 2 - Math.cos(a) * 92);
+      g.save(); g.translate(c + Math.sin(a) * 196, c - Math.cos(a) * 196); g.rotate(a); g.fillText(n, 0, 2); g.restore();
     });
+    // the seconds dial
+    const sy = c - 82;
+    g.fillStyle = "#f6f1e6"; g.beginPath(); g.arc(c, sy, 52, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#23201d"; g.lineWidth = 1.5; g.beginPath(); g.arc(c, sy, 52, 0, Math.PI * 2); g.stroke();
     for (let i = 0; i < 60; i++) {
-      const a = (i / 60) * Math.PI * 2, r0 = i % 5 ? 116 : 110;
-      g.fillRect(128 + Math.sin(a) * r0 - 1, 128 - Math.cos(a) * r0 - 1, 2, 2);
+      const a = (i / 60) * Math.PI * 2, r0 = i % 5 ? 46 : 40;
+      g.lineWidth = i % 5 ? 1 : 2;
+      g.beginPath(); g.moveTo(c + Math.sin(a) * r0, sy - Math.cos(a) * r0); g.lineTo(c + Math.sin(a) * 51, sy - Math.cos(a) * 51); g.stroke();
     }
+    g.font = "500 15px ui-monospace, Menlo, monospace";
+    g.fillText("EDDY LIM · WIEN", c, c + 92);
   });
 }
 // the rack's slot labels and the badge on the counter
@@ -368,18 +395,82 @@ function ServiceBell({ active, ...props }) {
   );
 }
 
-function Reception({ active }) {
-  const tex = useMemo(() => ({ name: nameBoard(), clock: clockFace(), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
-  const hands = useRef([]);
-  const tick = useRef(1);
-  useFrame((_, dt) => {
-    // the clock keeps the visitor's own time, read once a second
-    if ((tick.current += dt) < 1) return;
-    tick.current = 0;
-    const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
+// The wall clock, a Vienna regulator: a slender walnut case glazed front and sides so the works show, a carved
+// pediment with turned finials over a cornice, the two-piece dial (enamel ring, guilloché centre, small seconds),
+// blued spade hands, one brass-cased weight on its cable and pulley (a timepiece: no strike), and the seconds
+// pendulum, a wooden rod with a large lenticular brass bob, swinging behind the glass. It beats seconds, in step
+// with the tick in the room's sound (both read the same clock: whole seconds of the page's time).
+const BLUED = new THREE.MeshStandardMaterial({ color: "#1d2b4a", metalness: 0.8, roughness: 0.3 });
+const GLASS = new THREE.MeshPhysicalMaterial({ color: "#ffffff", transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.1, clearcoat: 1, depthWrite: false });
+function Regulator({ face, ...props }) {
+  const pend = useRef(), hands = useRef([]);
+  const W = 0.46, Hc = 1.3, D = 0.16, dialY = Hc - 0.27, dialR = 0.155;
+  const geo = useMemo(() => {
+    const v = (pts) => pts.map(([x, y]) => new THREE.Vector2(x, y));
+    const ped = new THREE.Shape([[-W / 2 - 0.03, 0], [W / 2 + 0.03, 0], [0, 0.14]].map(([x, y]) => new THREE.Vector2(x, y)));
+    return {
+      finial: new THREE.LatheGeometry(v([[0, 0], [0.018, 0], [0.018, 0.01], [0.01, 0.018], [0.016, 0.03], [0.012, 0.045], [0.004, 0.058], [0, 0.062]]), 16),
+      drop: new THREE.LatheGeometry(v([[0, -0.12], [0.012, -0.11], [0.024, -0.07], [0.018, -0.04], [0.03, -0.02], [0.03, 0]]), 16),
+      ped: new THREE.ExtrudeGeometry(ped, { depth: 0.03, bevelEnabled: false }),
+      // the spade hands, cut as one flat shape each
+      hour: new THREE.ShapeGeometry(new THREE.Shape(v([[-0.004, -0.02], [0.004, -0.02], [0.003, 0.055], [0.012, 0.07], [0, 0.09], [-0.012, 0.07], [-0.003, 0.055]]))),
+      minute: new THREE.ShapeGeometry(new THREE.Shape(v([[-0.003, -0.025], [0.003, -0.025], [0.002, 0.105], [0.008, 0.115], [0, 0.135], [-0.008, 0.115], [-0.002, 0.105]]))),
+    };
+  }, []);
+  useFrame(() => {
+    const t = performance.now() / 1000;
+    // a seconds pendulum: at an end of its swing on every whole second (when the escapement ticks)
+    if (pend.current) pend.current.rotation.z = Math.cos(Math.PI * t) * 0.055;
+    const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
     if (hands.current[0]) hands.current[0].rotation.z = -(h / 12) * Math.PI * 2;
     if (hands.current[1]) hands.current[1].rotation.z = -(m / 60) * Math.PI * 2;
+    if (hands.current[2]) hands.current[2].rotation.z = -(sec / 60) * Math.PI * 2;
   });
+  const wood = M.walnut, dark = M.walnutDark;
+  return (
+    <group {...props}>
+      {/* the case: back board, four corner posts, top and bottom frames; glass in front and at the sides */}
+      <Box s={[W - 0.04, Hc, 0.015]} m={dark} position={[0, Hc / 2, 0.008]} />
+      {[-1, 1].map((sx) => [0.02, D - 0.02].map((z) => <Box key={`${sx}${z}`} s={[0.03, Hc, 0.03]} m={wood} position={[sx * (W / 2 - 0.015), Hc / 2, z]} />))}
+      {[0, Hc].map((y) => <Box key={y} s={[W + 0.04, 0.05, D + 0.04]} m={wood} position={[0, y + (y ? 0.025 : -0.025), D / 2]} />)}
+      <Box s={[W - 0.06, Hc - 0.02, 0.004]} m={GLASS} position={[0, Hc / 2, D + 0.002]} />
+      {[-1, 1].map((sx) => <Box key={sx} s={[0.004, Hc - 0.02, D - 0.04]} m={GLASS} position={[sx * (W / 2 - 0.002), Hc / 2, D / 2]} />)}
+      {/* the door's frame and its little brass key escutcheon */}
+      {[-1, 1].map((sx) => <Box key={sx} s={[0.028, Hc, 0.012]} m={wood} position={[sx * (W / 2 - 0.044), Hc / 2, D + 0.008]} />)}
+      <Box s={[0.01, 0.02, 0.004]} m={M.brass} position={[W / 2 - 0.044, Hc / 2, D + 0.016]} />
+      {/* the cornice, the pediment and three finials; the stepped base and its drop */}
+      <Box s={[W + 0.1, 0.035, D + 0.08]} m={dark} position={[0, Hc + 0.068, D / 2]} />
+      <mesh geometry={geo.ped} material={wood} position={[0, Hc + 0.085, D - 0.01]} />
+      {[[-W / 2 - 0.02, Hc + 0.085], [W / 2 + 0.02, Hc + 0.085], [0, Hc + 0.215]].map(([x, y]) => <mesh key={x} geometry={geo.finial} material={wood} position={[x, y, D - 0.0]} />)}
+      <Box s={[W + 0.08, 0.03, D + 0.06]} m={dark} position={[0, -0.065, D / 2]} />
+      <mesh geometry={geo.drop} material={wood} position={[0, -0.08, D / 2]} />
+      {/* the dial: a brass bezel, the painted face, the hands */}
+      <group position={[0, dialY, 0.05]}>
+        <mesh material={M.brass}><torusGeometry args={[dialR + 0.004, 0.006, 8, 40]} /></mesh>
+        <mesh position-z={0.001}><circleGeometry args={[dialR, 48]} /><meshStandardMaterial map={face} roughness={0.45} metalness={0.1} /></mesh>
+        <mesh ref={(el) => el && (hands.current[0] = el)} geometry={geo.hour} material={BLUED} position-z={0.006} />
+        <mesh ref={(el) => el && (hands.current[1] = el)} geometry={geo.minute} material={BLUED} position-z={0.009} />
+        <group position={[0, (82 / 256) * dialR, 0.005]}>
+          <group ref={(el) => el && (hands.current[2] = el)}><Box s={[0.0015, 0.028, 0.001]} m={BLUED} position-y={0.01} /></group>
+        </group>
+        <mesh material={M.brass} position-z={0.012} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.005, 0.005, 0.006, 10]} /></mesh>
+      </group>
+      {/* the weight: a brass-cased cylinder hanging on a pulley from a gut cable */}
+      <Cyl r={0.0008} h={0.42} m={M.ink} position={[-0.12, dialY - 0.36, 0.06]} />
+      <mesh material={M.brass} position={[-0.12, dialY - 0.58, 0.06]} rotation-y={Math.PI / 2}><torusGeometry args={[0.014, 0.004, 6, 16]} /></mesh>
+      <Cyl r={0.034} h={0.2} m={M.brass} position={[-0.12, dialY - 0.7, 0.06]} seg={24} />
+      {/* the pendulum, hung from the suspension spring behind the dial */}
+      <group ref={pend} position={[0, dialY - 0.02, 0.035]}>
+        <Box s={[0.012, 0.86, 0.006]} m={M.oak} position-y={-0.43} />
+        <mesh material={M.brass} position-y={-0.86} scale={[1, 1, 0.22]}><sphereGeometry args={[0.07, 28, 16]} /></mesh>
+        <mesh material={M.brass} position-y={-0.86}><torusGeometry args={[0.07, 0.004, 6, 32]} /></mesh>
+      </group>
+    </group>
+  );
+}
+
+function Reception({ active }) {
+  const tex = useMemo(() => ({ name: nameBoard(), clock: clockFace(), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
   const L = 6, Dp = 0.72, H = C.top;
   const flutes = (el) => {
     if (!el) return;
@@ -469,16 +560,7 @@ function Reception({ active }) {
         <planeGeometry args={[3.6, 0.52]} />
         <meshStandardMaterial map={tex.name} roughness={0.5} />
       </mesh>
-      <group position={[RACK.x + 2.75, 2.45, WZ + 0.05]}>
-        <mesh material={M.brass} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.3, 0.3, 0.06, 40]} /></mesh>
-        <mesh position-z={0.031}>
-          <circleGeometry args={[0.27, 40]} />
-          <meshStandardMaterial map={tex.clock} roughness={0.5} />
-        </mesh>
-        <group ref={(el) => el && (hands.current[0] = el)} position-z={0.036}><Box s={[0.016, 0.15, 0.004]} m={M.ink} position-y={0.06} /></group>
-        <group ref={(el) => el && (hands.current[1] = el)} position-z={0.04}><Box s={[0.01, 0.22, 0.004]} m={M.ink} position-y={0.09} /></group>
-        <mesh material={M.brass} position-z={0.044} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.012, 0.012, 0.01, 12]} /></mesh>
-      </group>
+      <Regulator position={[RACK.x + 2.75, 1.5, WZ + 0.02]} face={tex.clock} />
     </group>
   );
 }
