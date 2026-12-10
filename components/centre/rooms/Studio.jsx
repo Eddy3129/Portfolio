@@ -3439,6 +3439,7 @@ function caddyLabel() {
 
 function TeaSet() {
   const p = useRef({ cups: [[], [], []], steam: [], levels: [0, 0, 0], tint: [0, 0, 0], last: 0, key: "" });
+  const pour = useRef({ h: null, drop: -1 }); // the pour's sound loop, and the last drop that plinked
   const set = (k, i, j) => (el) => {
     if (!el) return;
     if (i === undefined) p.current[k] = el;
@@ -3523,6 +3524,19 @@ function TeaSet() {
       const f = ((t * 1000) % 320) / 320;
       drop.position.set(PP.tx, PP.tipY - f * f * (PP.tipY - PP.ty), PP.tz);
       liquor(s * 1.1, drop.material.color);
+    }
+    // and the sound of it: water into clay and porcelain, brighter and fuller the higher it falls; a drop's plink
+    const flow = Math.max(KP.pour, PP.pour), here = onAbout(), POUR = pour.current;
+    if (flow > 0.03 && here && !POUR.h) POUR.h = SFX.loop("pour", { gain: 0.0001 });
+    if (POUR.h) {
+      const fall = KP.pour >= PP.pour ? KP.y + ky - KP.ty : PP.tipY - PP.ty;
+      POUR.h.gain(flow * (0.035 + Math.min(0.07, Math.max(0, fall) * 0.25)), 0.05);
+      POUR.h.rate(0.75 + Math.min(0.6, Math.max(0, fall) * 1.5), 0.1);
+      if (flow < 0.02 || !here) { POUR.h.stop(0.12); POUR.h = null; }
+    }
+    if (drop.visible && here) {
+      const n = Math.floor((t * 1000) / 320);
+      if (n !== POUR.drop) { POUR.drop = n; SFX.play("drip"); }
     }
 
     // the cups: rolled, filled, drunk
