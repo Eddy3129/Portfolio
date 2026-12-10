@@ -6,7 +6,7 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { EffectComposer, Bloom, Vignette, Noise, N8AO } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
-import { shotFor, surfaceFor, ROOM_OF_ROUTE, SEAT_PITCH, walkRoute, walkPoints } from "@/lib/centre/world";
+import { shotFor, surfaceFor, ROOM_OF_ROUTE, SEAT_PITCH, walkRoute, walkPoints, floorAt } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { blinkAt } from "@/lib/centre/projector-model";
@@ -110,7 +110,7 @@ function CameraRig({ pathname, reduced }) {
     flight.current = { from, to, mid, t: 0, dur: sameRoom ? Math.min(1.3, 0.7 + dist / 12) : Math.min(1.8, Math.max(1.1, 0.9 + dist / 45)) };
     setCentre({ arrived: false, walking: false, screenRect: null, look: "screen" });
     if (dist > 0.5) SFX.play("whoosh", { dur: flight.current.dur, peak: sameRoom ? 0.03 : 0.06 });
-    if (sameRoom && dist > 0.5) for (let i = 0; i < Math.round(flight.current.dur / 0.42); i++) setTimeout(() => SFX.play("step"), 80 + i * 420);
+    if (sameRoom && dist > 0.5) for (let i = 0; i < Math.round(flight.current.dur / 0.42); i++) setTimeout(() => SFX.play("step", { floor: floorAt(to.p.x, to.p.z) }), 80 + i * 420);
     // the route and the museum's case drive flights; size changes are handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, exhibit, inspect, studio, desk]);
@@ -213,7 +213,7 @@ function CameraRig({ pathname, reduced }) {
       f.t = Math.min(1, f.t + dt / f.dur);
       const u = walkEase(f.t), at = f.path.getPointAt(u);
       const walked = u * f.len, bob = Math.sin((walked / STRIDE) * Math.PI) ** 2 * 0.022 * smooth(Math.min(f.t, 1 - f.t) * 6);
-      if (Math.floor(walked / STRIDE) > Math.floor(f.walked / STRIDE)) SFX.play("step");
+      if (Math.floor(walked / STRIDE) > Math.floor(f.walked / STRIDE)) SFX.play("step", { floor: floorAt(at.x, at.z) });
       f.walked = walked;
       camera.position.set(at.x, at.y + (reduced ? 0 : bob), at.z);
       f.path.getPointAt(Math.min(1, u + 2.2 / f.len), ahead);
