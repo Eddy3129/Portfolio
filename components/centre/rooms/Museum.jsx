@@ -532,6 +532,14 @@ function Plinth({ x, z, ry, index, project, active }) {
       s.angle += (s.vel + (getCentre().inspect ? 0 : 0.12)) * dt; // and the table creeps round, except while inspected
     }
     turn.current.rotation.y = s.angle;
+    // the bearing under the table: a low rumble while a flick has it spinning, dying away as it coasts
+    const v = Math.min(1, Math.abs(s.vel) / 5);
+    if (v > 0.04 && !s.hum) s.hum = SFX.loop("turntable", { gain: 0.0001, rate: 0.6 });
+    if (s.hum) {
+      s.hum.gain(v * 0.09, 0.06);
+      s.hum.rate(0.5 + v * 0.9, 0.06);
+      if (v < 0.01) { s.hum.stop(0.2); s.hum = null; }
+    }
   });
   useEffect(() => {
     // dragging the work you stand at turns its table
