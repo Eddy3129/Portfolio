@@ -104,6 +104,8 @@ Each object below was modelled from how the real one is made, part by part.
 | Study | lanterns | swing on their cords as metre-long pendulums; candle light wavers |
 | Study | floor | 金砖: oiled fired-clay tiles two chi square in straight courses, hairline joints, mottled tones, a roughness map for the polish |
 | Front desk | terrazzo | graded angular chips in a cement matrix, brass divider strips, a dark green border band with its own strips |
+| Front desk | rug | a Heriz: madder field with abrash bands, stepped indigo medallion with hooks and pendants, spandrels, scattered motifs, rosette-and-turtle main border between toothed guards, knot grid, wear by the chair, wool sheen, warp fringe at the short ends |
+| Museum | floor tone | boards sorted close in colour, finer grain, quieter joints |
 | Front desk | pendants | lathe-turned canopy, fitter with three set screws, necked opal globe |
 | Cinema | audience | sitters modelled as silhouettes: sloping trapezius, deltoids, hanging arms, a neck narrower than the head, egg-shaped skull with ears, five hair styles; heads settle and turn a little |
 | Cinema | exits | front exits by the stage: flush steel leaves, panic bars (chassis, push bar, latch case), kick plates, a green ISO 7010 running-man lightbox that stays lit |
@@ -134,6 +136,9 @@ Each room has an ambience: a bed, a few sources, and a generated reverb sized to
 | Study | charcoal, kettle at a simmer, bronze eave bells |
 | Cinema | room tone under the projector |
 
+- **Study tea:** the pour sounds as a stream into clay, brighter as it falls further; the last drops plink.
+- **Cinema house:** an occasional cough down the rows, a seat creak, a coat rustling, all mostly reverb.
+- **Limiter:** a brickwall limiter after the compressor so stacked sounds cannot clip.
 - **Footsteps** are voiced by the floor: terrazzo, oak, the study's clay tiles (a dense knock with a little ring), or carpet.
 - **Links and buttons** get:
   - a rollover breath;
