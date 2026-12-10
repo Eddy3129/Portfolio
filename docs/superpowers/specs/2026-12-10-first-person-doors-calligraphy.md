@@ -35,14 +35,14 @@ pairs and a mullion), a transom and casings on both faces. Four kinds:
 
 | Doorway | Kind |
 |---|---|
-| study ↔ cinema, study ↔ front desk | 隔扇: zitan frame, a fine lattice with a cartouche backed by glowing paper, a carved apron and skirt panel, bronze ring pulls |
+| study ↔ cinema, study ↔ front desk | a row of four narrow 隔扇 (the middle pair opens, the outer two are fixed) in cinnabar lacquer with gilt carving: a 燈籠框 lantern-frame lattice with 卡子花 flowers and 角花 brackets over glowing paper, cusped 海棠池 panels with 卷草 scrolls, a 如意 medallion on each skirt, a matching 橫披 transom |
 | cinema ↔ museum | padded oxblood leather, buttoned with brass studs, brass edging, porthole and push plates |
 | museum ↔ front desk | oak, glazed nearly full height, tall bronze pulls |
 | street | bronze-framed glass, brass push bars (shown only from inside) |
 
 Each door is modelled to its real anatomy:
 
-- **隔扇** (Qing 六抹 form): two stiles (邊梃), six rails (抹頭); from the top a small panel (上縧環板), the lattice heart
+- **隔扇** (Qing 六抹 form; a bay is closed by a row of narrow leaves, about 3:1, never a Western pair): two stiles (邊梃), six rails (抹頭); from the top a small panel (上縧環板), the lattice heart
   (格心), the middle panel (中縧環板) at hand height, the carved skirt (裙板), a low panel (下縧環板), divided 上六下四
   (six to four at the middle panel). No butt hinges: each leaf turns on pins of its hanging stile (門軸) held in a 連楹
   board above and a 門枕 block below, and stands on a raised wooden threshold (門檻). Bronze angle plates (面葉) over
