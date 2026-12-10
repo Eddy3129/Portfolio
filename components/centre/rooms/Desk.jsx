@@ -19,6 +19,15 @@ const C = DESK.counter, TB = DESK.table, MC = DESK.machine;
 const BORDER = 0.55; // the terrazzo's dark border band, wall to brass strip
 const RACK = { x: C.x, w: 3.2, h: 1.5, d: 0.32, cols: 10, rows: 5 };
 
+// the pendant's turned and blown parts, as lathe profiles (radius, height)
+const lathe = (pts, seg = 32) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+const PENDANT = {
+  canopy: lathe([[0, 0], [0.012, 0], [0.02, 0.004], [0.06, 0.02], [0.072, 0.035], [0.075, 0.04], [0, 0.04]]),
+  fitter: lathe([[0.05, 0], [0.058, 0], [0.06, 0.008], [0.066, 0.012], [0.07, 0.03], [0.06, 0.04], [0.024, 0.05]]),
+  // the globe: from the lip of its neck, out round the ball and closed at the bottom
+  globe: lathe([[0.056, 0.012], [0.056, -0.008], [0.06, -0.02], [0.1, -0.045], [0.145, -0.09], [0.168, -0.15], [0.17, -0.19], [0.16, -0.25], [0.13, -0.3], [0.08, -0.335], [0, -0.348]], 36),
+};
+
 // ---- shared materials ----
 const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const M = {
@@ -370,10 +379,18 @@ function Room() {
       {/* three opal globes on rods over the counter, and the room's light */}
       {[-2, 0, 2].map((dx) => (
         <group key={dx} position={[C.x + dx, 0, C.z]}>
-          <Cyl r={0.06} h={0.03} m={M.brass} position-y={top - 0.02} />
-          <Cyl r={0.008} h={top - 3.05} m={M.brass} position-y={(top + 3.05) / 2} />
-          <Cyl r={0.035} h={0.06} m={M.brass} position-y={3.03} />
-          <mesh material={M.opal} position-y={2.86}><sphereGeometry args={[0.17, 24, 16]} /></mesh>
+          {/* a schoolhouse pendant: domed canopy at the ceiling, the stem, the socket cover, the fitter (a brass
+              gallery whose three set screws grip the globe's neck) and the opal globe itself, blown with a neck */}
+          <mesh geometry={PENDANT.canopy} material={M.brass} position-y={top - 0.005} rotation-x={Math.PI} />
+          <Cyl r={0.008} h={top - 3.12} m={M.brass} position-y={(top + 3.12) / 2} />
+          <Cyl r={0.022} r2={0.016} h={0.07} m={M.brass} position-y={3.1} />
+          <mesh geometry={PENDANT.fitter} material={M.brass} position-y={2.985} />
+          {[0, 1, 2].map((k) => (
+            <mesh key={k} material={M.brass} position={[Math.cos((k * 2 * Math.PI) / 3) * 0.066, 2.995, Math.sin((k * 2 * Math.PI) / 3) * 0.066]} rotation={[0, -(k * 2 * Math.PI) / 3, Math.PI / 2]}>
+              <cylinderGeometry args={[0.005, 0.005, 0.018, 8]} />
+            </mesh>
+          ))}
+          <mesh geometry={PENDANT.globe} material={M.opal} position-y={2.995} />
         </group>
       ))}
       <pointLight position={[C.x, 2.55, C.z + 0.6]} intensity={14} distance={10} color="#ffdcaa" />
