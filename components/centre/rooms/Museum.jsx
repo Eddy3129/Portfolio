@@ -79,13 +79,13 @@ function travertine() {
         g.stroke();
       }
       // voids: dark lenses along the bed, each with a pale lip
-      for (let i = 0; i < 46; i++) {
-        const k = r * 300 + i, vx = rand(k) * w, vy = y + 6 + rand(k + 1) * (course - 12), vw = 2 + rand(k + 2) * 14, vh = 1 + rand(k + 3) * 2.6;
-        g.fillStyle = `rgba(92, 70, 44, ${0.25 + rand(k + 4) * 0.35})`;
+      for (let i = 0; i < 16; i++) {
+        const k = r * 300 + i, vx = rand(k) * w, vy = y + 6 + rand(k + 1) * (course - 12), vw = 3 + rand(k + 2) * 16, vh = 0.6 + rand(k + 3) * 1.4;
+        g.fillStyle = `rgba(110, 84, 54, ${0.14 + rand(k + 4) * 0.22})`;
         g.beginPath();
         g.ellipse(vx, vy, vw, vh, 0, 0, Math.PI * 2);
         g.fill();
-        g.fillStyle = "rgba(255, 250, 236, 0.35)";
+        g.fillStyle = "rgba(255, 250, 236, 0.22)";
         g.fillRect(vx - vw * 0.7, vy + vh, vw * 1.4, 1);
       }
       // the joints: a hairline of pale grout, the slab edge just catching shadow beneath
