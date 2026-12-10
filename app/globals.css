@@ -1688,37 +1688,93 @@ canvas {
   .studio-tabs { margin: 18px -11px 0; padding: 10px 11px 8px; top: -26px; }
 }
 
-/* --- FRONT DESK (contact): the room is in the 3D world; the page is its label, then the letter at the typewriter --- */
+/* --- FRONT DESK (contact): no card over the room. Standing, a title sits over the scene at the lower left; seated,
+   you type onto the paper in the machine, with a slim bar of controls along the bottom --- */
 .desk {
   position: relative;
   height: 100svh;
   pointer-events: none;
 }
-.desk-label { width: min(440px, 38vw); }
+.desk-intro,
+.desk-bar,
+.desk-note { pointer-events: auto; }
+
+/* standing in the room: a film title over the scene, on a soft shadow so it reads on the terrazzo */
+.desk::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 62svh;
+  background: linear-gradient(to top, rgba(8, 6, 5, 0.82), rgba(8, 6, 5, 0.45) 45%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.desk:has(.desk-intro)::before,
+.desk:has(.desk-note)::before { opacity: 1; }
+.desk-intro {
+  position: absolute;
+  left: clamp(20px, 6vw, 96px);
+  bottom: clamp(28px, 8svh, 88px);
+  max-width: 560px;
+  color: #f1e9dc;
+  animation: desk-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes desk-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.desk-kicker {
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #d9a441;
+}
+.desk-title {
+  margin-top: 10px;
+  font: 400 clamp(46px, 6.4vw, 84px) / 0.95 var(--font-display), Georgia, serif;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+}
+.desk-lede {
+  margin-top: 16px;
+  max-width: 440px;
+  font: italic 400 clamp(17px, 1.5vw, 20px) / 1.45 var(--font-display), Georgia, serif;
+  color: rgba(241, 233, 220, 0.82);
+}
 .desk-cta {
-  margin-top: 24px;
-  width: 100%;
-  display: flex;
+  margin-top: 26px;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 15px 20px;
-  font: 400 22px var(--font-display), Georgia, serif;
+  gap: 12px;
+  padding: 14px 26px;
+  font: 400 21px var(--font-display), Georgia, serif;
   color: #f4efe6;
   background: #6e2f2a;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(110, 47, 42, 0.28);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.4);
   transition: background 0.2s, transform 0.2s;
 }
 .desk-cta:hover { background: #823a33; }
 .desk-cta:active { transform: translateY(1px); }
 .desk-cta span { transition: transform 0.2s; }
 .desk-cta:hover span { transform: translateX(4px); }
-.desk-cta:focus-visible,
-.desk-stand:focus-visible,
-.copy-email button:focus-visible {
-  outline: 2px solid #8a6a3a;
-  outline-offset: 3px;
+.desk-cards {
+  margin-top: 26px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font: 400 14px var(--font-sans);
+  color: rgba(241, 233, 220, 0.85);
+}
+.desk-cards a { color: inherit; text-decoration: underline; text-decoration-color: rgba(217, 164, 65, 0.5); text-underline-offset: 4px; }
+.desk-cards a:hover { color: #fff; text-decoration-color: #d9a441; }
+.desk-cards a span {
+  margin-right: 6px;
+  font: 500 10px var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(217, 164, 65, 0.85);
 }
 .copy-email {
   display: inline-flex;
@@ -1731,117 +1787,157 @@ canvas {
   font: 500 10.5px var(--font-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #5a5048;
-  border: 1px solid rgba(43, 38, 34, 0.3);
+  color: rgba(241, 233, 220, 0.75);
+  border: 1px solid rgba(241, 233, 220, 0.3);
   border-radius: 999px;
 }
-.copy-email button:hover { color: #1d1916; border-color: #8a6a3a; }
+.copy-email button:hover { color: #fff; border-color: #d9a441; }
+.desk-cta:focus-visible,
+.desk-stand:focus-visible,
+.desk-post:focus-visible,
+.desk-line:focus-visible,
+.copy-email button:focus-visible,
+.desk-cards a:focus-visible {
+  outline: 2px solid #d9a441;
+  outline-offset: 3px;
+}
 
-/* seated: the letter form, on the right; the typed letter itself is on the 3D sheet at the left */
-.desk-form { width: min(400px, 34vw); }
-.desk-form .hall-label-sheet { padding: 26px 30px 26px; }
-.desk-form-head {
+/* seated: the fields are real but not drawn (the 3D sheet shows the typing); kept on screen, still and transparent,
+   so focus, the caret, IMEs and phone keyboards behave */
+.desk-keys {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.desk-keys label { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.desk-keys textarea,
+.desk-keys input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px; /* 16px keeps iOS from zooming in */
+  resize: none;
+}
+/* the bar: which line you're typing, a hint (or what's missing), and the controls */
+.desk-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  bottom: clamp(14px, 3svh, 28px);
+  width: min(760px, calc(100vw - 24px));
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
+  padding: 8px 8px 8px 10px;
+  color: #f1e9dc;
+  background: rgba(18, 14, 12, 0.78);
+  border: 1px solid rgba(241, 233, 220, 0.14);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  animation: desk-rise 0.5s 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.desk-lines { display: flex; gap: 4px; }
+.desk-line {
+  position: relative;
+  padding: 7px 13px;
+  font: 500 10.5px var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(241, 233, 220, 0.6);
+  border-radius: 999px;
+  transition: background 0.2s, color 0.2s;
+}
+.desk-line:hover { color: #f1e9dc; }
+.desk-line[aria-pressed="true"] { color: #1d1916; background: #e9dcc4; }
+.desk-line[data-done]::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #d9a441;
+}
+.desk-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: italic 400 15px var(--font-display), Georgia, serif;
+  color: rgba(241, 233, 220, 0.72);
+}
+.desk-hint span { color: rgba(241, 233, 220, 0.42); }
+.desk-hint[data-error] { font-style: normal; font-family: var(--font-sans); font-size: 13.5px; color: #f0a596; }
+.desk-actions { display: flex; align-items: center; gap: 6px; }
 .desk-stand {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  font: 500 11px var(--font-mono);
+  padding: 8px 12px;
+  font: 500 10.5px var(--font-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #2b2622;
-  border: 1px solid rgba(43, 38, 34, 0.3);
+  color: rgba(241, 233, 220, 0.75);
   border-radius: 999px;
 }
-.desk-stand:hover { border-color: #8a6a3a; color: #8a6a3a; }
+.desk-stand:hover { color: #fff; background: rgba(241, 233, 220, 0.08); }
 .desk-stand kbd {
   font: inherit;
   font-size: 9.5px;
   padding: 1px 5px;
   border-radius: 3px;
-  background: rgba(43, 38, 34, 0.08);
+  background: rgba(241, 233, 220, 0.12);
 }
-.desk-field {
-  margin-top: 18px;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font: 500 10.5px var(--font-mono);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #8a7f74;
+.desk-post {
+  padding: 9px 20px;
+  font: 400 17px var(--font-display), Georgia, serif;
+  color: #f4efe6;
+  background: #6e2f2a;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  transition: background 0.2s;
 }
-.desk-salute {
-  font: 700 15px "Courier New", Courier, monospace;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #2b2622;
+.desk-post:hover { background: #823a33; }
+
+/* posted: a caption over the scene while the letter is folded and dropped in the tray */
+.desk-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  bottom: clamp(28px, 7svh, 72px);
+  width: min(560px, calc(100vw - 32px));
+  text-align: center;
+  color: #f1e9dc;
+  animation: desk-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.desk-input {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-  padding: 8px 10px;
-  font: 700 15px / 1.5 "Courier New", Courier, monospace;
-  color: #1d1916;
-  background: #fbf8f1;
-  border: 1px solid rgba(43, 38, 34, 0.22);
-  border-radius: 2px;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.desk-input::placeholder { color: #a59a8e; }
-.desk-input:focus {
-  outline: none;
-  border-color: #8a6a3a;
-  box-shadow: 0 0 0 3px rgba(138, 106, 58, 0.18);
-}
-.desk-message { resize: vertical; min-height: 120px; }
-.desk-captcha { margin-top: 18px; min-height: 78px; }
-.desk-error {
-  margin-top: 14px;
-  padding: 10px 12px;
-  font: 500 13px / 1.45 var(--font-sans);
-  color: #7a2620;
-  background: #f6e3de;
-  border-left: 3px solid #a8392f;
-}
-.desk-done { animation-delay: 0.1s; }
-.desk-done-actions {
-  margin-top: 22px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.desk-done-actions .desk-cta { margin-top: 0; flex: 1; }
+.desk-note-title { font: 400 clamp(30px, 3.6vw, 44px) / 1.05 var(--font-display), Georgia, serif; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.5); }
+.desk-note-sub { margin-top: 10px; font: italic 400 18px / 1.4 var(--font-display), Georgia, serif; color: rgba(241, 233, 220, 0.8); }
+.desk-note-actions { margin-top: 20px; display: flex; justify-content: center; align-items: center; gap: 10px; }
+
 @media (max-width: 720px) {
-  .desk-label { top: auto; left: 12px; right: 12px; bottom: 16px; width: auto; height: auto; max-height: 52svh; }
-  .desk-label .hall-label-sheet { height: auto; max-height: 52svh; }
-  .desk-label .hall-label-lede { display: none; }
-  /* seated on a phone: the paper rides at the top, the form is a bottom sheet the keyboard pushes up */
-  .desk-form {
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    height: 54svh;
-  }
-  .desk-form .hall-label-sheet {
-    padding: 18px 18px 22px;
-    border-radius: 14px 14px 0 0;
-  }
-  .desk-message { min-height: 96px; }
-  .desk-input { font-size: 16px; } /* 16px keeps iOS from zooming into the field */
-  .desk-done { height: auto; }
-  .desk-done .hall-label-sheet { height: auto; }
+  .desk-intro { left: 20px; right: 20px; bottom: 22px; }
+  .desk-lede { font-size: 16px; }
+  .desk-cta { margin-top: 18px; }
+  .desk-cards { margin-top: 18px; font-size: 13px; }
+  /* seated on a phone: the paper rides at the top; the bar sits above the keyboard, in two rows */
+  .desk-bar { flex-wrap: wrap; border-radius: 18px; padding: 10px; gap: 8px; }
+  .desk-lines { order: 1; }
+  .desk-actions { order: 2; margin-left: auto; }
+  .desk-hint { order: 3; flex-basis: 100%; padding: 0 6px 2px; font-size: 14px; }
+  .desk-stand kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .desk-cta, .desk-cta span { transition: none; }
+  .desk-intro, .desk-bar, .desk-note { animation: none; }
 }
 
 /* --- the about page's label as a hanging scroll (立軸) --- */

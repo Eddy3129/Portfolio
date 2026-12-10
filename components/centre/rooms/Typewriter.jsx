@@ -177,6 +177,14 @@ function drawSheet(g, lay) {
     }
   });
   g.globalAlpha = 1;
+  // until they're typed, the signature's two lines carry a faint pencilled guide, as a form letter would
+  const n = lay.lines.length;
+  g.textAlign = "left";
+  g.fillStyle = "rgba(90, 80, 70, 0.4)";
+  g.font = `italic 400 22px ${display}`;
+  [["your name", n - 2], ["your email, for the reply", n - 1]].forEach(([guide, i]) => {
+    if (!lay.lines[i]?.text) g.fillText(guide, ML, baseline(i));
+  });
   g.restore();
 }
 

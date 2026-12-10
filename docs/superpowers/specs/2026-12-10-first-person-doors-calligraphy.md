@@ -67,6 +67,22 @@ latch, slowing to the stop), and falls shut once they are past, with procedural 
   slight turn and size change per character. The plaque runs from wet to dry across its four characters, as one
   loading of the brush would; gold on the couplet barely bleeds.
 
+## Front desk (/contact): no drawer
+
+The letter form used to sit in a card on the right of the screen, beside the room. It is gone: the room is the form.
+
+- **Standing in the room** the page is a film title over the scene: kicker, "Write me a letter", a short lede, one
+  call to action ("Sit at the typewriter") and the email, GitHub and LinkedIn links in a line under it, on a soft
+  scrim at the bottom so it reads on the terrazzo. The camera is framed so the writing table sits right of the title.
+- **Seated** the camera looks down at the typewriter and the letter is typed straight onto the 3D sheet. The fields
+  are real, focusable inputs kept out of sight; a slim bar at the bottom centre switches between Letter, Signed and
+  Reply to (each marked once filled), carries the hint or the error, and holds Stand up (Esc) and Post. Empty name
+  and email lines on the sheet carry faint pencilled guides. Validation moves focus to the missing field; hCaptcha is
+  invisible and runs on Post.
+- **Posted** a centred caption replaces the bar while the letter is folded into the tray, with Write another and
+  Stand up.
+- On phones the bar wraps to two rows.
+
 ## Diagnostics
 
 `?cam=x,y,z,tx,ty,tz[,fov]` pins the camera; `?slow=N` plays camera moves N times slower.
