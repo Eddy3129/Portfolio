@@ -429,6 +429,7 @@ canvas {
   position: relative;
   overflow: hidden;
   display: grid;
+  align-content: start;
   gap: 4px;
   padding: 16px 20px 20px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -524,6 +525,21 @@ canvas {
 }
 @media (prefers-reduced-motion: reduce) {
   .lobby-door, .lobby-door-sign, .lobby-door-go, .lobby-door-transom { transition: none; }
+}
+/* on a phone the plates shrink to their sign, room and page; the one-liners go */
+@media (max-width: 600px) {
+  .lobby-doors { gap: 8px; }
+  .lobby-door { padding: 12px 14px 14px; border-radius: 12px; }
+  .lobby-door-sign { width: 28px; height: 28px; }
+  .lobby-door-sign svg { width: 15px; height: 15px; }
+  .lobby-door-room { font-size: 10px; letter-spacing: 0.16em; }
+  .lobby-door-page { font-size: 19px; }
+  .lobby-door-line { display: none; }
+}
+.hint-touch { display: none; }
+@media (pointer: coarse) {
+  .hint-touch { display: inline; }
+  .hint-mouse { display: none; }
 }
 @media (max-width: 900px) {
   .lobby-doors {
