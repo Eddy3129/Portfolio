@@ -10,7 +10,7 @@ import { SLAB, wallTextWidth } from "@/lib/centre/world";
 import { SFX } from "@/lib/sfx";
 import { briefOf } from "@/lib/centre/briefs";
 
-const W = 1920, H = 2640; // texture size: a pixel of it for a pixel of a large screen, standing at the work
+const W = 1024, H = 1408; // texture size: read from across the hall (at the work, the words are the page's)
 
 function wrap(g, text, max) {
   const out = [];

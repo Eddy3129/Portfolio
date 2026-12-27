@@ -68,12 +68,18 @@ export default function DeskAir({ reduced }) {
       l.position.set(x - 0.5, top + 1.25, z - 0.35);
       aim.current.position.set(x, top, z);
       Object.assign(l, { intensity: 4.6, distance: 3, angle: 0.5 });
+    } else if (c.studio === "screen") {
+      // or on the folding screen's gold, from the left and above
+      const { x, z } = STUDIO.cork;
+      l.position.set(x - 0.9, 2.75, z + 1.9);
+      aim.current.position.set(x + 0.1, 1.1, z);
+      Object.assign(l, { intensity: 15, distance: 5, angle: 0.62 });
     } else {
       l.position.copy(AT);
       aim.current.position.copy(TO);
       Object.assign(l, { intensity: POWER, distance: 2.2, angle: 0.5 });
     }
-    s.autoUpdate = seated || work >= 0 || c.studio === "weiqi";
+    s.autoUpdate = seated || work >= 0 || c.studio === "weiqi" || c.studio === "screen";
     if (was && !s.autoUpdate) s.needsUpdate = true;
     LAMP.uLampAt.value.copy(AT).applyMatrix4(camera.matrixWorldInverse);
     LAMP.uLampLight.value.copy(COLOUR).multiplyScalar(POWER / Math.PI);

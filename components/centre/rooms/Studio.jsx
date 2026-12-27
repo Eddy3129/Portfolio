@@ -2,24 +2,26 @@
 
 // The study room (書房, about), after a Qing hall: grey-green damask walls, dark red-brown hardwood, pierced
 // fretwork and brass, palace lanterns, a carved 落地罩 round the back doorway. The back wall is laid out as a 中堂,
-// strictly symmetric: the 大展宏圖 plaque above, an ink landscape (山水) hanging in the middle, Lin Zexu's couplet
-// either side, the long everted-flange table (翹頭案) below with its pairs of vases and cased books, and a 博古架 at
+// strictly symmetric: the 大展鴻圖 plaque above, an ink landscape (山水) hanging in the middle, the long everted-flange table (翹頭案) below with its pairs of vases and cased books, and a 博古架 at
 // each end. In front of it stands the writing desk with Eddy's own account tied up as a hand scroll, a 太師椅 either
 // side (the story: click the desk and it unrolls); nearer the door the Teochew gongfu tea set brews a pot, slowly, on
 // a loop; the painting table under the lattice window holds the method as a hand scroll; the curio shelf on the left
 // wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere carries the spoken languages; the
 // folding screen, the notes from Copenhagen. The desk, the shelf and the sphere take the visitor's click. Every word
 // on a tablet, flag or slip comes from aboutData; the tea follows the Chaozhou standard's fourteen steps.
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { ROOMS, STUDIO, DESK_SCROLL } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { BAKE, LIVE } from "@/lib/centre/bake";
 import { CASTS, lit, picture } from "@/lib/centre/lit";
 import { flow, spray, stand, steamMaterial, streamGeometry, streamMaterial, surfaceMaterial } from "@/lib/centre/liquid";
-import { reflects } from "@/lib/centre/worn";
+import { reflects, worn } from "@/lib/centre/worn";
+import { block, grain, timber, turnedGrain } from "@/lib/centre/timber";
 import { farView } from "@/lib/centre/far";
 import { drawMirror, mirrored } from "@/lib/centre/mirror";
 import { coals, flames, sparks } from "@/lib/centre/fire";
@@ -92,21 +94,61 @@ const CLAY = typeof document === "undefined" ? {} : {
 const clay = (k, color, roughness, bumpScale, extra = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, map: CLAY[k]?.map ?? null, bumpMap: CLAY[k]?.bump ?? null, bumpScale, ...extra });
 
+// cloth, drawn once: a plain weave for the book cases, a small figured silk for the scroll's wrapper (white: the material
+// or the instance gives the colour)
+const cloth = (n, draw, repeat) => {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  draw(c.getContext("2d"), n);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(...repeat);
+  t.anisotropy = 8;
+  return t;
+};
+const weave = (x, y) => cloth(128, (g, n) => {
+  const k = 8;
+  for (let i = 0; i < n / k; i++) for (let j = 0; j < n / k; j++) {
+    const v = ((i + j) % 2 ? 205 : 240) + rand(i * 31 + j) * 26 - 13;
+    g.fillStyle = `rgb(${v},${v},${v})`;
+    g.fillRect(i * k, j * k, k, k);
+    g.fillStyle = "rgba(0,0,0,0.28)";
+    if ((i + j) % 2) g.fillRect(i * k, j * k, k, 1.5); else g.fillRect(i * k, j * k, 1.5, k);
+  }
+}, [x, y]);
+const damask = (x, y) => cloth(256, (g, n) => {
+  g.fillStyle = "#dcdcdc";
+  g.fillRect(0, 0, n, n);
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 9;
+  // the lozenge and the flower in it
+  g.beginPath(); g.moveTo(n / 2, 0); g.lineTo(n, n / 2); g.lineTo(n / 2, n); g.lineTo(0, n / 2); g.closePath(); g.stroke();
+  g.fillStyle = "#ffffff";
+  for (const [cx, cy] of [[n / 2, n / 2], [0, 0], [n, 0], [0, n], [n, n]]) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.beginPath(); g.arc(cx + Math.cos(a) * 25, cy + Math.sin(a) * 25, 13, 0, 7); g.fill(); }
+  for (let i = 0; i < n; i += 4) { g.fillStyle = "rgba(0,0,0,0.12)"; g.fillRect(0, i, n, 1.5); }
+}, [x, y]);
 // ---- shared materials: the whole room costs a few dozen ----
 const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const CACHE = {};
 const col = (hex, r = 0.7) => (CACHE[hex + r] ??= S(hex, r));
+// what has been handled for years: metal, glazes and polished stone, each with the room in it (lib/centre/worn.js)
+const METAL = { print: 0.22, scratch: 0.3, grime: 0.35, bump: 0.5, env: 0.7 }, GLAZE = { print: 0.08, scratch: 0.05, grime: 0.05, bump: 0.25, env: 0.38 }, STONE = { print: 0.08, scratch: 0.2, grain: 0.25, grime: 0.25, bump: 0.8, env: 0.14 };
+const aged = (color, roughness, metalness, marks) => worn(S(color, roughness, { metalness }), marks);
 const M = {
-  hua: S("#5a2a1d", 0.42), // hongmu (紅木), dark red-brown: the tables, chairs, shelves
-  huaDark: S("#3b1a12", 0.5),
-  zitan: S("#24130f", 0.38), // zitan (紫檀), near black: posts, frames, the lattice
-  brass: S("#b08a4e", 0.32, { metalness: 0.8 }), // the hardware: plates, pulls, corner mounts
-  bronze: S("#9a7444", 0.34, { metalness: 0.75 }),
-  bronzeDark: S("#5c4529", 0.45, { metalness: 0.6 }),
+  hua: timber("#c4a99c", 0.36), // hongmu (紅木), dark red-brown: the tables, chairs, shelves
+  huaDark: timber("#8c736a", 0.4),
+  zitan: timber("#56423b", 0.34, 0.03), // zitan (紫檀), near black: posts, frames, the lattice
+  panel: timber("#ad9386", 0.3, 0.045), // the desk's top, a shade deeper than its frame and polished by sleeves
+  brass: aged("#a8834a", 0.3, 0.92, METAL), // the hardware: plates, pulls, corner mounts
+  brassFlat: reflects(S("#a8834a", 0.36, { metalness: 0.92 }), 0.6), // for boxes stretched to size, whose marks would stretch too
+  bronze: aged("#8a673c", 0.32, 0.9, METAL),
+  bronzeDark: aged("#5c4529", 0.42, 0.85, METAL),
   patina: S("#6b8a76", 0.6, { metalness: 0.2 }),
-  celadon: S("#a7c2a4", 0.22),
+  celadon: aged("#9dbb9c", 0.16, 0, GLAZE),
   celadonIn: S("#a7c2a4", 0.22, { side: THREE.DoubleSide }),
-  porcelain: S("#f2eee4", 0.18),
+  porcelain: aged("#efeae0", 0.14, 0, GLAZE),
   porcelainIn: S("#f2eee4", 0.18, { side: THREE.DoubleSide }),
   blueWhite: S("#3e5f86", 0.25),
   zhuni: clay("zhuni", "#ffffff", 0.38, 0.6), // Chaozhou red clay, burnished: the pot
@@ -118,22 +160,23 @@ const M = {
   kettleIn: clay("sand", "#ffffff", 0.7, 1.1, { side: THREE.DoubleSide }),
   cup: S("#f6f3ec", 0.12, { side: THREE.DoubleSide }), // eggshell porcelain
   ink: S("#1a1715", 0.35),
-  inkPool: S("#0b0a0a", 0.06),
-  duan: S("#3e3036", 0.55), // Duan stone, purple-black
-  duanLight: S("#4c3c43", 0.7),
+  inkPool: reflects(S("#070707", 0.06), 0.22),
+  duan: aged("#40333a", 0.5, 0, STONE), // Duan stone, purple-black
+  duanWet: aged("#17131a", 0.2, 0, { ...STONE, env: 0.14 }), // where ink has been ground on it
   paper: S("#ece2c9", 0.9),
+  shoushan: aged("#b9794a", 0.24, 0, GLAZE), // Shoushan soapstone, waxy: the seals
   gold: S("#b99a5a", 0.4, { metalness: 0.5 }),
   red: S("#a8352b", 0.5),
   cinnabar: S("#b8392b", 0.8),
-  jade: S("#9db89a", 0.3),
-  ivory: S("#e8dcc0", 0.5),
-  rock: S("#8b877d", 0.95),
+  jade: aged("#93b192", 0.22, 0, GLAZE),
+  ivory: aged("#e2d4b4", 0.4, 0, GLAZE),
   soil: S("#3a2a1e", 1),
   leaf: S("#4f7a46", 0.7, { side: THREE.DoubleSide }),
   leaf2: S("#6b9156", 0.7, { side: THREE.DoubleSide }),
   bamboo: S("#7a9354", 0.55),
-  bambooShaft: S("#c9a86a", 0.6),
+  bambooShaft: aged("#b8955a", 0.42, 0, STONE),
   hair: S("#2a2522", 0.8),
+  silkWrap: Object.assign(S("#b89a5c", 0.5), { map: damask(5, 4), bumpMap: damask(5, 4), bumpScale: 0.6 }), // the scroll's outer cloth
   towel: S("#d8cfb9", 1),
   cushion: S("#7a3029", 0.9),
   cane: S("#b59a64", 0.85),
@@ -142,7 +185,7 @@ const M = {
   teaLeaf: S("#4b4a2c", 0.9),
   tassel: S("#a32c26", 0.8),
   joss: S("#3a1a12", 0.9, { emissive: "#ff5a1a", emissiveIntensity: 1.6 }), // the incense stick's lit tip
-  lacquerRed: S("#6e1c16", 0.28), // cinnabar lacquer: the seal box
+  lacquerRed: aged("#6a1711", 0.18, 0, GLAZE), // cinnabar lacquer: the seal box
   lacquer: S("#151110", 0.25), // the qin's black lacquer
   water: surfaceMaterial("#7f9a8e", 0.7, "#a59c8d"), // standing in the washes, over their glaze
   // the olive-pit charcoal: fanning brings it up (its glow is set every frame from the fire's heat)
@@ -314,7 +357,7 @@ function brushChar(g, ch, x, y, fs, ink, seed, weight = 0.11, dry = 1) {
   g.drawImage(c, x - s / 2, y - s / 2);
 }
 
-// ---- the plaque: 大展宏圖 on old paper in a carved frame, read right to left, the traditional 圖 ----
+// ---- the plaque: 大展鴻圖 on old paper in a carved frame, read right to left, the traditional 圖 ----
 function plaqueTexture() {
   return paint(2400, 760, (g, w, h) => {
     brocade(g, 0, 0, w, h, "#7c6a44", "rgba(40,28,12,0.25)", 16);
@@ -327,8 +370,8 @@ function plaqueTexture() {
     g.fillStyle = vg;
     g.fillRect(px, py, pw, ph);
     // the pen's weight eases off as the character gets denser, so 圖 keeps its counters open
-    const fs = 430, step = 492, right = w - 250, weight = [0.13, 0.1, 0.1, 0.06];
-    ["大", "展", "宏", "圖"].forEach((c, i) => brushChar(g, c, right - step / 2 - i * step + (rand(i) - 0.5) * 20, h / 2 + 8 + (rand(i + 4) - 0.5) * 28, fs, "#120e0b", i + 1, weight[i]));
+    const fs = 430, step = 492, right = w - 250, weight = [0.13, 0.1, 0.07, 0.06];
+    ["大", "展", "鴻", "圖"].forEach((c, i) => brushChar(g, c, right - step / 2 - i * step + (rand(i) - 0.5) * 20, h / 2 + 8 + (rand(i + 4) - 0.5) * 28, fs, "#120e0b", i + 1, weight[i]));
     // the leisure seal opens the piece at the right; the date and the name seals close it at the left
     seal(g, w - 120, 150, 66, 124, "長樂", false);
     g.fillStyle = "#1a1410";
@@ -338,41 +381,6 @@ function plaqueTexture() {
     "丙午冬月林書".split("").forEach((c, i) => g.fillText(c, 140, 110 + i * 64));
     seal(g, 140, 540, 88, 88, "林印");
     seal(g, 140, 650, 70, 70, "宏", false);
-  });
-}
-
-// ---- the couplet (對聯): Lin Zexu's lines in gold on red paper flecked with gold (灑金), read top to bottom ----
-const COUPLET = { right: "海納百川有容乃大", left: "壁立千仞無欲則剛" }; // 上聯 hangs at the right, 下聯 at the left
-function coupletTexture(side) {
-  return paint(320, 2240, (g, w, h) => {
-    brocade(g, 0, 0, w, h, "#3e2a1e", "rgba(200,160,90,0.16)", 14);
-    const px = 20, py = 150, pw = w - 40, ph = h - 260;
-    g.fillStyle = "#6d1d15";
-    g.fillRect(px, py, pw, ph);
-    for (let i = 0; i < 900; i++) {
-      const k = side.length * 1000 + i;
-      g.fillStyle = `rgba(${rand(k) > 0.3 ? "222,180,90" : "90,20,12"},${0.25 + rand(k + 1) * 0.5})`;
-      g.fillRect(px + rand(k + 2) * pw, py + rand(k + 3) * ph, 1 + rand(k + 4) * 5, 1 + rand(k + 5) * 4);
-    }
-    const text = COUPLET[side], fs = 196, step = (ph - 120) / 8;
-    [...text].forEach((c, i) => {
-      g.save();
-      g.shadowColor = "rgba(40,8,4,0.55)";
-      g.shadowBlur = 6;
-      brushChar(g, c, w / 2 + (rand(i + side.length) - 0.5) * 8, py + 70 + step * (i + 0.5), fs, "#d9b35a", i + (side === "left" ? 20 : 0), 0.1, 0.6);
-      g.restore();
-    });
-    g.fillStyle = "#d9b35a";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = `26px ${KAI}`;
-    // the 上聯 names the lines' author at its head; the 下聯 is signed at its foot, with the name seals
-    if (side === "right") [..."林文忠公句"].forEach((c, i) => g.fillText(c, w - 36, py + 34 + i * 28));
-    else {
-      [..."後學林書"].forEach((c, i) => g.fillText(c, 36, py + ph - 230 + i * 28));
-      seal(g, 36, py + ph - 92, 34, 34, "林");
-      seal(g, 36, py + ph - 50, 30, 30, "宏", false);
-    }
   });
 }
 
@@ -803,7 +811,7 @@ function handScroll() {
 // colophon with the name seal at the tail, by the roller. No body text: the page sets the words on the field.
 function bioScroll() {
   const D = DESK_SCROLL;
-  return paintWith(["/portrait.png"], 3200, Math.round(3200 * (D.h / D.w)), (g, w, h, [face]) => {
+  return paintWith(["/portrait.webp"], 3200, Math.round(3200 * (D.h / D.w)), (g, w, h, [face]) => {
     const bt = Math.round(h * D.band), fw = Math.round(w * D.front), cw = Math.round(w * D.colophon);
     const wrap = Math.round(w * WRAP), sep = 18, x1 = w - cw; // the text field runs from fw to x1
     brocade(g, 0, 0, w, h, "#4c6670", "rgba(214,192,140,0.22)", 18);
@@ -868,18 +876,24 @@ function Rod({ a, b, r = 0.01, m, seg = 8 }) {
   const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize());
   return (
     <mesh material={m} position={A.addScaledVector(d, 0.5).toArray()} quaternion={q}>
-      <cylinderGeometry args={[r, r, len, seg]} />
+      <cylinderGeometry args={[r, r, len, m?.timber ? Math.max(seg, 14) : seg]} onUpdate={m?.timber ? (g) => laid(g, r, len) : undefined} />
     </mesh>
   );
 }
-const Box = ({ s, m, ...p }) => (
-  <mesh material={m} {...p}>
-    <boxGeometry args={s} />
-  </mesh>
-);
+// wood's grain is laid once on each piece as it is made
+const done = new WeakSet();
+const laid = (g, r, h) => { if (!done.has(g)) { done.add(g); turnedGrain(g, 2 * Math.PI * r, h); } };
+const Box = ({ s, m, ...p }) =>
+  m?.timber ? <mesh geometry={block(s)} material={m} {...p} /> : (
+    <mesh material={m} {...p}>
+      <boxGeometry args={s} />
+    </mesh>
+  );
+// small things with their edges eased, whatever they are made of
+const Soft = ({ s, r, m, ...p }) => <mesh geometry={block(s, r)} material={m} {...p} />;
 const Cyl = ({ r, r2 = r, h, seg = 20, open = false, m, ...p }) => (
   <mesh material={m} {...p}>
-    <cylinderGeometry args={[r, r2, h, seg, 1, open]} />
+    <cylinderGeometry args={[r, r2, h, m?.timber ? Math.max(seg, 32) : seg, 1, open]} onUpdate={m?.timber ? (g) => laid(g, r, h) : undefined} />
   </mesh>
 );
 const lathe = (pts, seg = 32) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
@@ -995,7 +1009,7 @@ const GEO = {
     pts.slice(1).forEach((p) => s.lineTo(...p));
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 });
     g.translate(0, 0, -0.013);
-    return g;
+    return grain(g);
   })(),
   // the tea vessels, turned from the profiles of the Society's figure (ccs-gongfu-tea.html), life size in metres:
   // the red clay stove: a foot band, the waisted body, a rolled rim, the fire bowl sunk in the top
@@ -1042,7 +1056,7 @@ const GEO = {
     s.closePath();
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.46, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 });
     g.translate(0, 0, -0.23);
-    return g;
+    return grain(g);
   })(),
   vase: lathe([[0, 0], [0.06, 0], [0.065, 0.01], [0.085, 0.07], [0.09, 0.12], [0.07, 0.2], [0.035, 0.26], [0.03, 0.3], [0.042, 0.33], [0, 0.33]]),
   jar: lathe([[0, 0], [0.07, 0], [0.11, 0.06], [0.12, 0.13], [0.1, 0.2], [0.06, 0.23], [0.06, 0.25], [0, 0.25]]),
@@ -1051,17 +1065,6 @@ const GEO = {
   bambooPot: lathe([[0, 0], [0.26, 0], [0.28, 0.04], [0.34, 0.36], [0.35, 0.42], [0.32, 0.42]], 36),
   censer: lathe([[0, 0], [0.04, 0], [0.065, 0.02], [0.07, 0.05], [0.06, 0.07], [0.064, 0.075], [0, 0.075]], 28),
   column: lathe([[0, 0], [0.16, 0], [0.17, 0.02], [0.12, 0.06], [0.07, 0.1], [0.05, 0.2], [0.065, 0.24], [0.045, 0.3], [0.04, 0.42], [0.06, 0.46], [0.045, 0.49], [0, 0.49]]),
-  rock: (() => {
-    // a Lake Tai stone: an icosahedron pushed in and out until it is pitted and gnarled
-    const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i);
-      const k = 1 + 0.22 * Math.sin(v.x * 5.1 + v.y * 2.3) * Math.cos(v.z * 4.7 - v.y * 3.1) + 0.12 * Math.sin(v.y * 11 + v.x * 7);
-      p.setXYZ(i, v.x * k * 0.55, v.y * k * 1.15, v.z * k * 0.45);
-    }
-    g.computeVertexNormals();
-    return g;
-  })(),
 };
 // how wide a cup is at a height: for the liquor's surface
 const CUP_IN = [[0.0058, 0.0062], [0.0064, 0.014], [0.0147, 0.0214], [0.0255, 0.0265], [0.0289, 0.0279]];
@@ -1491,13 +1494,7 @@ function PaintingTable() {
 
           {/* the Duan inkstone with its ink well, and the ink stick */}
           <group position={[-0.78, 0, -0.24]} rotation-y={0.15}>
-            <Box s={[0.17, 0.035, 0.24]} m={M.duan} position-y={0.0175} />
-            <Box s={[0.13, 0.002, 0.13]} m={M.duanLight} position={[0, 0.036, 0.035]} />
-            <Box s={[0.13, 0.002, 0.06]} m={M.inkPool} position={[0, 0.036, -0.075]} />
-            <group position={[0.02, 0.045, 0.03]} rotation={[0, 0.6, 0.12]}>
-              <Box s={[0.024, 0.016, 0.1]} m={M.ink} />
-              <Box s={[0.016, 0.017, 0.03]} m={M.gold} position-z={0.01} />
-            </group>
+            <Inkstone />
           </group>
           {/* the mountain brush rest, two brushes laid across it */}
           <group position={[-0.42, 0, -0.3]}>
@@ -1506,8 +1503,7 @@ function PaintingTable() {
           </group>
           {/* the brush pot, carved huanghuali, brushes standing tip up */}
           <group position={[0.8, 0, -0.26]}>
-            <Cyl r={0.065} r2={0.062} h={0.16} seg={24} m={M.huaDark} position-y={0.08} />
-            <Cyl r={0.058} h={0.005} m={M.ink} position-y={0.158} />
+            <BrushPot />
             {[[0.02, 0.01, 0.24], [-0.02, 0.02, 0.27], [0.0, -0.025, 0.22], [0.025, -0.015, 0.3], [-0.025, -0.01, 0.25]].map(([x, z, l], i) => (
               <Brush key={i} len={l} position={[x * 2.2, 0.06 + l + 0.03, z * 2.2]} rotation={[Math.PI + z * 2, 0, x * 2]} />
             ))}
@@ -1519,8 +1515,8 @@ function PaintingTable() {
             <Cyl r={0.037} h={0.016} seg={24} m={M.blueWhite} position={[0.08, 0.008, 0.02]} />
             {[["#c98d5a", -0.05], ["#d9c7a0", -0.085], ["#8a5a4a", -0.12]].map(([c, z], i) => (
               <group key={c} position={[0.02 - i * 0.03, 0, z + 0.02]}>
-                <Box s={[0.024, 0.05, 0.024]} m={col(c, 0.35)} position-y={0.025} />
-                <mesh material={col(c, 0.35)} position-y={0.056}><sphereGeometry args={[0.012, 10, 8]} /></mesh>
+                <Soft s={[0.024, 0.05, 0.024]} r={0.003} m={col(c, 0.25)} position-y={0.025} />
+                <mesh material={col(c, 0.25)} position-y={0.055}><sphereGeometry args={[0.012, 24, 16]} /></mesh>
               </group>
             ))}
           </group>
@@ -1684,7 +1680,7 @@ function Curios({ k, x0, x1, y0 }) {
         {/* a scholar's rock on its carved stand, and a celadon vase */}
         <group position={[cx + 0.2, fl, z]}>
           <Cyl r={0.12} r2={0.13} h={0.04} seg={10} m={M.zitan} position-y={0.02} />
-          <mesh geometry={GEO.rock} material={M.rock} position-y={0.24} scale={0.18} />
+          <ScholarRock position-y={0.03} scale={0.44} />
         </group>
         <mesh geometry={GEO.vase} material={M.celadon} position={[cx - 0.27, fl, z]} scale={0.9} />
       </group>
@@ -1796,7 +1792,7 @@ function fillClasps(mesh) {
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
 }
-const CASE_MAT = S("#ffffff", 0.9);
+const CASE_MAT = Object.assign(S("#ffffff", 0.88), { map: weave(20, 14), bumpMap: weave(20, 14), bumpScale: 1.2 }); // indigo and brown book cloth
 function plateTexture() {
   return paint(256, 256, (g, w) => {
     const c = w / 2, blue = (a) => `rgba(34,62,128,${a})`;
@@ -1987,9 +1983,9 @@ function StudyDesk({ mats, spandrel }) {
       <mesh position-y={0.5} material={UNSEEN} {...bind}><boxGeometry args={[3.9, 1, 1]} /></mesh>
       {/* the top: a frame round a darker panel, the bead run under its long edges, the brass at its corners */}
       <Box s={[DW, 0.045, DD]} m={M.hua} position-y={DH - 0.0225} />
-      <Box s={[DW - 0.16, 0.001, DD - 0.16]} m={col("#4a2117", 0.36)} position-y={DH + 0.0005} />
+      <Box s={[DW - 0.16, 0.001, DD - 0.16]} m={M.panel} position-y={DH + 0.0005} />
       {[-1, 1].map((s) => <Rod key={"x" + s} a={[-DW / 2, DH - 0.045, s * (DD / 2 - 0.004)]} b={[DW / 2, DH - 0.045, s * (DD / 2 - 0.004)]} r={0.006} m={M.hua} seg={6} />)}
-      <Boxes list={DESK_BRASS} m={M.brass} />
+      <Boxes list={DESK_BRASS} m={M.brassFlat} />
       <Box s={[DW - 0.08, 0.03, DD - 0.08]} m={M.zitan} position-y={DH - 0.06} />
       {/* the aprons; in front two drawers and the pierced fret between, the back pierced end to end */}
       {[-1, 1].map((s) => <Box key={"a" + s} s={[DW - 0.16, 0.08, 0.022]} m={M.hua} position={[0, AY, s * AZ]} />)}
@@ -2073,7 +2069,7 @@ function DeskScroll() {
     o.toggle.rotation.z = (1 - g) * -0.8;
   });
   const D = DESK_SCROLL, BAND = D.h * D.band;
-  const silk = col("#4c6670", 0.8), wrapper = col("#b39a62", 0.6), tie = col("#8c6a3c", 0.7);
+  const silk = col("#4c6670", 0.8), wrapper = M.silkWrap, tie = col("#8c6a3c", 0.7);
   return (
     <group>
       <mesh ref={(el) => el && (r.current.paper = el)} geometry={GEO.scrollPaper} position={[D.stave, 0.002, D.z]} rotation-x={-Math.PI / 2}>
@@ -2110,6 +2106,28 @@ function DeskScroll() {
 // the scholar's things along the far side of the desk, left to right: the brush pot, the Duan inkstone and its ink
 // stick, the mountain brush rest with two brushes, a pair of paperweights, the seal-paste box in cinnabar lacquer with
 // a seal beside it, and a tripod censer with a stick of incense burning
+// a Duan inkstone: a raised rim, the slope where the stick is ground, still wet, and the well at the far end
+function Inkstone() {
+  const W = 0.16, L = 0.235;
+  return (
+    <group>
+      <Soft s={[W, 0.022, L]} r={0.005} m={M.duan} position-y={0.011} />
+      {[-1, 1].map((k) => <Soft key={k} s={[0.017, 0.016, L]} r={0.005} m={M.duan} position={[k * (W / 2 - 0.0085), 0.029, 0]} />)}
+      {[-1, 1].map((k) => <Soft key={k} s={[W, 0.016, 0.017]} r={0.005} m={M.duan} position={[0, 0.029, k * (L / 2 - 0.0085)]} />)}
+      <Soft s={[W - 0.03, 0.012, 0.135]} r={0.005} m={M.duanWet} position={[0, 0.0245, 0.034]} rotation-x={-0.045} />
+      <mesh material={M.inkPool} position={[0, 0.0262, -0.072]} rotation-x={-Math.PI / 2}><planeGeometry args={[W - 0.032, 0.07]} /></mesh>
+      {/* the ink stick, worn down at the end it is ground with, its name in gold */}
+      <group position={[0.022, 0.0405, 0.03]} rotation={[-0.03, 0.6, 0.05]}>
+        <Soft s={[0.024, 0.013, 0.095]} r={0.003} m={M.ink} />
+        <Box s={[0.013, 0.0134, 0.05]} m={M.gold} position-z={0.012} />
+      </group>
+    </group>
+  );
+}
+// a brush pot turned from one piece: a foot, a lip, and hollow
+const POT = [[0, 0.006], [0.05, 0.006], [0.052, 0], [0.061, 0], [0.0625, 0.004], ...smooth([[0.062, 0.02], [0.0595, 0.075], [0.0625, 0.135]]), [0.0645, 0.147], [0.063, 0.1505], [0.059, 0.1505], [0.057, 0.146], ...smooth([[0.0555, 0.13], [0.0535, 0.07], [0.054, 0.014]]), [0, 0.012]];
+let potShape = null;
+const BrushPot = () => <mesh geometry={(potShape ??= turnedGrain(lathe(POT, 48), 0.39, 0.3))} material={M.huaDark} />;
 function DeskThings() {
   const smoke = useRef();
   useFrame((_, dt) => {
@@ -2119,21 +2137,13 @@ function DeskThings() {
   return (
     <group>
       <group position={[-0.98, 0, z + 0.03]}>
-        <Cyl r={0.062} r2={0.058} h={0.15} seg={20} m={M.huaDark} position-y={0.075} />
-        <Cyl r={0.064} h={0.012} seg={20} m={M.hua} position-y={0.006} />
-        <Cyl r={0.056} h={0.004} seg={20} m={M.ink} position-y={0.149} />
+        <BrushPot />
         {[[0.018, 0.01, 0.24], [-0.02, 0.016, 0.27], [0.004, -0.022, 0.22]].map(([x, zz, l], i) => (
           <Brush key={i} len={l} position={[x * 2.2, 0.06 + l + 0.03, zz * 2.2]} rotation={[Math.PI + zz * 2, 0, x * 2]} />
         ))}
       </group>
       <group position={[-0.66, 0, z]} rotation-y={0.12}>
-        <Box s={[0.16, 0.032, 0.23]} m={M.duan} position-y={0.016} />
-        <Box s={[0.12, 0.002, 0.12]} m={M.duanLight} position={[0, 0.033, 0.035]} />
-        <Box s={[0.12, 0.002, 0.055]} m={M.inkPool} position={[0, 0.033, -0.07]} />
-        <group position={[0.02, 0.042, 0.03]} rotation={[0, 0.6, 0.12]}>
-          <Box s={[0.022, 0.015, 0.095]} m={M.ink} />
-          <Box s={[0.016, 0.016, 0.03]} m={M.gold} position-z={0.01} />
-        </group>
+        <Inkstone />
       </group>
       <group position={[-0.34, 0, z + 0.02]}>
         <mesh geometry={GEO.ridge} material={M.zitan} />
@@ -2141,16 +2151,16 @@ function DeskThings() {
       </group>
       {[-0.025, 0.025].map((dz) => (
         <group key={dz} position={[0.14, 0, z + 0.04 + dz]}>
-          <Box s={[0.28, 0.018, 0.03]} m={M.zitan} position-y={0.009} />
-          <Box s={[0.05, 0.008, 0.012]} m={M.brass} position-y={0.022} />
+          <Soft s={[0.28, 0.018, 0.03]} r={0.004} m={M.zitan} position-y={0.009} />
+          <Soft s={[0.05, 0.009, 0.012]} r={0.004} m={M.brass} position-y={0.0215} />
         </group>
       ))}
       <group position={[0.55, 0, z + 0.01]}>
-        <Box s={[0.085, 0.03, 0.085]} m={M.lacquerRed} position-y={0.015} />
-        <Box s={[0.07, 0.002, 0.07]} m={M.cinnabar} position-y={0.031} />
-        <Box s={[0.09, 0.014, 0.09]} m={M.lacquerRed} position={[0.105, 0.007, 0.02]} rotation-y={0.35} />
-        <Box s={[0.024, 0.05, 0.024]} m={col("#c98d5a", 0.35)} position={[-0.075, 0.025, 0.04]} />
-        <mesh material={col("#c98d5a", 0.35)} position={[-0.075, 0.056, 0.04]}><sphereGeometry args={[0.012, 10, 8]} /></mesh>
+        <Soft s={[0.085, 0.03, 0.085]} r={0.007} m={M.lacquerRed} position-y={0.015} />
+        <Soft s={[0.066, 0.008, 0.066]} r={0.0035} m={M.cinnabar} position-y={0.028} />
+        <Soft s={[0.09, 0.014, 0.09]} r={0.0065} m={M.lacquerRed} position={[0.105, 0.007, 0.02]} rotation-y={0.35} />
+        <Soft s={[0.024, 0.05, 0.024]} r={0.003} m={M.shoushan} position={[-0.075, 0.025, 0.04]} />
+        <mesh material={M.shoushan} position={[-0.075, 0.055, 0.04]} scale={[1, 0.85, 0.8]}><sphereGeometry args={[0.012, 24, 16]} /></mesh>
       </group>
       <group position={[0.96, 0, z + 0.02]}>
         {[0, 1, 2].map((i) => {
@@ -2170,13 +2180,32 @@ function DeskThings() {
   );
 }
 
+// the scholar's rock (供石), sculpted in scripts/make-rock.py; the table is whole without it until it comes
+function ScholarRock(p) {
+  const host = useRef();
+  useEffect(() => {
+    const at = host.current;
+    let gone = false;
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/scans/rock.glb").then(({ scene }) => {
+      if (gone) return;
+      scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = worn(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), { print: 0, scratch: 0.1, grain: 0.3, grime: 0.3, bump: 1.6, env: 0.12 });
+        o.castShadow = o.receiveShadow = true;
+        o.raycast = () => {};
+      });
+      at.add(scene);
+    }, () => {});
+    return () => { gone = true; };
+  }, []);
+  return <group ref={host} userData={LIVE} scale={0.42} {...p} />;
+}
+
 function Hall() {
   const tex = useMemo(
     () => ({
       plaque: plaqueTexture(),
       shanshui: shanshui(),
-      right: coupletTexture("right"),
-      left: coupletTexture("left"),
       spandrel: spandrel(),
       side: fret(256, 320, 64, 9),
     }),
@@ -2191,8 +2220,8 @@ function Hall() {
       side: new THREE.MeshStandardMaterial({ map: carvedPanel(192, 256), roughness: 0.45 }),
       door: new THREE.MeshStandardMaterial({ map: carvedPanel(384, 256, "#4a2016", false), roughness: 0.45 }), // no 壽: the right shelf is a mirror
       cushion: new THREE.MeshStandardMaterial({ map: cushionTexture(), roughness: 0.85 }),
-      bw: new THREE.MeshStandardMaterial({ map: blueWhiteTexture(), roughness: 0.18 }),
-      plate: new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.18 }),
+      bw: reflects(new THREE.MeshStandardMaterial({ map: blueWhiteTexture(), roughness: 0.14 }), 0.35),
+      plate: reflects(new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.14 }), 0.35),
     };
   }, []);
   const z = WZ;
@@ -2209,7 +2238,7 @@ function Hall() {
   );
   return (
     <group>
-      {/* 大展宏圖: the plaque in a carved frame, leaning out a little from the wall as plaques hang */}
+      {/* 大展鴻圖: the plaque in a carved frame, leaning out a little from the wall as plaques hang */}
       <group position={[HX, 3.66, z + 0.1]} rotation-x={0.07}>
         <mesh>
           <planeGeometry args={[2.2, 0.7]} />
@@ -2227,21 +2256,12 @@ function Hall() {
         <Box s={[2.3, 0.82, 0.02]} m={M.zitan} position-z={-0.03} />
       </group>
 
-      {/* the 中堂: the landscape, the couplet either side (上聯 at the right) */}
+      {/* the 中堂: the landscape */}
       <mesh position={[HX, 2.13, z + 0.03]}>
         <planeGeometry args={[0.86, 2.15]} />
         <meshStandardMaterial map={tex.shanshui} roughness={0.85} />
       </mesh>
       {mount(HX, 0.86, 1.055, 3.205)}
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh position={[HX + s * 0.8, 2.12, z + 0.03]}>
-            <planeGeometry args={[0.34, 2.38]} />
-            <meshStandardMaterial map={s > 0 ? tex.right : tex.left} roughness={0.7} />
-          </mesh>
-          {mount(HX + s * 0.8, 0.34, 0.93, 3.31)}
-        </group>
-      ))}
 
       {/* the long table (翹頭案): everted flanges, pierced aprons with spandrels, end panels of fret, runners */}
       <group position={[HX, 0, TABLE_Z]}>
@@ -2277,7 +2297,7 @@ function Hall() {
             </group>
           ))}
           <Cyl r={0.12} r2={0.13} h={0.045} seg={10} m={M.zitan} position-y={0.022} />
-          <mesh geometry={GEO.rock} material={M.rock} position-y={0.24} scale={0.17} />
+          <ScholarRock position-y={0.03} />
         </group>
       </group>
 
@@ -2526,86 +2546,218 @@ function Bamboo(p) {
   );
 }
 
-// ---- the folding screen (屏風): four paper panels with a plum branch across them, and the true notes pinned on ----
+// ---- the folding screen (屏風): four leaves of a gold-leaf painting, magpies on a plum tree under the moon (喜上眉梢), in
+// zitan with black lacquer and gold (描金) above and below, brass at the feet and hinges; and on each leaf, one of the
+// true notes from Copenhagen, mounted as a poem slip (詩箋) ----
 const SLIPS = [
-  { tag: "哥本哈根", title: ["BLOCKCHAIN", "FOR GOOD"], lines: ["Hackathon", "Copenhagen, Denmark", "pitched on the", "global stage"] },
-  { tag: "", title: ["BYBIT × UNDP", "ALTFINLAB"], lines: ["a joint initiative:", "alternative finance", "× sustainability,", "for social impact"] },
-  { tag: "", title: ["GIVE", "PROTOCOL"], lines: ["the highlight:", "the project", "I pitched in", "Copenhagen"] },
-  { tag: "", title: ["HACKATHONS"], lines: ["some won, some not;", "validate assumptions", "learn what doesn't work", "collaborate better", "learn from other builders"] },
+  { zh: "向善", title: ["BLOCKCHAIN", "FOR GOOD"], lines: ["Hackathon", "Copenhagen, Denmark", "pitched on the", "global stage"] },
+  { zh: "聯手", title: ["BYBIT × UNDP", "ALTFINLAB"], lines: ["a joint initiative:", "alternative finance", "× sustainability,", "for social impact"] },
+  { zh: "施予", title: ["GIVE", "PROTOCOL"], lines: ["the highlight:", "the project", "I pitched in", "Copenhagen"] },
+  { zh: "求學", title: ["HACKATHONS"], lines: ["some won, some not;", "validate assumptions", "learn what doesn't work", "collaborate better", "learn from other builders"] },
 ];
-function screenPanel(i) {
-  return paint(512, 1400, (g, w, h) => {
-    ricePaper(g, 0, 0, w, h, "#e6d9b9", 20 + i);
-    // the plum branch runs across all four panels
+const LEAF = [512, 1360]; // a leaf's painting, in its own units; drawn half as large again
+// the plum: limbs as runs of points with their thickness at each end, across all four leaves
+const LIMBS = [
+  [[[2120, 1390], [1960, 1180], [1840, 1090], [1700, 1080], [1560, 990], [1440, 900]], 78, 46],
+  [[[1440, 900], [1290, 872], [1130, 930], [960, 960], [800, 905], [640, 930]], 44, 16],
+  [[[640, 930], [470, 965], [330, 915], [190, 940], [70, 880]], 16, 4],
+  [[[1560, 990], [1530, 860], [1560, 790]], 26, 8], [[[1840, 1090], [1900, 960], [1880, 830], [1960, 760]], 34, 8],
+  [[[1130, 930], [1060, 1040], [960, 1110], [900, 1220]], 20, 4], [[[800, 905], [770, 810], [700, 770]], 12, 3],
+  [[[470, 965], [400, 1060], [300, 1110]], 10, 3], [[[1700, 1080], [1600, 1170], [1500, 1190], [1410, 1270]], 24, 4],
+  [[[1290, 872], [1250, 800], [1170, 770]], 14, 3], [[[330, 915], [290, 830], [220, 790]], 8, 2], [[[960, 960], [1010, 860], [1000, 790]], 12, 3],
+];
+const limbCurve = LIMBS.map(([pts, a, b]) => [new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))), a, b]);
+function blossom(g, x, y, r, seed) {
+  const turn = rand(seed) * 6.3, deep = rand(seed + 1) > 0.55;
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.scale(1, 0.72 + rand(seed + 2) * 0.28);
+  for (let p = 0; p < 5; p++) {
     g.save();
-    g.translate(-i * w, 0);
-    g.strokeStyle = "#2d211b";
-    g.lineCap = "round";
-    for (const [pts, lw] of [[[[0, 1260], [600, 1100], [1100, 760], [1700, 520], [2048, 180]], 26], [[[1100, 760], [1300, 980], [1500, 1060]], 12], [[[600, 1100], [760, 880], [820, 700]], 10], [[[1700, 520], [1800, 700]], 9]]) {
-      g.lineWidth = lw;
-      g.beginPath();
-      pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
-      g.stroke();
-    }
-    for (let k = 0; k < 90; k++) {
-      const x = rand(k * 3) * 2048, y = 1250 - (x / 2048) * 1050 + (rand(k * 5) - 0.5) * 420;
-      g.fillStyle = rand(k) > 0.4 ? "rgba(214,120,120,0.85)" : "rgba(240,210,205,0.9)";
-      for (let p = 0; p < 5; p++) {
-        const a = (p / 5) * Math.PI * 2;
-        g.beginPath();
-        g.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 7, 0, 7);
-        g.fill();
-      }
-      g.fillStyle = "#c79a3a";
-      g.beginPath();
-      g.arc(x, y, 3, 0, 7);
-      g.fill();
-    }
-    g.restore();
-    // the slip: paper pinned with a bronze pin, the note brushed and printed
-    const s = SLIPS[i], sx = 60, sy = 150, sw = w - 120, sh = 640;
-    g.fillStyle = "rgba(40,25,10,0.25)";
-    g.fillRect(sx + 8, sy + 10, sw, sh);
-    ricePaper(g, sx, sy, sw, sh, ["#f3ead6", "#efe2c4", "#f1e6cf", "#ece6d2"][i], 40 + i);
-    g.fillStyle = "#8a6a3a";
+    g.rotate((p / 5) * Math.PI * 2);
+    const f = g.createRadialGradient(0, r * 0.2, r * 0.1, 0, r * 0.75, r * 0.8);
+    f.addColorStop(0, deep ? "#a3283a" : "#cf6a72");
+    f.addColorStop(1, deep ? "#d9606c" : "#fbeee6");
+    g.fillStyle = f;
     g.beginPath();
-    g.arc(w / 2, sy + 22, 9, 0, 7);
+    g.ellipse(0, r * 0.62, r * 0.5, r * 0.56, 0, 0, 7);
     g.fill();
+    g.strokeStyle = deep ? "rgba(90,14,28,0.5)" : "rgba(150,70,70,0.45)";
+    g.lineWidth = 0.8;
+    g.stroke();
+    g.restore();
+  }
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * 6.283, l = r * (0.35 + rand(seed + k) * 0.25);
+    g.strokeStyle = "rgba(120,60,20,0.7)";
+    g.lineWidth = 0.7;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(a) * l, Math.sin(a) * l);
+    g.stroke();
+    g.fillStyle = "#e8b93e";
+    g.beginPath();
+    g.arc(Math.cos(a) * l, Math.sin(a) * l, 1.3, 0, 7);
+    g.fill();
+  }
+  g.restore();
+}
+// a magpie at rest, facing right: `s` its size, `flip` to face left
+function magpie(g, x, y, s, flip, tilt) {
+  g.save();
+  g.translate(x, y);
+  g.scale(flip ? -s : s, s);
+  g.rotate(tilt);
+  const shape = (colour, draw) => { g.fillStyle = colour; g.beginPath(); draw(); g.closePath(); g.fill(); };
+  shape("#1b2430", () => { g.moveTo(-30, 8); g.quadraticCurveTo(-80, 40, -128, 78); g.lineTo(-116, 84); g.quadraticCurveTo(-62, 56, -14, 24); }); // the long tail
+  shape("#f3ead8", () => { g.moveTo(34, -10); g.quadraticCurveTo(44, 18, 14, 34); g.quadraticCurveTo(-14, 42, -30, 18); g.quadraticCurveTo(0, 0, 34, -10); }); // the belly
+  shape("#14171c", () => { g.moveTo(62, -36); g.quadraticCurveTo(58, -58, 38, -56); g.quadraticCurveTo(14, -52, 0, -28); g.quadraticCurveTo(-18, -10, -34, 14); g.quadraticCurveTo(0, 10, 24, 2); g.quadraticCurveTo(46, -4, 48, -22); }); // head, breast and back
+  shape("#24405c", () => { g.moveTo(8, -20); g.quadraticCurveTo(-22, -10, -66, 36); g.quadraticCurveTo(-20, 28, 12, 4); }); // the wing, blue in the light
+  shape("#f3ead8", () => { g.moveTo(10, -18); g.quadraticCurveTo(-8, -12, -22, 4); g.quadraticCurveTo(-2, 2, 14, -6); });
+  shape("#2a2320", () => { g.moveTo(60, -46); g.lineTo(82, -38); g.lineTo(59, -36); });
+  g.strokeStyle = "rgba(150,180,200,0.5)";
+  g.lineWidth = 1.2;
+  for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-4 - k * 6, -6 + k * 5); g.lineTo(-34 - k * 6, 22 + k * 3); g.stroke(); }
+  g.fillStyle = "#d9b35a";
+  g.beginPath(); g.arc(48, -44, 3.2, 0, 7); g.fill();
+  g.fillStyle = "#000";
+  g.beginPath(); g.arc(48.6, -44, 1.7, 0, 7); g.fill();
+  g.strokeStyle = "#2a1d14";
+  g.lineWidth = 2.6;
+  for (const k of [0, 12]) { g.beginPath(); g.moveTo(8 + k, 32); g.lineTo(10 + k, 50); g.stroke(); }
+  g.restore();
+}
+// a slip's outline: a rectangle with its corners bitten in (海棠)
+const begonia = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.arc(x + w, y, r, Math.PI, Math.PI / 2, true); g.lineTo(x + w, y + h - r); g.arc(x + w, y + h, r, -Math.PI / 2, Math.PI, true); g.lineTo(x + r, y + h); g.arc(x, y + h, r, 0, -Math.PI / 2, true); g.lineTo(x, y + r); g.arc(x, y, r, Math.PI / 2, 0, true); g.closePath(); };
+function screenPanel(i) {
+  const [W, H] = LEAF, Q = 1.5;
+  return paint(W * Q, H * Q, (g) => {
+    g.scale(Q, Q);
+    // squares of gold leaf, no two quite alike, the ground showing at their laps
+    g.fillStyle = "#a9803c";
+    g.fillRect(0, 0, W, H);
+    for (let y = 0; y * 86 < H; y++) for (let x = 0; x * 86 < W; x++) {
+      const k = i * 400 + y * 20 + x, v = rand(k);
+      g.fillStyle = `hsl(${39 + v * 5}, ${50 + rand(k + 1) * 10}%, ${49 + rand(k + 2) * 9}%)`;
+      g.fillRect(x * 86 + 0.6, y * 86 + 0.6, 87, 87);
+      g.strokeStyle = "rgba(90,58,18,0.16)";
+      g.strokeRect(x * 86, y * 86, 86, 86);
+    }
+    for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${rand(k + i * 7) > 0.5 ? "255,226,150" : "92,56,16"},${0.05 + rand(k + 3) * 0.1})`; g.fillRect(rand(k + i * 31) * W, rand(k + i * 17 + 5) * H, 2 + rand(k) * 16, 1 + rand(k + 8) * 3); }
+    g.save();
+    g.translate(-i * W, 0);
+    // the moon, behind everything, and a drift of cloud under it
+    const moon = g.createRadialGradient(1790, 640, 20, 1790, 640, 120);
+    moon.addColorStop(0, "#f6ecd2");
+    moon.addColorStop(0.94, "#eadcb4");
+    moon.addColorStop(1, "rgba(234,220,180,0)");
+    g.fillStyle = moon;
+    g.beginPath(); g.arc(1790, 640, 120, 0, 7); g.fill();
+    for (let k = 0; k < 9; k++) {
+      const x = k * 250 + rand(k) * 120, y = 1225 + rand(k + 4) * 80, m = g.createRadialGradient(0, 0, 10, 0, 0, 170);
+      m.addColorStop(0, "rgba(246,232,196,0.5)");
+      m.addColorStop(1, "rgba(246,232,196,0)");
+      g.save(); g.translate(x, y); g.scale(1.5, 0.3); g.fillStyle = m; g.fillRect(-170, -170, 340, 340); g.restore();
+    }
+    // the limbs: dabs of a loaded brush, dry along the lit side, knots and moss
+    limbCurve.forEach(([curve, a, b], n) => {
+      const len = curve.getLength(), steps = Math.ceil(len / 2.2);
+      for (let k = 0; k <= steps; k++) {
+        const u = k / steps, p = curve.getPoint(u), q = n * 977 + k, w = (a + (b - a) * u) * (0.86 + 0.28 * rand(Math.floor(q / 9)) + 0.1 * Math.sin(k * 0.13 + n));
+        g.fillStyle = `rgba(${34 + rand(q) * 18},${24 + rand(q) * 12},${18 + rand(q) * 8},0.92)`;
+        g.beginPath(); g.ellipse(p.x + (rand(q + 1) - 0.5) * w * 0.16, p.y + (rand(q + 2) - 0.5) * w * 0.16, w * 0.5, w * 0.46, rand(q + 3) * 3, 0, 7); g.fill();
+        if (w > 9 && rand(q + 4) > 0.35) { g.fillStyle = `rgba(150,112,66,${0.12 + rand(q + 5) * 0.28})`; g.fillRect(p.x - w * 0.2 + rand(q + 6) * w * 0.3, p.y - w * 0.42 + rand(q + 7) * w * 0.34, 2 + rand(q + 8) * 9, 1 + rand(q + 9) * 1.8); }
+        if (w > 14 && rand(q + 10) > 0.93) { g.fillStyle = "rgba(74,104,66,0.8)"; g.beginPath(); g.arc(p.x + (rand(q + 11) - 0.5) * w, p.y - w * 0.4, 2 + rand(q + 12) * 4, 0, 7); g.fill(); }
+      }
+    });
+    // blossom and bud along the thinner wood, thick at the tips
+    limbCurve.forEach(([curve, a, b], n) => {
+      const count = Math.round(curve.getLength() / (a > 50 ? 90 : 17));
+      for (let k = 0; k < count; k++) {
+        const q = n * 311 + k * 7, u = 0.12 + 0.88 * Math.sqrt(rand(q)), p = curve.getPoint(u), off = 8 + a * (1 - u) * 0.4;
+        const x = p.x + (rand(q + 1) - 0.5) * 2 * (off + 16), y = p.y + (rand(q + 2) - 0.5) * 2 * (off + 14);
+        if (rand(q + 3) > 0.3) blossom(g, x, y, 11 + rand(q + 4) * 7, q);
+        else { g.fillStyle = "#b23a48"; g.beginPath(); g.arc(x, y, 3.4 + rand(q + 5) * 2.4, 0, 7); g.fill(); g.fillStyle = "#3c2a1c"; g.beginPath(); g.arc(x, y + 3.6, 2, 0, 7); g.fill(); }
+      }
+    });
+    for (let k = 0; k < 34; k++) { g.fillStyle = "rgba(240,190,185,0.85)"; g.beginPath(); g.ellipse(rand(k * 3 + 900) * 2048, 1080 + rand(k * 5 + 900) * 260, 5, 3, rand(k) * 3, 0, 7); g.fill(); } // petals coming down
+    magpie(g, 1262, 822, 0.92, true, 0.04);
+    magpie(g, 742, 852, 0.84, false, -0.06);
+    g.restore();
+
+    // the slip: cream paper flecked with gold, in a double line of cinnabar
+    const s = SLIPS[i], sx = 74, sy = 84, sw = W - 148, sh = 590;
+    g.save();
+    g.shadowColor = "rgba(50,28,6,0.45)";
+    g.shadowBlur = 14;
+    g.shadowOffsetY = 5;
+    g.fillStyle = "#f2e7cc";
+    begonia(g, sx, sy, sw, sh, 26);
+    g.fill();
+    g.restore();
+    g.save();
+    begonia(g, sx, sy, sw, sh, 26);
+    g.clip();
+    ricePaper(g, sx, sy, sw, sh, "#f2e7cc", 40 + i);
+    for (let k = 0; k < 130; k++) { g.fillStyle = `rgba(196,150,58,${0.2 + rand(k + i * 50) * 0.4})`; g.fillRect(sx + rand(k * 2 + i) * sw, sy + rand(k * 3 + i) * sh, 1 + rand(k) * 5, 1 + rand(k + 1) * 4); }
+    g.restore();
+    g.strokeStyle = "#9c2f25";
+    g.lineWidth = 3;
+    begonia(g, sx + 9, sy + 9, sw - 18, sh - 18, 24);
+    g.stroke();
+    g.lineWidth = 1;
+    begonia(g, sx + 15, sy + 15, sw - 30, sh - 30, 22);
+    g.stroke();
+    [...s.zh].forEach((c, k) => brushChar(g, c, W / 2 + (k ? 58 : -58) * -1, sy + 92, 104, "#17120f", i * 9 + k, 0.09));
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillStyle = "#1d1714";
-    s.title.forEach((t, k) => fitText(g, t, w / 2, sy + 90 + k * 64, sw - 40, 56, 700, SERIF));
-    g.fillStyle = "#a8352b";
-    g.fillRect(w / 2 - 60, sy + 90 + s.title.length * 64 - 18, 120, 4);
-    g.fillStyle = "#3a2e26";
-    s.lines.forEach((t, k) => fitText(g, t, w / 2, sy + 130 + s.title.length * 64 + k * 54, sw - 40, 38, 400, SERIF));
-    if (s.tag) {
-      g.fillStyle = "#1d1714";
-      g.font = `64px ${BRUSH}`;
-      [...s.tag].forEach((c, k) => g.fillText(c, w - 90, sy + sh + 90 + k * 76));
-    }
-    seal(g, sx + 70, sy + sh - 70, 66, 66, ["記", "聯", "施", "學"][i]);
+    s.title.forEach((t, k) => fitText(g, t, W / 2, sy + 196 + k * 50, sw - 56, 44, 700, SERIF));
+    const y0 = sy + 196 + s.title.length * 50;
+    g.fillStyle = "#9c2f25";
+    g.fillRect(W / 2 - 46, y0 - 12, 92, 2.5);
+    g.fillStyle = "#33281f";
+    s.lines.forEach((t, k) => fitText(g, t, W / 2, y0 + 30 + k * 44, sw - 52, 33, 500, SERIF));
+    seal(g, W / 2, sy + sh - 52, 48, 48, ["記", "聯", "施", "學"][i]);
   });
 }
-function skirtTexture() {
-  return paint(256, 128, (g, w, h) => {
-    g.fillStyle = "#3a2519";
+// black lacquer painted in gold (描金): ruyi clouds about a longevity roundel, in a fretted border
+function goldLacquer(w, h, roundel) {
+  return paint(w, h, (g) => {
+    g.fillStyle = "#120c0a";
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(170,120,70,0.5)";
+    g.strokeStyle = g.fillStyle = "#c79a45";
     g.lineWidth = 3;
-    g.strokeRect(14, 14, w - 28, h - 28);
-    // a 回 fret round the panel's field
-    g.strokeStyle = "rgba(20,10,5,0.8)";
-    for (let x = 26; x < w - 30; x += 24) {
-      g.strokeRect(x, 26, 16, 16);
-      g.strokeRect(x, h - 42, 16, 16);
-    }
+    g.strokeRect(9, 9, w - 18, h - 18);
+    g.lineWidth = 1.4;
+    g.strokeRect(16, 16, w - 32, h - 32);
+    const curl = (x, y, r, d) => { g.beginPath(); for (let a = 0; a < 8.6; a += 0.2) { const q = r * (1 - a / 9.6); g.lineTo(x + Math.cos(a) * q * d, y - Math.sin(a) * q); } g.stroke(); };
+    const cloud = (x, y, r, d) => { g.lineWidth = Math.max(2, r * 0.1); curl(x, y, r, d); curl(x + d * r * 1.7, y + r * 0.25, r * 0.72, -d); curl(x - d * r * 1.35, y + r * 0.35, r * 0.6, d); g.beginPath(); g.moveTo(x - d * r * 1.9, y + r * 1.02); g.quadraticCurveTo(x, y + r * 1.5, x + d * r * 3.6, y + r * 0.95); g.stroke(); };
+    const r = h * (roundel ? 0.13 : 0.2);
+    for (const d of [-1, 1]) { cloud(w / 2 + d * w * 0.27, h * (roundel ? 0.36 : 0.44), r, d); if (roundel) cloud(w / 2 + d * w * 0.3, h * 0.72, r * 0.8, -d); }
+    if (!roundel) return;
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(w / 2, h / 2, h * 0.27, 0, 7); g.stroke();
+    g.font = `${h * 0.36}px ${KAI}`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("壽", w / 2, h / 2 + 3);
   });
 }
 function FoldingScreen() {
-  const tex = useMemo(() => ({ panels: [0, 1, 2, 3].map(screenPanel), skirt: skirtTexture() }), []);
-  const PW = 0.56, PH = 1.9, fold = 0.32;
-  // the panels zigzag: each turned alternately about its hinge with the last
+  const tex = useMemo(() => {
+    const lacquer = (map) => reflects(new THREE.MeshStandardMaterial({ map, roughness: 0.24, side: THREE.DoubleSide }), 0.22);
+    return {
+      leaves: [0, 1, 2, 3].map((i) => reflects(new THREE.MeshStandardMaterial({ map: screenPanel(i), roughness: 0.62, metalness: 0.12, side: THREE.DoubleSide }), 0.12)),
+      skirt: lacquer(goldLacquer(512, 270, true)),
+      crest: lacquer(goldLacquer(512, 130, false)),
+    };
+  }, []);
+  const PW = 0.6, fold = 0.3, F = 0.036, IN = PW - F * 2; // a leaf's width, its frame, what is inside
+  // up a leaf: the foot, the lacquered skirt, the painting, the lacquered head
+  const ROWS = { skirt: [0.17, 0.45], leaf: [0.49, 0.49 + (IN * LEAF[1]) / LEAF[0]] }, HEAD = [ROWS.leaf[1] + 0.04, ROWS.leaf[1] + 0.04 + 0.134], TOP = HEAD[1] + F;
+  // the leaves zigzag: each turned alternately about its hinge with the last
   const panels = [];
   let hx = -((4 * PW * Math.cos(fold)) / 2), hz = 0;
   for (let i = 0; i < 4; i++) {
@@ -2614,21 +2766,26 @@ function FoldingScreen() {
     hx += Math.cos(a) * PW;
     hz -= Math.sin(a) * PW;
   }
+  const mid = ([a, b]) => (a + b) / 2, Sheet = ({ at, m }) => <mesh material={m} position-y={mid(at)}><planeGeometry args={[IN, at[1] - at[0]]} /></mesh>;
   return (
     <group position={[C.x, 0, C.z]}>
       {panels.map((p, i) => (
         <group key={i} position={[p.x, 0, p.z]} rotation-y={p.a}>
-          {[-1, 1].map((s) => <Box key={s} s={[0.035, PH, 0.035]} m={M.zitan} position={[s * (PW / 2 - 0.0175), 0.06 + PH / 2, 0]} />)}
-          {[0.08, 0.4, PH + 0.04].map((y) => <Box key={y} s={[PW, 0.035, 0.035]} m={M.zitan} position-y={y} />)}
-          <mesh position-y={(0.42 + PH + 0.02) / 2}>
-            <planeGeometry args={[PW - 0.035, PH + 0.02 - 0.42]} />
-            <meshStandardMaterial map={tex.panels[i]} roughness={0.9} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh position-y={0.24}>
-            <planeGeometry args={[PW - 0.035, 0.29]} />
-            <meshStandardMaterial map={tex.skirt} roughness={0.7} side={THREE.DoubleSide} />
-          </mesh>
-          {[-1, 1].map((s) => <Box key={s} s={[0.05, 0.06, 0.16]} m={M.zitan} position={[s * (PW / 2 - 0.03), 0.03, 0]} />)}
+          {[-1, 1].map((s) => (
+            <group key={s} position-x={s * (PW / 2 - F / 2)}>
+              <Box s={[F, TOP - 0.02, F]} m={M.zitan} position-y={0.02 + (TOP - 0.02) / 2} />
+              {/* a brass shoe, a ball on the post, and the hinges between leaves */}
+              <Soft s={[F + 0.007, 0.085, F + 0.007]} r={0.004} m={M.brass} position-y={0.0425} />
+              <mesh material={M.brass} position-y={TOP + 0.014} scale={[1, 1.1, 1]}><sphereGeometry args={[0.017, 20, 14]} /></mesh>
+              {[0.6, 1.62].map((y) => <Cyl key={y} r={0.008} h={0.07} seg={12} m={M.brass} position={[s * F * 0.5, y, 0]} />)}
+            </group>
+          ))}
+          {[ROWS.skirt[0] - F / 2, mid([ROWS.skirt[1], ROWS.leaf[0]]), mid([ROWS.leaf[1], HEAD[0]]), HEAD[1] + F / 2].map((y) => <Box key={y} s={[IN, F, F * 0.9]} m={M.zitan} position-y={y} />)}
+          {/* the apron under the skirt, cut in a cloud */}
+          {[-1, 1].map((s) => <Box key={s} s={[0.13, 0.03, 0.018]} m={M.zitan} position={[s * (IN / 2 - 0.065), ROWS.skirt[0] - F - 0.013, 0]} rotation-z={-s * 0.14} />)}
+          <Sheet at={ROWS.leaf} m={tex.leaves[i]} />
+          <Sheet at={ROWS.skirt} m={tex.skirt} />
+          <Sheet at={HEAD} m={tex.crest} />
         </group>
       ))}
     </group>
@@ -3058,7 +3215,6 @@ function TeaSet() {
     else p.current[k][i][j] = el;
   };
   const wet = useMemo(() => ({ stream: streamGeometry(), jets: [streamMaterial(), streamMaterial()], cups: [0, 1, 2].map(() => surfaceMaterial("#e4ba5c", 2.6)), tray: surfaceMaterial("#d8c48a", 1.2), pot: surfaceMaterial("#c9d6d0", 1.4, "#7a3a26"), sprays: [spray(), spray()], steam: [0, 1, 2, 3, 4].map(steamMaterial) }), []);
-  const set_ = useRef();
   const fire = useMemo(() => ({ flames: flames(TONGUES), sparks: sparks() }), []);
   const mats = useMemo(
     () => ({
@@ -3076,8 +3232,9 @@ function TeaSet() {
 
   useFrame(({ clock, size, viewport }, dt) => {
     const here = getCentre().here;
-    set_.current.visible = here === "studio" || here === null;
-    if (!set_.current.visible) return;
+    // elsewhere it stands still. Not hidden: the fire's lamp would go too, and with one lamp fewer every shader in the
+    // building is another shader
+    if (here !== "studio" && here !== null) return;
     const r = p.current, T0 = clock.elapsedTime, t = (T0 % (END * SLOW)) / SLOW, dtc = Math.min(dt, 0.05) / SLOW;
     if (t < r.last) {
       r.levels.fill(0);
@@ -3264,7 +3421,7 @@ function TeaSet() {
         <boxGeometry args={[0.6, 0.1, 0.5]} />
       </mesh>
 
-      <group ref={set_} position-y={TEA_H} scale={K}>
+      <group position-y={TEA_H} scale={K}>
         {/* the red clay stove (紅泥小火爐) on its tile: incised bands, the arched fire door toward the fan with the
             charcoal glowing through it, vent holes round the foot, three lugs on the rim for the kettle */}
         <group position={[STOVE_AT[0], 0, STOVE_AT[1]]}>

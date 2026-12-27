@@ -1855,7 +1855,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 
 /* --- the about page's label as a hanging scroll (立軸) --- */
 .scroll {
-  --silk: #3f6b68; /* the teal brocade of the 大展宏圖 mount */
+  --silk: #3f6b68; /* the teal brocade of the 大展鴻圖 mount */
   --silk-2: #2f5451;
   --paper: #efe6cf;
   --rod: #4a2c1c;

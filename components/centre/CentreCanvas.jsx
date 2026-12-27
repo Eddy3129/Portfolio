@@ -1,13 +1,13 @@
 "use client";
 
-import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { EffectComposer, Bloom, N8AO, SMAA, Vignette, Noise } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { pace, speed, bob, landed, wayTo, CADENCE } from "@/lib/centre/gait";
-import { DESK, STUDIO, STUDY_PIECES, museumShot, shotFor, surfaceFor, roomAt, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
+import { DESK, STUDIO, STUDY_PIECES, museumShot, shotFor, surfaceFor, roomAt, ROOMS, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { useSettings } from "@/lib/settings";
@@ -22,7 +22,8 @@ import Furnish from "./rooms/Furnish";
 import { readGround } from "@/lib/centre/ground";
 import { bakeScene, isAway } from "@/lib/centre/bake";
 import { castOnce } from "@/lib/centre/lit";
-import { AIR, openRoom } from "@/lib/centre/worn";
+import { inSight, isDrawn, show, showAll } from "@/lib/centre/sight";
+import { AIR, openRoom, roomLit } from "@/lib/centre/worn";
 import { AGAIN, CUES as SEAT_CUES, enter, entry, LENGTH as ENTRANCE, STEPS } from "@/lib/centre/entrance";
 import { BEHIND, chairAt, CUES, LENGTH, pose, SEATED } from "@/lib/centre/sit";
 import { atLarge, EYE, feet, FOV, useOnFoot } from "@/lib/centre/useOnFoot";
@@ -462,6 +463,8 @@ function CameraRig({ pathname, reduced, ground }) {
     dip.current ??= document.querySelector(".centre-dip");
     if (dip.current && dip.current.dataset.v !== dark.toFixed(3)) dip.current.style.opacity = dip.current.dataset.v = dark.toFixed(3);
 
+    show(state.scene, inSight(camera)); // only the rooms in sight
+
     // the projected page: warp the HTML onto the screen's four projected corners
     if (!quadEl.current?.isConnected) quadEl.current = document.querySelector("[data-screen-quad]");
     const el = quadEl.current;
@@ -521,6 +524,7 @@ function SettleIn({ ground }) {
     // run fn with the small target bound and nothing hidden, so rooms' risen walls and closed scrolls are made too
     const offscreen = (fn) => {
       const hidden = [], was = gl.getRenderTarget();
+      showAll(scene);
       scene.traverse((o) => { if (!o.visible && !isAway(o)) { o.visible = true; hidden.push(o); } });
       gl.setRenderTarget(rt);
       try { return fn(); } finally {
@@ -546,12 +550,25 @@ function SettleIn({ ground }) {
     const start = setTimeout(() => {
       if (dead) return;
       if (!ground.current) {
+        showAll(scene); // the floor plan and the shadows are of the whole building
         ground.current = readGround(gl, scene);
         bakeScene(scene);
         castOnce(scene);
+        // drawn now, looking at the sky, so that only the shadows are: by the next frame rooms out of sight are gone again
+        cam.position.set(0, 60, 0);
+        cam.lookAt(0, 90, 1);
+        offscreen(() => gl.render(scene, cam));
         if (process.env.NODE_ENV === "development") Object.assign(window, { __ground: ground.current, __feet: feet, __scene: scene, __gl: gl });
       }
-      offscreen(() => gl.compileAsync(scene, cam)).then(() => idle(next));
+      // the other rooms' pictures, one to an idle moment, then their first drawing
+      const pictures = new Set();
+      scene.traverse((o) => { if (!isDrawn(o)) for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isCanvasTexture) pictures.add(v); });
+      const queue = [...pictures], hang = () => {
+        if (dead) return;
+        if (queue.length) { gl.initTexture(queue.pop()); return idle(hang); }
+        offscreen(() => gl.compileAsync(scene, cam)).then(() => idle(next));
+      };
+      hang();
     }, 500);
     return () => {
       dead = true;
@@ -573,7 +590,7 @@ function Raise({ done, onNext, onReady }) {
       return () => clearTimeout(id);
     }
     let gone = false, late = 0;
-    const { gl, scene, camera } = get(), ready = () => !gone && onReady();
+    const { gl, scene, camera } = get(), ready = () => { if (gone) return; scene.userData.up = true; onReady(); };
     const compile = () => {
       // compiled for the target the effects draw into, or they would be compiled again for it
       const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType });
@@ -583,14 +600,16 @@ function Raise({ done, onNext, onReady }) {
       late = setTimeout(ready, 4000); // a driver that never reports back
       compiled.catch(() => {}).then(() => { clearTimeout(late); rt.dispose(); ready(); });
     };
-    // the painted pictures first, a few at a time: left to the first frame, they would all go up in it and hold it
+    // the painted pictures first, a few at a time: left to the first frame, they would all go up in it and hold it. Those
+    // of rooms out of sight can wait until the visitor has something to look at (SettleIn)
+    show(scene, inSight(camera));
     const pictures = new Set();
-    scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isCanvasTexture) pictures.add(v); });
+    scene.traverse((o) => { if (isDrawn(o)) for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isCanvasTexture) pictures.add(v); });
     const queue = [...pictures], send = () => {
       if (gone) return;
       for (const from = performance.now(); queue.length && performance.now() - from < 10;) gl.initTexture(queue.pop());
       if (queue.length) setTimeout(send, 0);
-      else compile();
+      else Promise.race([roomLit, new Promise((ok) => setTimeout(ok, 2500))]).then(() => { if (!gone) compile(); });
     };
     send();
     return () => { gone = true; clearTimeout(late); };
@@ -609,11 +628,24 @@ function Lights() {
   );
 }
 
-// glass and light cones would otherwise be drawn a second time every frame, only to be left out of the occlusion
+// glass and light cones would otherwise be drawn again every frame, only to be left out of the occlusion, and the whole
+// scene searched for them six times over. Saying "false" to what is false already doesn't stop it looking for itself
 const settleAO = (pass) => {
-  if (pass) pass.configuration.transparencyAware = false;
+  if (!pass) return;
+  pass.autoDetectTransparency = false;
+  pass.configuration.transparencyAware = false;
 };
 
+// What plain surfaces reflect: two soft panels in the dark, which keeps floors deep. (Things to look closely at reflect a
+// real room, worn.js.) One element, made here, as it is drawn again each time it is a new one
+const PANELS = (
+  <Environment resolution={128} frames={1}>
+    <Lightformer form="rect" intensity={1.2} position={[0, 8, 6]} scale={[20, 4, 1]} color="#ffe2b8" />
+    <Lightformer form="rect" intensity={0.6} position={[-10, 4, -6]} rotation-y={Math.PI / 2} scale={[10, 6, 1]} color="#8aa0b8" />
+  </Environment>
+);
+// the parts that are rooms, for sight.js; the others are drawn wherever you are
+const OF = Object.fromEntries(["shell", "enclosure", "furnish", "cinema", "museum", "studio", "desk"].map((k) => [k, k in ROOMS ? { room: k } : {}]));
 const PIXELS = 2.7e6; // the most a frame is drawn at
 
 export default function CentreCanvas({ pathname, reduced, projects = [] }) {
@@ -681,6 +713,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
       <Canvas
         shadows="percentage"
         onCreated={({ gl, events, setEvents }) => {
+          gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; // asking waits for the GPU, shader by shader
           gl.transmissionResolutionScale = 0.5; // what a stream of tea refracts needn't be sharp
           // the scene listens to the whole page, so what is done to the page's own controls would reach what stands behind
           // them too: left without a ray, it finds nothing there
@@ -698,11 +731,8 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
         <fog attach="fog" args={["#060505", 70, 150]} />
         <Suspense fallback={null}>
           <Lights />
-          <Environment resolution={128} frames={1}>
-            <Lightformer form="rect" intensity={1.2} position={[0, 8, 6]} scale={[20, 4, 1]} color="#ffe2b8" />
-            <Lightformer form="rect" intensity={0.6} position={[-10, 4, -6]} rotation-y={Math.PI / 2} scale={[10, 6, 1]} color="#8aa0b8" />
-          </Environment>
-          {order.slice(0, built).map((k) => <Fragment key={k}>{parts[k]}</Fragment>)}
+          {PANELS}
+          {order.slice(0, built).map((k) => <group key={k} userData={OF[k]}>{parts[k]}</group>)}
           {!live && <Raise key={built} done={built >= order.length} onNext={next} onReady={ready} />}
           <CameraRig pathname={pathname} reduced={reduced} ground={ground} />
           {live && <SettleIn ground={ground} />}

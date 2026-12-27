@@ -10,7 +10,7 @@ import { briefOf, entityOf, hang, shortName } from "@/lib/centre/briefs";
 const no = (i) => `No. ${String(i + 1).padStart(2, "0")}`;
 const year = (d) => (d ? new Date(d).getFullYear() : "");
 // the CMS's asset CDN hands out resized copies: thumbnails for the drawer, a large copy for the lightbox
-const sized = (url, w) => url.replace(/\/([^/]+)$/, `/resize=width:${w}/$1`);
+const sized = (url, w) => url.replace(/\/([^/]+)$/, `/resize=width:${w}/output=format:webp/$1`);
 
 // The museum is all in the 3D hall: the works stand on plinths with their text boards beside them.
 // This page adds only what a visitor needs to move around (step back, the neighbouring works, the links)

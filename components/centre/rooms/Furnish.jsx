@@ -11,6 +11,7 @@ import WeiqiBoard from "./Weiqi";
 import { STUDIO } from "@/lib/centre/world";
 import { BAKE } from "@/lib/centre/bake";
 import { CASTS } from "@/lib/centre/lit";
+import { block, timber, turnedGrain } from "@/lib/centre/timber";
 
 const WEIQI = STUDIO.weiqi;
 const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -23,8 +24,8 @@ const M = {
   paper: S("#e9e0cd", 0.9),
   green: S("#2f4a3a", 0.8),
   red: S("#7c2c24", 0.8),
-  hua: S("#5a2a1c", 0.42),
-  zitan: S("#2c1712", 0.45),
+  hua: timber("#c4a99c", 0.36),
+  zitan: timber("#56423b", 0.36, 0.03),
   cushion: S("#8a2b22", 0.85),
   gold: S("#b28a45", 0.5, { metalness: 0.5 }),
   board: S("#c39a5a", 0.55),
@@ -37,7 +38,7 @@ const rand = (k) => {
   const x = Math.sin(k * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
-const Box = ({ s, m, ...p }) => <mesh material={m} {...p}><boxGeometry args={s} /></mesh>;
+const Box = ({ s, m, ...p }) => (m.timber ? <mesh geometry={block(s)} material={m} {...p} /> : <mesh material={m} {...p}><boxGeometry args={s} /></mesh>);
 const Cyl = ({ r, r2 = r, h, m, seg = 24, ...p }) => <mesh material={m} {...p}><cylinderGeometry args={[r2, r, h, seg]} /></mesh>;
 // rounded blocks, made once per size
 const soft = {};
@@ -177,7 +178,8 @@ function Weiqi(p) {
   );
 }
 // a drum stool (坐墩): a barrel swelling at the waist, two rows of studs, a silk pad
-const DRUM = new THREE.LatheGeometry([[0, 0], [0.15, 0], [0.165, 0.03], [0.2, 0.14], [0.21, 0.23], [0.2, 0.32], [0.165, 0.43], [0.15, 0.46], [0, 0.46]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
+const DRUM = new THREE.LatheGeometry([[0, 0], [0.15, 0], [0.165, 0.03], [0.2, 0.14], [0.21, 0.23], [0.2, 0.32], [0.165, 0.43], [0.15, 0.46], [0, 0.46]].map(([x, y]) => new THREE.Vector2(x, y)), 40);
+turnedGrain(DRUM, 1.25, 0.46);
 function Drum(p) {
   const studs = [0.06, 0.4].flatMap((y) => Array.from({ length: 20 }, (_, k) => [Math.cos((k / 10) * Math.PI) * 0.176, y, Math.sin((k / 10) * Math.PI) * 0.176, 1, 1, 1]));
   return (

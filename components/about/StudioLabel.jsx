@@ -232,7 +232,7 @@ export default function StudioLabel() {
                 </div>
               )}
 
-              <p className="hall-label-credit">The Eddy Lim Centre · Study Room · 大展宏圖</p>
+              <p className="hall-label-credit">The Eddy Lim Centre · Study Room · 大展鴻圖</p>
             </div>
           </div>
           <div className="scroll-rod scroll-rod-bottom" aria-hidden="true"><i /><i /></div>

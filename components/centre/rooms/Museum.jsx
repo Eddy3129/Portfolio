@@ -15,7 +15,7 @@ import InfoBoard from "../exhibits/InfoBoard";
 import Gallery, { MIRRORED } from "./Gallery";
 import Fittings from "./Fittings";
 import { reflects } from "@/lib/centre/worn";
-import { clearGlass } from "@/lib/centre/lit";
+import { clearGlass, load } from "@/lib/centre/lit";
 import { OFF } from "@/lib/centre/debug";
 import { BAKE, isAway, LIVE, SNAPSHOT, wake } from "@/lib/centre/bake";
 
@@ -138,8 +138,8 @@ function Hung({ wall, project, index }) {
     if (!url) return;
     let gone = false;
     // ask the asset CDN for a copy of the size it is seen at
-    const sized = url.replace(/\/([^/]+)$/, "/resize=width:1600/$1");
-    new THREE.TextureLoader().setCrossOrigin("anonymous").load(sized, (t) => {
+    const sized = url.replace(/\/([^/]+)$/, "/resize=width:1600/output=format:webp/$1");
+    load(sized, (t) => {
       if (gone || !pic.current) return t.dispose();
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
