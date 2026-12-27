@@ -167,7 +167,7 @@ function placed(a, b) {
 }
 function Beam({ a, b, w = 0.01, d = 0.01, material = MAT.wood, edges = true }) {
   const p = placed(a, b);
-  return <Part position={p.position} quaternion={p.quaternion} material={material} edges={edges}><boxGeometry args={[w, d, p.len]} /></Part>;
+  return <Part position={p.position} quaternion={p.quaternion} material={material}><boxGeometry args={[w, d, p.len]} /></Part>;
 }
 // an open trough from a to b (the coin chutes, the flume); `children` lie along its floor
 function Trough({ a, b, w, side = 0.016, material = MAT.wood, children }) {
@@ -194,7 +194,7 @@ function Flow({ len, w, yaw = 0, material, position, flowRef }) {
 function Tree({ x, z, s = 1, y = TOP }) {
   return (
     <group position={[x, y, z]} scale={s}>
-      <Part position-y={0.04} material={BARK} edges={false}><cylinderGeometry args={[0.006, 0.01, 0.08, 8]} /></Part>
+      <Part position-y={0.04} material={BARK}><cylinderGeometry args={[0.006, 0.01, 0.08, 8]} /></Part>
       <mesh position-y={0.1} material={mat(PAL.leaf)}><icosahedronGeometry args={[0.044, 1]} /></mesh>
       <mesh position={[0.024, 0.128, 0.01]} material={mat(PAL.leaf2)}><icosahedronGeometry args={[0.032, 1]} /></mesh>
       <mesh position={[-0.02, 0.135, -0.014]} material={mat("#7fa566")}><icosahedronGeometry args={[0.028, 1]} /></mesh>
@@ -223,7 +223,7 @@ function Gear({ r, cogs, w, phase = 0, material, arms = 4 }) {
       {Array.from({ length: cogs }, (_, k) => {
         const a = phase + (k / cogs) * Math.PI * 2;
         return (
-          <Part key={k} position={[Math.cos(a) * (r + 0.004), Math.sin(a) * (r + 0.004), 0]} rotation-z={a} material={MAT.brass} threshold={40}>
+          <Part key={k} position={[Math.cos(a) * (r + 0.004), Math.sin(a) * (r + 0.004), 0]} rotation-z={a} material={MAT.brass}>
             <boxGeometry args={[0.014, 0.011, w]} />
           </Part>
         );
@@ -246,7 +246,7 @@ function Wheel({ spin }) {
           ))}
         </group>
       ))}
-      <Part rotation-x={Math.PI / 2} material={mat("#8f6c4a")} threshold={60}><cylinderGeometry args={[r - 0.04, r - 0.04, 0.1, 40, 1, true]} /></Part>
+      <Part rotation-x={Math.PI / 2} material={mat("#8f6c4a")}><cylinderGeometry args={[r - 0.04, r - 0.04, 0.1, 40, 1, true]} /></Part>
       {Array.from({ length: 16 }, (_, k) => {
         const a = (k / 16) * Math.PI * 2;
         return (
@@ -275,7 +275,7 @@ function Jar({ j, levelRef, plateRef, plate, plateAt, plateRy }) {
       <group position={[j.x, TOP, j.z]}>
         <Part position-y={0.005} material={MAT.wood}><cylinderGeometry args={[j.r + 0.022, j.r + 0.03, 0.01, 36]} /></Part>
         <mesh ref={levelRef} material={GOLD} position-y={0.02}><cylinderGeometry args={[j.r - 0.012, j.r - 0.012, j.h - 0.02, 32]} /></mesh>
-        <Part position-y={0.01 + j.h / 2} material={JAR_GLASS} threshold={60}><cylinderGeometry args={[j.r, j.r, j.h, 40, 1, true]} /></Part>
+        <Part position-y={0.01 + j.h / 2} material={JAR_GLASS}><cylinderGeometry args={[j.r, j.r, j.h, 40, 1, true]} /></Part>
         {[0.012, j.h + 0.008].map((y) => (
           <Part key={y} position-y={y} rotation-x={Math.PI / 2} material={MAT.brass}><torusGeometry args={[j.r + 0.002, 0.006, 8, 40]} /></Part>
         ))}
@@ -532,7 +532,7 @@ export default function GiveProtocolMill({ running = true, speed = 1, asleep }) 
       <group position={[TANK.x, 0, TANK.z]}>
         <Part position-y={TOP + 0.02} material={m.stone}><cylinderGeometry args={[0.16, 0.17, 0.04, 40]} /></Part>
         <mesh position-y={(tankY + TANK.level) / 2} material={WATER}><cylinderGeometry args={[TANK.r - 0.01, TANK.r - 0.01, TANK.level - tankY, 40]} /></mesh>
-        <Part position-y={(tankY + 0.56) / 2} material={MAT.glass} threshold={60}><cylinderGeometry args={[TANK.r, TANK.r, 0.56 - tankY, 40, 1, true]} /></Part>
+        <Part position-y={(tankY + 0.56) / 2} material={MAT.glass}><cylinderGeometry args={[TANK.r, TANK.r, 0.56 - tankY, 40, 1, true]} /></Part>
         {[0.13, 0.3, 0.46].map((y) => (
           <Part key={y} position-y={y} rotation-x={Math.PI / 2} material={MAT.brass}><torusGeometry args={[TANK.r + 0.003, 0.007, 8, 44]} /></Part>
         ))}
@@ -554,7 +554,7 @@ export default function GiveProtocolMill({ running = true, speed = 1, asleep }) 
         {/* the level gauge: a glass tube on the tank, the column in it, a scale with the PRINCIPAL line */}
         <group position={[0.0, 0, TANK.r + 0.022]}>
           <mesh position-y={(0.13 + TANK.level) / 2} material={WATER}><cylinderGeometry args={[0.006, 0.006, TANK.level - 0.13, 10]} /></mesh>
-          <Part position-y={0.34} material={MAT.glass} threshold={60}><cylinderGeometry args={[0.009, 0.009, 0.42, 12, 1, true]} /></Part>
+          <Part position-y={0.34} material={MAT.glass}><cylinderGeometry args={[0.009, 0.009, 0.42, 12, 1, true]} /></Part>
           {[0.13, 0.55].map((y) => (
             <Part key={y} position={[0, y, -0.012]} material={MAT.brass}><boxGeometry args={[0.016, 0.012, 0.026]} /></Part>
           ))}
@@ -762,7 +762,7 @@ export default function GiveProtocolMill({ running = true, speed = 1, asleep }) 
         <Beam key={x} a={[0.05 + x, H.floor, -0.15]} b={[0.05 + x, H.deck, -0.085]} w={0.004} d={0.004} />
       ))}
       {[0.17, 0.2, 0.23, 0.26].map((y) => (
-        <Part key={y} position={[0.05, y, -0.15 + ((y - H.floor) / (H.deck - H.floor)) * 0.065]} material={MAT.wood} edges={false}><boxGeometry args={[0.026, 0.003, 0.003]} /></Part>
+        <Part key={y} position={[0.05, y, -0.15 + ((y - H.floor) / (H.deck - H.floor)) * 0.065]} material={MAT.wood}><boxGeometry args={[0.026, 0.003, 0.003]} /></Part>
       ))}
       <Part position={[ANVIL.x, (H.deck + 0.325) / 2, ANVIL.z]} material={MAT.wood}><boxGeometry args={[0.07, 0.325 - H.deck, 0.06]} /></Part>
       <Part position={[ANVIL.x, 0.33, ANVIL.z]} material={IRON}><cylinderGeometry args={[0.018, 0.02, 0.01, 16]} /></Part>

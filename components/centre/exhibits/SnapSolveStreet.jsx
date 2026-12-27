@@ -187,9 +187,9 @@ function Tree({ x, z, s = 1 }) {
     <group position={[x, PV, z]} scale={s}>
       <Part position-y={0.002} material={mat("#7a6a58")}><boxGeometry args={[0.03, 0.004, 0.03]} /></Part>
       <Part position-y={0.035} material={mat("#6b4a33")}><cylinderGeometry args={[0.003, 0.0045, 0.07, 8]} /></Part>
-      <Part position-y={0.08} material={mat(PAL.leaf)} edges={false}><icosahedronGeometry args={[0.028, 1]} /></Part>
-      <Part position={[0.012, 0.095, 0.006]} material={mat(PAL.leaf2)} edges={false}><icosahedronGeometry args={[0.02, 1]} /></Part>
-      <Part position={[-0.01, 0.092, -0.008]} material={mat(PAL.sage)} edges={false}><icosahedronGeometry args={[0.016, 1]} /></Part>
+      <Part position-y={0.08} material={mat(PAL.leaf)}><icosahedronGeometry args={[0.028, 1]} /></Part>
+      <Part position={[0.012, 0.095, 0.006]} material={mat(PAL.leaf2)}><icosahedronGeometry args={[0.02, 1]} /></Part>
+      <Part position={[-0.01, 0.092, -0.008]} material={mat(PAL.sage)}><icosahedronGeometry args={[0.016, 1]} /></Part>
     </group>
   );
 }
@@ -495,7 +495,7 @@ export default function SnapSolveStreet({ running = true, speed = 1, asleep }) {
         <mesh key={a} position={[POTHOLE.x + Math.cos(a) * 0.045, RD + 0.0006, POTHOLE.z + Math.sin(a) * 0.03]} rotation={[-Math.PI / 2, 0, -a]} material={MAT.dark}><planeGeometry args={[0.022, 0.0016]} /></mesh>
       ))}
       <group ref={patch} position={[POTHOLE.x, RD + 0.0012, POTHOLE.z]}>
-        <Part material={PATCH} threshold={50}><cylinderGeometry args={[0.042, 0.042, 0.0016, 24]} /></Part>
+        <Part material={PATCH}><cylinderGeometry args={[0.042, 0.042, 0.0016, 24]} /></Part>
       </group>
       <Cone x={POTHOLE.x - 0.065} z={POTHOLE.z + 0.03} cones={cones} />
       <Cone x={POTHOLE.x} z={POTHOLE.z - 0.05} cones={cones} />
@@ -515,9 +515,9 @@ export default function SnapSolveStreet({ running = true, speed = 1, asleep }) {
       {/* the reporter with a camera: it hangs at the chest, comes up to the eye, and photographs the pothole */}
       <group position={[REPORTER.x, PV, REPORTER.z]} rotation-y={Math.PI} scale={0.5}>
         <Mannequin rigs={rep} material={mat(PAL.rose)} />
-        <Part position-y={0.112} rotation-x={Math.PI / 2 - 0.35} material={MAT.dark} edges={false}><torusGeometry args={[0.019, 0.0013, 6, 24]} /></Part>
+        <Part position-y={0.112} rotation-x={Math.PI / 2 - 0.35} material={MAT.dark}><torusGeometry args={[0.019, 0.0013, 6, 24]} /></Part>
         <group ref={cam} position={[0, 0.095, 0.022]}>
-          <Part material={MAT.dark} threshold={40}><boxGeometry args={[0.034, 0.02, 0.014]} /></Part>
+          <Part material={MAT.dark}><boxGeometry args={[0.034, 0.02, 0.014]} /></Part>
           <Part position={[-0.006, 0.012, 0]} material={MAT.dark}><boxGeometry args={[0.012, 0.006, 0.01]} /></Part>
           <Part position-z={0.013} rotation-x={Math.PI / 2} material={MAT.shade}><cylinderGeometry args={[0.0085, 0.0095, 0.014, 18]} /></Part>
           <mesh position-z={0.0202} material={MAT.dark}><circleGeometry args={[0.0062, 18]} /></mesh>
@@ -571,7 +571,7 @@ export default function SnapSolveStreet({ running = true, speed = 1, asleep }) {
             <cylinderGeometry args={[VAULT.r - 0.014, VAULT.r - 0.014, 0.0056, 24]} />
           </mesh>
         ))}
-        <Part position-y={0.024 + VAULT.h / 2} material={MAT.glass} threshold={60}><cylinderGeometry args={[VAULT.r, VAULT.r, VAULT.h, 32, 1, true]} /></Part>
+        <Part position-y={0.024 + VAULT.h / 2} material={MAT.glass}><cylinderGeometry args={[VAULT.r, VAULT.r, VAULT.h, 32, 1, true]} /></Part>
         {[0.026, 0.024 + VAULT.h].map((y) => (
           <Part key={y} position-y={y} rotation-x={Math.PI / 2} material={MAT.brass}><torusGeometry args={[VAULT.r, 0.004, 8, 32]} /></Part>
         ))}

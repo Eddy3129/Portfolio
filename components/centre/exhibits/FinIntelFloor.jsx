@@ -281,11 +281,11 @@ function paintDash(t, phase, n, alert) {
 function Plant({ x, z, s = 1 }) {
   return (
     <group position={[x, TOP, z]} scale={s}>
-      <Part position-y={0.025} material={mat(PAL.terracotta)} threshold={50}><cylinderGeometry args={[0.024, 0.018, 0.05, 18]} /></Part>
+      <Part position-y={0.025} material={mat(PAL.terracotta)}><cylinderGeometry args={[0.024, 0.018, 0.05, 18]} /></Part>
       <mesh position-y={0.049} material={mat("#5a4636")}><cylinderGeometry args={[0.022, 0.022, 0.002, 18]} /></mesh>
-      <Part position-y={0.09} material={mat(PAL.leaf)} edges={false}><icosahedronGeometry args={[0.034, 1]} /></Part>
-      <Part position={[0.018, 0.12, 0.008]} material={mat(PAL.leaf2)} edges={false}><icosahedronGeometry args={[0.024, 1]} /></Part>
-      <Part position={[-0.015, 0.13, -0.01]} material={mat(PAL.sage)} edges={false}><icosahedronGeometry args={[0.02, 1]} /></Part>
+      <Part position-y={0.09} material={mat(PAL.leaf)}><icosahedronGeometry args={[0.034, 1]} /></Part>
+      <Part position={[0.018, 0.12, 0.008]} material={mat(PAL.leaf2)}><icosahedronGeometry args={[0.024, 1]} /></Part>
+      <Part position={[-0.015, 0.13, -0.01]} material={mat(PAL.sage)}><icosahedronGeometry args={[0.02, 1]} /></Part>
     </group>
   );
 }
@@ -328,7 +328,7 @@ function Robot({ x, z, face, color, kind, s = 1, head, arm, children }) {
       <group ref={head} position-y={0.146}>
         {kind === "sphere" ? (
           <>
-            <Part material={MAT.clay} threshold={60}><sphereGeometry args={[0.032, 20, 16]} /></Part>
+            <Part material={MAT.clay}><sphereGeometry args={[0.032, 20, 16]} /></Part>
             {[-1, 1].map((sd) => (
               <Part key={sd} position-x={sd * 0.033} rotation-z={Math.PI / 2} material={C}><cylinderGeometry args={[0.012, 0.012, 0.01, 16]} /></Part>
             ))}
@@ -336,7 +336,7 @@ function Robot({ x, z, face, color, kind, s = 1, head, arm, children }) {
         ) : kind === "dome" ? (
           <>
             <Part material={MAT.clay}><cylinderGeometry args={[0.03, 0.03, 0.042, 22]} /></Part>
-            <Part position-y={0.021} material={C} threshold={60}><sphereGeometry args={[0.03, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /></Part>
+            <Part position-y={0.021} material={C}><sphereGeometry args={[0.03, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /></Part>
           </>
         ) : (
           <>
@@ -603,7 +603,7 @@ export default function FinIntelFloor({ running = true, speed = 1, asleep }) {
       <Part position-y={0.03} material={MAT.wood}><boxGeometry args={[1.42, 0.06, 0.96]} /></Part>
       <mesh position={[0, TOP + 0.001, 0]} material={FLOOR}><boxGeometry args={[1.4, 0.002, 0.94]} /></mesh>
       {/* the data side's raised-floor tiles */}
-      <Part position={[-0.49, TOP + 0.003, 0]} material={mat("#cfd3d2", 0.7)} edges={false}><boxGeometry args={[0.43, 0.004, 0.92]} /></Part>
+      <Part position={[-0.49, TOP + 0.003, 0]} material={mat("#cfd3d2", 0.7)}><boxGeometry args={[0.43, 0.004, 0.92]} /></Part>
       {Array.from({ length: 4 }, (_, k) => (
         <mesh key={`x${k}`} position={[-0.6 + k * 0.09, TOP + 0.0052, 0]} material={mat("#b3b9ba")}><boxGeometry args={[0.002, 0.0005, 0.92]} /></mesh>
       ))}
@@ -731,7 +731,7 @@ export default function FinIntelFloor({ running = true, speed = 1, asleep }) {
           );
         })}
       </group>
-      <Part geometry={railGeo} material={MAT.brass} threshold={60} />
+      <Part geometry={railGeo} material={MAT.brass} />
       {[0.25, 0.5, 0.75].map((u) => {
         const p = rail.getPointAt(u);
         return <Part key={u} position={[p.x, (p.y + TOP) / 2, p.z]} material={SLATE}><cylinderGeometry args={[0.002, 0.002, p.y - TOP, 6]} /></Part>;
@@ -759,7 +759,7 @@ export default function FinIntelFloor({ running = true, speed = 1, asleep }) {
       <mesh position={[SUP.x, TOP + 0.0145, SUP.z]} rotation-x={-Math.PI / 2} material={RED}><ringGeometry args={[0.085, 0.095, 40]} /></mesh>
       {TRACKS.map((tr, i) => (
         <group key={i} position={[(tr.x0 + tr.x1) / 2, TOP, (tr.z0 + tr.z1) / 2]} rotation-y={tr.ry}>
-          <Part position-y={0.002} material={SLATE} edges={false}><boxGeometry args={[0.016, 0.003, tr.len]} /></Part>
+          <Part position-y={0.002} material={SLATE}><boxGeometry args={[0.016, 0.003, tr.len]} /></Part>
           <mesh position-y={0.0036} material={mat(AGENTS[i].color, 0.5)}><boxGeometry args={[0.005, 0.0008, tr.len]} /></mesh>
         </group>
       ))}
@@ -791,7 +791,7 @@ export default function FinIntelFloor({ running = true, speed = 1, asleep }) {
           {a.key === "RAG" && (
             <group position={[0.03, 0.03, 0]}>
               <Part position-y={0.012} material={MAT.brass}><cylinderGeometry args={[0.0018, 0.0018, 0.024, 6]} /></Part>
-              <Part position={[0.008, 0.026, 0.008]} rotation-x={0.6} material={mat(a.color, 0.5)} threshold={60}><coneGeometry args={[0.01, 0.014, 14, 1, true]} /></Part>
+              <Part position={[0.008, 0.026, 0.008]} rotation-x={0.6} material={mat(a.color, 0.5)}><coneGeometry args={[0.01, 0.014, 14, 1, true]} /></Part>
             </group>
           )}
         </Robot>
@@ -857,7 +857,7 @@ export default function FinIntelFloor({ running = true, speed = 1, asleep }) {
         <mesh ref={dash} position={[0, 0.14, -0.0295]}><planeGeometry args={[0.16, 0.1]} /><meshStandardMaterial map={tex.dash} emissive="#ffffff" emissiveMap={tex.dash} emissiveIntensity={0.3} /></mesh>
         <mesh ref={alertLamp} position={[0.07, 0.2, -0.034]} material={LED[0]}><sphereGeometry args={[0.007, 12, 8]} /></mesh>
         <Part position={[0, 0.081, 0.015]} material={MAT.shade}><boxGeometry args={[0.07, 0.004, 0.022]} /></Part>
-        <Part position={[0.07, 0.085, 0.01]} material={mat(PAL.rose)} threshold={60}><cylinderGeometry args={[0.007, 0.006, 0.014, 12]} /></Part>
+        <Part position={[0.07, 0.085, 0.01]} material={mat(PAL.rose)}><cylinderGeometry args={[0.007, 0.006, 0.014, 12]} /></Part>
         <group position={[0, 0, 0.075]} rotation-y={Math.PI} scale={0.8}>
           <Mannequin rigs={people} slot={0} material={mat(PAL.navy, 0.7)} />
         </group>

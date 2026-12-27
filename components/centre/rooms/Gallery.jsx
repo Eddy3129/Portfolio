@@ -3,14 +3,13 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { gallery, SLOTS } from "@/lib/centre/gallery";
+import { gallery } from "@/lib/centre/gallery";
 import { getCentre } from "@/lib/centre/store";
 import { LIVE } from "@/lib/centre/bake";
 import { OFF } from "@/lib/centre/debug";
 import { lit, picture } from "@/lib/centre/lit";
 import { drawMirror, layerOf, mirrored } from "@/lib/centre/mirror";
 
-const SKY = { tall: true };
 // What the floor reflects: this layer alone (walls, pedestals, photographs), so the reflection costs a handful of draws
 // and not the whole building over again
 export const MIRRORED = layerOf(1);
@@ -24,7 +23,7 @@ export default function Gallery({ inside, concrete }) {
     const mats = {
       floor: lit({ ...hall, map: picture("/textures/oak-color.webp", scan), color: "#b8a693", normalMap: picture("/textures/oak-normal.webp", data), roughnessMap: picture("/textures/oak-rough.webp", data), roughness: 1.3, lightMap: picture("/light/floor.webp"), emissive: "#000" }),
       walls: lit({ ...hall, map: stoneMap, roughness: 0.72, lightMap: picture("/light/walls.webp") }),
-      partitions: lit({ ...hall, color: "#4a4540", roughness: 0.8, lightMap: fixtures }),
+      partitions: lit({ ...hall, map: picture("/textures/plaster.webp", scan), color: "#4d4741", roughness: 0.78, lightMap: fixtures }),
       plinths: lit({ ...hall, exposure: 1.45, color: "#e9e3d8", roughness: 0.7, lightMap: fixtures }),
       vault: lit({ ...hall, map: concrete, color: "#fff0da", roughness: 0.9, lightMap: picture("/light/vault.webp") }),
     };
@@ -45,13 +44,6 @@ export default function Gallery({ inside, concrete }) {
     <group ref={root} userData={LIVE}>
       {parts.map((p) => (
         <mesh key={p.name} ref={p.name === "floor" ? floor : undefined} geometry={p.geometry} material={p.material} userData={{ tall: p.tall }} raycast={() => null} layers={p.name === "floor" ? undefined : MIRRORED} />
-      ))}
-      {/* the daylight in the slots at the vaults' crowns */}
-      {SLOTS.map((s) => (
-        <mesh key={s.z} position={[s.x, s.y + 0.12, s.z]} rotation-x={Math.PI / 2} userData={SKY}>
-          <planeGeometry args={[s.w, s.d + 1.6]} />
-          <meshBasicMaterial color={[1.5, 1.6, 1.7]} toneMapped={false} side={THREE.DoubleSide} />
-        </mesh>
       ))}
     </group>
   );

@@ -4,8 +4,6 @@
 // piece that's still with the conservators.
 import { useMemo } from "react";
 import * as THREE from "three";
-import { Edges } from "@react-three/drei";
-import { LINE } from "./maquette";
 import { OFF } from "@/lib/centre/debug";
 
 const LINEN = new THREE.MeshStandardMaterial({ color: "#e4dccd", roughness: 0.95 });
@@ -42,7 +40,6 @@ export default function Draped({ seed = 1 }) {
   }, [seed]);
   return (
     <mesh geometry={geo} material={LINEN} scale={[1.1, 0.95, 1.1]}>
-      {!OFF.has("edges") && <Edges threshold={40} color={LINE} lineWidth={0.6} />}
     </mesh>
   );
 }

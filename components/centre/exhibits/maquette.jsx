@@ -1,43 +1,52 @@
 "use client";
 
-// The museum's maquette kit: every exhibit is built like an architect's model, in warm white clay with fine
-// dark outlines (the anatomy line drawing, in 3D), brass for fittings, glass where it's glass, and one brand
-// colour for the part that carries the idea. Shared materials keep the seven works one family.
-import { createContext, useContext } from "react";
+// The museum's maquette kit: every exhibit is built like an architect's model, of painted card, wood and resin with its
+// corners eased, brass for fittings, glass where it's glass, and one brand colour for the part that carries the idea. Shared materials keep the seven works one family.
+import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
-import { Edges } from "@react-three/drei";
-import { OFF } from "@/lib/centre/debug";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { reflects, worn } from "@/lib/centre/worn";
 
-export const LINE = "#2b2622";
+// painted, handled, a little uneven: from a step away it is plain, so the still copies in the hall may be (lib/centre/bake.js)
+const made = (color, roughness, extra = {}, how = {}) => {
+  const m = worn(new THREE.MeshStandardMaterial({ color, roughness, ...extra }), { print: 0, scratch: 0.08, grain: 0.16, grime: 0.14, bump: 0.35, env: 0.4, ...how });
+  m.userData.plain = true;
+  return m;
+};
 export const MAT = {
-  clay: new THREE.MeshStandardMaterial({ color: "#ece6da", roughness: 0.86 }),
-  shade: new THREE.MeshStandardMaterial({ color: "#d4ccbe", roughness: 0.9 }),
-  dark: new THREE.MeshStandardMaterial({ color: "#2b2724", roughness: 0.7 }),
-  brass: new THREE.MeshStandardMaterial({ color: "#b8904f", metalness: 0.8, roughness: 0.32 }),
-  wood: new THREE.MeshStandardMaterial({ color: "#a9825c", roughness: 0.75 }),
-  glass: new THREE.MeshStandardMaterial({ color: "#dff0f2", transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide }),
+  clay: made("#ded7c9", 0.72),
+  shade: made("#c4bbab", 0.76),
+  dark: made("#2b2724", 0.55),
+  brass: made("#b8904f", 0.26, { metalness: 0.9 }, { env: 0.8, scratch: 0.2 }),
+  wood: made("#9a7450", 0.6, {}, { grain: 0.28, grime: 0.25 }),
+  glass: reflects(new THREE.MeshStandardMaterial({ color: "#dff0f2", transparent: true, opacity: 0.18, roughness: 0.04, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide }), 1.2),
 };
 // the colour palette for scenes that need more than clay (streets, rooms, crowds): muted, warm, never neon.
 // mat(hex) hands out one shared material per colour, so a whole city costs a handful of materials.
 export const PAL = { terracotta: "#c9714f", ochre: "#d9a441", sage: "#8fae8b", teal: "#4f8a96", rose: "#d8a3a0", cream: "#efe6d2", mint: "#a9cdbf", slate: "#5b6770", brick: "#a65a43", leaf: "#6f9a5e", leaf2: "#86ad6a", navy: "#3d5c8a", skin: "#c69c7a", oak: "#a9825c" };
 const SHARED = {};
-export const mat = (hex, rough = 0.8, extra = {}) => (SHARED[hex + rough] ??= new THREE.MeshStandardMaterial({ color: hex, roughness: rough, ...extra }));
+export const mat = (hex, rough = 0.8, extra = {}) => (SHARED[hex + rough] ??= made(hex, rough * 0.85, extra));
 // a brand colour as a slightly glowing material, so the idea reads under gallery light
 export const brand = (hex, glow = 0.12) => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: glow, roughness: 0.45 });
 
-// One part: a mesh in a kit material with its outline drawn where faces turn sharply.
-// Outlines cost a draw call per part; a hall of seven detailed works can't afford them all. The hall turns them on
-// only for the work the visitor stands at (at a distance they are under a pixel anyway). Default: on.
-export const Outlines = createContext(true);
-
-export function Part({ children, material = MAT.clay, edges = true, threshold = 28, ...props }) {
-  const outlined = useContext(Outlines);
-  return (
-    <mesh material={material} {...props}>
-      {children}
-      {edges && outlined && !OFF.has("edges") && <Edges threshold={threshold} color={LINE} lineWidth={0.8} />}
-    </mesh>
-  );
+// One part: a mesh in a kit material. A box has its corners eased by a hair, as anything made has: that thin bevel is
+// what catches the lamp along an edge. Same-sized boxes share one geometry.
+const eased = new Map();
+function ease(g) {
+  const { width: w, height: h, depth: d } = g.parameters, least = Math.min(w, h, d);
+  if (least < 0.004) return g;
+  const key = [w, h, d].map((v) => v.toFixed(4)).join();
+  if (!eased.has(key)) eased.set(key, new RoundedBoxGeometry(w, h, d, 1, Math.min(0.0045, least * 0.14)));
+  return eased.get(key);
+}
+export function Part({ children, material = MAT.clay, ref, ...props }) {
+  const mesh = useRef();
+  useImperativeHandle(ref, () => mesh.current, []);
+  useLayoutEffect(() => {
+    const m = mesh.current;
+    if (m.geometry.type === "BoxGeometry" && !m.material.map) m.geometry = ease(m.geometry);
+  }, []);
+  return <mesh ref={mesh} material={material} {...props}>{children}</mesh>;
 }
 
 // Small engraved signs (jar labels, plaques), drawn once into a canvas.

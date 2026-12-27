@@ -7,7 +7,7 @@ import { EffectComposer, Bloom, N8AO, SMAA, Vignette, Noise } from "@react-three
 import * as THREE from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { pace, speed, bob, landed, wayTo, CADENCE } from "@/lib/centre/gait";
-import { DESK, STUDIO, STUDY_PIECES, shotFor, surfaceFor, roomAt, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
+import { DESK, STUDIO, STUDY_PIECES, museumShot, shotFor, surfaceFor, roomAt, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { blinkAt } from "@/lib/centre/projector-model";
@@ -24,8 +24,7 @@ import { castOnce } from "@/lib/centre/lit";
 import { AIR, openRoom } from "@/lib/centre/worn";
 import { BEHIND, chairAt, CUES, LENGTH, pose, SEATED } from "@/lib/centre/sit";
 import { atLarge, EYE, feet, FOV, useOnFoot } from "@/lib/centre/useOnFoot";
-import { shortName } from "./exhibits";
-import { hang } from "@/lib/centre/briefs";
+import { hang, shortName } from "@/lib/centre/briefs";
 
 RectAreaLightUniformsLib.init();
 
@@ -97,6 +96,7 @@ function CameraRig({ pathname, reduced, ground }) {
   const studio = useCentre((s) => s.studio);
   const desk = useCentre((s) => s.desk);
   useEffect(() => openRoom(get().gl, get().scene), [get]);
+  const lens = useRef(0);
   const lastRoom = useRef(null);
   const lastStudio = useRef(studio);
   const lastDesk = useRef(desk);
@@ -400,6 +400,14 @@ function CameraRig({ pathname, reduced, ground }) {
       camera.near = near;
       camera.updateProjectionMatrix();
     }
+    // the lens shift, eased in and out with the walk up to a work and away from it
+    const lensTo = ROOM_OF_ROUTE[pathname] === "museum" && size.width / size.height >= 1.2 && getCentre().exhibit >= 0 && !getCentre().inspect ? museumShot(0, 2).shift : 0;
+    if (lens.current !== lensTo) {
+      lens.current += (lensTo - lens.current) * (1 - Math.exp(-dt / 0.22));
+      if (Math.abs(lensTo - lens.current) < 0.0004) lens.current = lensTo;
+    }
+    if (lens.current) camera.setViewOffset(size.width, size.height, 0, lens.current * size.height, size.width, size.height);
+    else if (camera.view?.enabled) camera.clearViewOffset();
     const air = AIR[getCentre().here ?? "lobby"], sc = state.scene;
     sc.environmentIntensity += (air - sc.environmentIntensity) * (1 - Math.exp(-dt / 0.4));
     const walking = large && !flight.current;
@@ -414,7 +422,8 @@ function CameraRig({ pathname, reduced, ground }) {
     // the projected page: warp the HTML onto the screen's four projected corners
     if (!quadEl.current?.isConnected) quadEl.current = document.querySelector("[data-screen-quad]");
     const el = quadEl.current;
-    const surface = surfaceFor(pathname, getCentre().studio);
+    const { exhibit: atWork, inspect: closer } = getCentre(), wide = size.width / size.height >= 1.2;
+    const surface = lens.current === lensTo ? surfaceFor(pathname, getCentre().studio, atWork, closer, wide) : null;
     if (surface && !flight.current) {
       const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
       let behind = false;
@@ -439,7 +448,7 @@ function CameraRig({ pathname, reduced, ground }) {
         if (visible) {
           // a surface seen square-on is placed, not warped: a matrix3d with perspective makes Chrome rasterise the
           // text in slices; a translate keeps it the browser's own crisp text
-          el.style.transform = surface.flat ? `translate(${tmp[0].x}px, ${tmp[0].y}px)` : quadMatrix(base.width, base.height, tmp);
+          el.style.transform = surface.flat ? `translate(${Math.round(tmp[0].x)}px, ${Math.round(tmp[0].y)}px)` : quadMatrix(base.width, base.height, tmp);
           // the old projector's dark blinks reach the projected page too
           const dim = el.querySelector(".cin-dim");
           if (dim) dim.style.opacity = reduced ? "0" : (1 - blinkAt(performance.now() / 1000)).toFixed(3);

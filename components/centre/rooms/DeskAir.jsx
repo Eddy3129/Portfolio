@@ -1,11 +1,11 @@
 "use client";
 
-// The light and the air over the writing table: a lamp whose soft shadows follow the hands as they type, and the dust
+// The light and the air over the writing table, and the one lamp whose shadows move: a lamp whose soft shadows follow the hands as they type, and the dust
 // that hangs in its beam, stirred by every stroke.
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { DESK } from "@/lib/centre/world";
+import { DESK, localTo } from "@/lib/centre/world";
 import { getCentre } from "@/lib/centre/store";
 import { LIVE } from "@/lib/centre/bake";
 import { LAMP } from "@/lib/centre/worn";
@@ -55,8 +55,20 @@ export default function DeskAir({ reduced }) {
     const c = getCentre(), seated = c.desk !== "lobby", u = motes.current.material.uniforms;
     // the hands move only while someone sits here: the rest of the time the lamp's shadows keep as they are
     const s = lamp.current.shadow, was = s.autoUpdate;
-    s.autoUpdate = seated;
-    if (was && !seated) s.needsUpdate = true;
+    // the same lamp serves the museum: there it hangs over the work you stand at, and its shadows turn with the model
+    const work = c.here === "museum" ? c.exhibit : -1, l = lamp.current;
+    if (work >= 0) {
+      const a = localTo(work, -0.75, 0.95), b = localTo(work, 0, 0);
+      l.position.set(a.x, 3.15, a.z);
+      aim.current.position.set(b.x, 1.1, b.z);
+      Object.assign(l, { intensity: 15, distance: 4.5, angle: 0.42 });
+    } else {
+      l.position.copy(AT);
+      aim.current.position.copy(TO);
+      Object.assign(l, { intensity: POWER, distance: 2.2, angle: 0.5 });
+    }
+    s.autoUpdate = seated || work >= 0;
+    if (was && !s.autoUpdate) s.needsUpdate = true;
     LAMP.uLampAt.value.copy(AT).applyMatrix4(camera.matrixWorldInverse);
     LAMP.uLampLight.value.copy(COLOUR).multiplyScalar(POWER / Math.PI);
     u.uOn.value += ((c.here === "desk" ? (seated ? 0.85 : 0.4) : 0) - u.uOn.value) * (1 - Math.exp(-dt / 0.6));
@@ -67,7 +79,7 @@ export default function DeskAir({ reduced }) {
   });
   return (
     <group userData={LIVE}>
-      <spotLight ref={lamp} position={AT} color={COLOUR} intensity={POWER} distance={2.2} decay={2} angle={0.5} penumbra={0.7} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-near={0.25} shadow-camera-far={2} shadow-bias={-0.0012} shadow-normalBias={0.0015} shadow-radius={9} />
+      <spotLight ref={lamp} position={AT} color={COLOUR} intensity={POWER} distance={2.2} decay={2} angle={0.5} penumbra={0.7} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-near={0.25} shadow-camera-far={3.6} shadow-bias={-0.0012} shadow-normalBias={0.0015} shadow-radius={9} />
       <object3D ref={aim} position={TO} />
       <points ref={motes} geometry={geometry} material={material} position={[m.x, m.y, m.z + 0.1]} frustumCulled={false} raycast={() => null} />
     </group>

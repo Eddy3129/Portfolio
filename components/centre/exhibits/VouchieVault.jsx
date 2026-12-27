@@ -295,7 +295,7 @@ function Dumbbell({ x, z, ry = 0 }) {
     <group position={[x, TOP + 0.012, z]} rotation={[0, ry, Math.PI / 2]}>
       <mesh material={STEEL}><cylinderGeometry args={[0.004, 0.004, 0.06, 8]} /></mesh>
       {[-0.024, 0.024].map((y) => (
-        <Part key={y} position-y={y} material={MAT.dark} threshold={40}><cylinderGeometry args={[0.012, 0.012, 0.012, 6]} /></Part>
+        <Part key={y} position-y={y} material={MAT.dark}><cylinderGeometry args={[0.012, 0.012, 0.012, 6]} /></Part>
       ))}
     </group>
   );
@@ -496,7 +496,7 @@ export default function VouchieVault({ running = true, speed = 1, asleep }) {
               {[-1, 1].map((s) => (
                 <group key={s} position={[s * 0.175, 0, 0.02]}>
                   {[-0.016, 0, 0.016].map((dx, k) => (
-                    <Part key={dx} position={[dx, -0.01, k === 1 ? 0.006 : 0]} material={mat(PAL.rose, 0.95)} threshold={40}><cylinderGeometry args={[0.009, 0.012, 0.25, 10]} /></Part>
+                    <Part key={dx} position={[dx, -0.01, k === 1 ? 0.006 : 0]} material={mat(PAL.rose, 0.95)}><cylinderGeometry args={[0.009, 0.012, 0.25, 10]} /></Part>
                   ))}
                 </group>
               ))}
@@ -587,7 +587,7 @@ export default function VouchieVault({ running = true, speed = 1, asleep }) {
           <Part key={x} position={[x, 0.058, 0.01]} material={mat("#e0b25a", 0.95)}><boxGeometry args={[0.14, 0.016, 0.12]} /></Part>
         ))}
         {[[-0.12, PAL.teal, 0.3], [0.12, PAL.rose, -0.3]].map(([x, col, rz]) => (
-          <Part key={x} position={[x, 0.085, -0.035]} rotation={[-0.25, 0, rz]} material={mat(col, 0.95)} threshold={40}><boxGeometry args={[0.05, 0.05, 0.016]} /></Part>
+          <Part key={x} position={[x, 0.085, -0.035]} rotation={[-0.25, 0, rz]} material={mat(col, 0.95)}><boxGeometry args={[0.05, 0.05, 0.016]} /></Part>
         ))}
         {[-0.15, 0.15].flatMap((x) => [-0.06, 0.06].map((z) => (
           <mesh key={`${x}${z}`} position={[x, 0.005, z]} material={MAT.wood}><cylinderGeometry args={[0.004, 0.003, 0.01, 6]} /></mesh>
@@ -610,7 +610,7 @@ export default function VouchieVault({ running = true, speed = 1, asleep }) {
       <Dumbbell x={-0.6} z={0.38} ry={0.2} />
       <Dumbbell x={-0.6} z={0.42} ry={0.1} />
       <group position={[-0.3, TOP, 0.06]}>
-        <Part position-y={0.024} material={MAT.dark} threshold={50}><sphereGeometry args={[0.024, 20, 14]} /></Part>
+        <Part position-y={0.024} material={MAT.dark}><sphereGeometry args={[0.024, 20, 14]} /></Part>
         <Part position-y={0.05} rotation-x={Math.PI / 2} material={MAT.dark}><torusGeometry args={[0.013, 0.004, 8, 18, Math.PI]} /></Part>
         <mesh position-y={0.024} rotation-x={Math.PI / 2} material={ORANGE_DK}><torusGeometry args={[0.0242, 0.002, 6, 24]} /></mesh>
       </group>
@@ -687,7 +687,7 @@ export default function VouchieVault({ running = true, speed = 1, asleep }) {
           {[[hw, VAULT.h / 2 - 0.022, VAULT.w - 0.03, 0.016], [hw, -VAULT.h / 2 + 0.022, VAULT.w - 0.03, 0.016], [0.023, 0, 0.016, VAULT.h - 0.03], [VAULT.w - 0.023, 0, 0.016, VAULT.h - 0.03]].map(([x, y, w, h]) => (
             <Part key={`${x}${y}`} position={[x, y, 0]} material={ORANGE}><boxGeometry args={[w, h, 0.01]} /></Part>
           ))}
-          <Part position={[hw, 0, 0]} material={MAT.glass} threshold={60}><boxGeometry args={[VAULT.w - 0.05, VAULT.h - 0.05, 0.003]} /></Part>
+          <Part position={[hw, 0, 0]} material={MAT.glass}><boxGeometry args={[VAULT.w - 0.05, VAULT.h - 0.05, 0.003]} /></Part>
           {[-1, 1].map((s) => (
             <mesh key={s} position={[VAULT.w - 0.023, s * 0.05, 0.002]} rotation-z={Math.PI / 2} material={STEEL}><cylinderGeometry args={[0.0035, 0.0035, 0.026, 8]} /></mesh>
           ))}

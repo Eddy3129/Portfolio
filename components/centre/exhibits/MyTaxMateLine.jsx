@@ -342,7 +342,7 @@ const Led = ({ m, ...p }) => <mesh geometry={LED_G} material={m} {...p} />;
 function Plant({ position, s = 1, pot = PAL.terracotta, refFn, tall }) {
   return (
     <group position={position} scale={s}>
-      <Part position-y={0.025} material={mat(pot)} threshold={50}><cylinderGeometry args={[0.028, 0.021, 0.05, 18]} /></Part>
+      <Part position-y={0.025} material={mat(pot)}><cylinderGeometry args={[0.028, 0.021, 0.05, 18]} /></Part>
       <mesh position-y={0.049} material={mat("#5a4030")}><cylinderGeometry args={[0.025, 0.025, 0.003, 16]} /></mesh>
       <group ref={refFn} position-y={0.05}>
         {(tall ? [[0, 0.07, 0, 0.032], [0.02, 0.11, 0.01, 0.026], [-0.022, 0.09, -0.01, 0.028], [0.0, 0.14, -0.01, 0.022], [-0.01, 0.045, 0.02, 0.024]] : [[0, 0.03, 0, 0.026], [0.016, 0.045, 0.008, 0.018], [-0.014, 0.04, -0.006, 0.02]]).map(([x, y, z, r], i) => (
@@ -670,7 +670,7 @@ export default function MyTaxMateLine({ running = true, speed = 1, asleep }) {
           <Part position-y={0.003} material={mat(PAL.mint)}><cylinderGeometry args={[0.014, 0.016, 0.006, 16]} /></Part>
           <Part position-y={0.02} material={mat(PAL.mint)}><cylinderGeometry args={[0.003, 0.003, 0.03, 8]} /></Part>
           <group position-y={0.042} rotation-y={0.4}>
-            <Part material={mat(PAL.mint)} rotation-x={Math.PI / 2} threshold={60}><torusGeometry args={[0.02, 0.0015, 6, 24]} /></Part>
+            <Part material={mat(PAL.mint)} rotation-x={Math.PI / 2}><torusGeometry args={[0.02, 0.0015, 6, 24]} /></Part>
             <group ref={fan}>
               {[0, 1, 2].map((k) => <mesh key={k} rotation-z={(k * Math.PI * 2) / 3} position-z={0.002} material={CREAM}><boxGeometry args={[0.008, 0.034, 0.001]} /></mesh>)}
             </group>
@@ -692,7 +692,7 @@ export default function MyTaxMateLine({ running = true, speed = 1, asleep }) {
       <group position={[-0.66, TOP, 0.4]}>
         <Part position-y={0.004} material={MAT.dark}><cylinderGeometry args={[0.022, 0.024, 0.008, 18]} /></Part>
         <Part position-y={0.13} material={MAT.brass}><cylinderGeometry args={[0.0028, 0.0028, 0.25, 8]} /></Part>
-        <Part position-y={0.265} material={mat(PAL.cream)} threshold={50}><cylinderGeometry args={[0.022, 0.034, 0.04, 20, 1, true]} /></Part>
+        <Part position-y={0.265} material={mat(PAL.cream)}><cylinderGeometry args={[0.022, 0.034, 0.04, 20, 1, true]} /></Part>
       </group>
       <Plant position={[-0.4, TOP, 0.4]} s={0.9} pot={PAL.navy} tall refFn={(el) => el && (plants.current[2] = el)} />
 
@@ -872,9 +872,9 @@ export default function MyTaxMateLine({ running = true, speed = 1, asleep }) {
         <mesh position={[0, 0.03, 0.0655]}><planeGeometry args={[0.12, 0.038]} /><meshStandardMaterial map={tex.tray} emissive="#4f86c6" emissiveIntensity={0.15} /></mesh>
       </group>
       <group position={[BIN.x, TOP, BIN.z]}>
-        <Part position-y={0.045} material={mat(PAL.slate)} threshold={50}><cylinderGeometry args={[0.058, 0.046, 0.09, 28, 1, true]} /></Part>
+        <Part position-y={0.045} material={mat(PAL.slate)}><cylinderGeometry args={[0.058, 0.046, 0.09, 28, 1, true]} /></Part>
         <Part position-y={0.003} material={mat(PAL.slate)}><cylinderGeometry args={[0.046, 0.046, 0.006, 28]} /></Part>
-        <Part position-y={0.09} rotation-x={Math.PI / 2} material={mat("#4a545c")} threshold={60}><torusGeometry args={[0.058, 0.003, 6, 28]} /></Part>
+        <Part position-y={0.09} rotation-x={Math.PI / 2} material={mat("#4a545c")}><torusGeometry args={[0.058, 0.003, 6, 28]} /></Part>
         <mesh ref={binStack} position-y={0.008} material={PAPER} scale-y={0.01}><cylinderGeometry args={[0.042, 0.042, 0.008, 20]} /></mesh>
         <mesh position={[0, 0.055, 0.054]} rotation-x={-0.12}><planeGeometry args={[0.09, 0.026]} /><meshStandardMaterial map={tex.bin} /></mesh>
       </group>
@@ -884,7 +884,7 @@ export default function MyTaxMateLine({ running = true, speed = 1, asleep }) {
         <Part position-y={TOP + 0.012} material={mat(PAL.slate)}><cylinderGeometry args={[0.042, 0.048, 0.024, 28]} /></Part>
         {[0, 1, 2, 3].map((k) => <Bolt key={k} position={[Math.sin(k * 1.57) * 0.038, TOP + 0.0255, Math.cos(k * 1.57) * 0.038]} />)}
         <mesh ref={fluid} position-y={TOP + 0.03} material={FLUID}><cylinderGeometry args={[0.024, 0.024, COL_H, 24]} /></mesh>
-        <Part position-y={TOP + 0.03 + COL_H / 2} material={MAT.glass} threshold={60}><cylinderGeometry args={[0.03, 0.03, COL_H + 0.01, 28, 1, true]} /></Part>
+        <Part position-y={TOP + 0.03 + COL_H / 2} material={MAT.glass}><cylinderGeometry args={[0.03, 0.03, COL_H + 0.01, 28, 1, true]} /></Part>
         {[0.026, 0.036 + COL_H].map((y) => <Part key={y} position-y={TOP + y} rotation-x={Math.PI / 2} material={MAT.brass}><torusGeometry args={[0.031, 0.004, 8, 28]} /></Part>)}
         <mesh position={[0.045, TOP + 0.03 + COL_H / 2, 0]} rotation-y={0.4}><planeGeometry args={[0.026, COL_H + 0.01]} /><meshStandardMaterial map={tex.scale} /></mesh>
         <Part position={[0, TOP + COL_H + 0.06, 0]} material={MAT.brass}><boxGeometry args={[0.15, 0.052, 0.008]} /></Part>

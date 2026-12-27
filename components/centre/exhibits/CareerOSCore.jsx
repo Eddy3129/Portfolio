@@ -346,7 +346,7 @@ function Pawn({ material, refFn }) {
     <group ref={refFn}>
       <Part position-y={0.005} material={material}><cylinderGeometry args={[0.011, 0.014, 0.01, 16]} /></Part>
       <Part position-y={0.02} material={material}><cylinderGeometry args={[0.005, 0.009, 0.022, 14]} /></Part>
-      <Part position-y={0.036} material={material} edges={false}><sphereGeometry args={[0.009, 14, 10]} /></Part>
+      <Part position-y={0.036} material={material}><sphereGeometry args={[0.009, 14, 10]} /></Part>
     </group>
   );
 }
@@ -354,8 +354,8 @@ function Shrub({ x, z, y = TOP, s = 1 }) {
   return (
     <group position={[x, y, z]} scale={s}>
       <Part position-y={0.012} material={WARM}><cylinderGeometry args={[0.016, 0.012, 0.024, 14]} /></Part>
-      <Part position-y={0.038} material={mat(PAL.leaf)} edges={false}><icosahedronGeometry args={[0.022, 1]} /></Part>
-      <Part position={[0.01, 0.05, 0.006]} material={mat(PAL.leaf2)} edges={false}><icosahedronGeometry args={[0.014, 1]} /></Part>
+      <Part position-y={0.038} material={mat(PAL.leaf)}><icosahedronGeometry args={[0.022, 1]} /></Part>
+      <Part position={[0.01, 0.05, 0.006]} material={mat(PAL.leaf2)}><icosahedronGeometry args={[0.014, 1]} /></Part>
     </group>
   );
 }
@@ -365,7 +365,7 @@ function Bridge({ x0, x1, deck }) {
   return (
     <group position={[cx, FL, CORE.z]}>
       <Part position-y={-0.004} material={deck}><boxGeometry args={[len, 0.008, 0.08]} /></Part>
-      <Part position-y={-0.02} rotation-z={Math.PI / 2} material={PURPLE} edges={false}><cylinderGeometry args={[0.006, 0.006, len, 10]} /></Part>
+      <Part position-y={-0.02} rotation-z={Math.PI / 2} material={PURPLE}><cylinderGeometry args={[0.006, 0.006, len, 10]} /></Part>
       {[-1, 1].map((s) => (
         <group key={s} position-z={s * 0.037}>
           {[-1, 0, 1].map((k) => (
@@ -535,7 +535,7 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
       </group>
       <group position={[CORE.x, FL, CORE.z]}>
         <Part position-y={0.006} material={mat(PAL.slate)}><cylinderGeometry args={[0.115, 0.115, 0.012, 40]} /></Part>
-        <Part position-y={0.29} material={MAT.glass} threshold={60}><cylinderGeometry args={[0.105, 0.105, 0.56, 40, 1, true]} /></Part>
+        <Part position-y={0.29} material={MAT.glass}><cylinderGeometry args={[0.105, 0.105, 0.56, 40, 1, true]} /></Part>
         {[0, 1, 2, 3].map((k) => (
           <Part key={k} position={[Math.sin((k * Math.PI) / 2 + 0.4) * 0.106, 0.29, Math.cos((k * Math.PI) / 2 + 0.4) * 0.106]} material={MAT.brass}><boxGeometry args={[0.004, 0.56, 0.004]} /></Part>
         ))}
@@ -546,7 +546,7 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
         <Part position-y={0.612} material={PURPLE}><cylinderGeometry args={[0.02, 0.026, 0.018, 20]} /></Part>
         <mesh ref={scan} rotation-x={Math.PI / 2} material={SCAN}><torusGeometry args={[0.095, 0.004, 6, 40]} /></mesh>
         <group ref={helix}>
-          <Part position-y={0.29} material={MAT.brass} edges={false}><cylinderGeometry args={[0.003, 0.003, 0.54, 8]} /></Part>
+          <Part position-y={0.29} material={MAT.brass}><cylinderGeometry args={[0.003, 0.003, 0.54, 8]} /></Part>
           {STRAND_CURVES.map((curve, k) => (
             <mesh key={k} material={SEG[Math.floor(k / 2)][k % 2]}><tubeGeometry args={[curve, 40, 0.0055, 8, false]} /></mesh>
           ))}
@@ -590,17 +590,17 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
         <mesh position-y={0.0365} rotation-x={-Math.PI / 2} material={SOIL}><circleGeometry args={[0.052, 32]} /></mesh>
         <Part position-y={0.13} material={BARK}><cylinderGeometry args={[0.018, 0.028, 0.2, 12]} /></Part>
         {[0, 2.1, 4.2].map((a) => (
-          <Part key={a} position={[Math.sin(a) * 0.02, 0.042, Math.cos(a) * 0.02]} rotation={[Math.cos(a) * 0.9, 0, -Math.sin(a) * 0.9]} material={BARK} edges={false}><cylinderGeometry args={[0.004, 0.008, 0.03, 6]} /></Part>
+          <Part key={a} position={[Math.sin(a) * 0.02, 0.042, Math.cos(a) * 0.02]} rotation={[Math.cos(a) * 0.9, 0, -Math.sin(a) * 0.9]} material={BARK}><cylinderGeometry args={[0.004, 0.008, 0.03, 6]} /></Part>
         ))}
         {BRANCHES.map((curve, i) => (
           <group key={i}>
             <mesh material={BARK}><tubeGeometry args={[curve, 16, 0.0065, 6, false]} /></mesh>
-            <Part position={curve.getPoint(0.55).add(new THREE.Vector3(0, 0.014, 0))} material={mat(i % 2 ? PAL.leaf : PAL.leaf2)} edges={false}><icosahedronGeometry args={[0.032, 1]} /></Part>
-            <Part position={curve.getPoint(0.3).add(new THREE.Vector3(0.012, 0.01, 0))} material={mat(i % 2 ? PAL.leaf2 : PAL.leaf)} edges={false}><icosahedronGeometry args={[0.022, 1]} /></Part>
+            <Part position={curve.getPoint(0.55).add(new THREE.Vector3(0, 0.014, 0))} material={mat(i % 2 ? PAL.leaf : PAL.leaf2)}><icosahedronGeometry args={[0.032, 1]} /></Part>
+            <Part position={curve.getPoint(0.3).add(new THREE.Vector3(0.012, 0.01, 0))} material={mat(i % 2 ? PAL.leaf2 : PAL.leaf)}><icosahedronGeometry args={[0.022, 1]} /></Part>
           </group>
         ))}
         {[[0, 0.25, 0, 0.045, PAL.leaf], [0.03, 0.22, 0.02, 0.03, PAL.leaf2], [-0.03, 0.23, -0.015, 0.032, PAL.sage], [0.01, 0.29, -0.02, 0.028, PAL.leaf2]].map(([x, y, z, r, c]) => (
-          <Part key={`${x}${y}`} position={[x, y, z]} material={mat(c)} edges={false}><icosahedronGeometry args={[r, 1]} /></Part>
+          <Part key={`${x}${y}`} position={[x, y, z]} material={mat(c)}><icosahedronGeometry args={[r, 1]} /></Part>
         ))}
         {/* where she is: on the trunk, facing the ML branch */}
         <group rotation-y={AIM} position-y={0.08}>
@@ -610,8 +610,8 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
       {ROLES.map((r, i) => (
         <group key={r.name} position={fruitAt(i)} rotation-y={Math.atan2(FRUIT[i][0], FRUIT[i][2])}>
           <group ref={(el) => el && (fruit.current[i] = el)}>
-            <Part material={i === 4 ? PURPLE : mat(PAL.ochre, 0.5)} edges={false}><sphereGeometry args={[0.016, 16, 12]} /></Part>
-            <Part position={[0.006, 0.016, 0]} rotation-z={-0.5} material={mat(PAL.leaf)} edges={false}><boxGeometry args={[0.012, 0.002, 0.007]} /></Part>
+            <Part material={i === 4 ? PURPLE : mat(PAL.ochre, 0.5)}><sphereGeometry args={[0.016, 16, 12]} /></Part>
+            <Part position={[0.006, 0.016, 0]} rotation-z={-0.5} material={mat(PAL.leaf)}><boxGeometry args={[0.012, 0.002, 0.007]} /></Part>
           </group>
           <Part position-y={0.024} material={MAT.brass}><cylinderGeometry args={[0.0015, 0.0015, 0.02, 6]} /></Part>
           <Card map={tex.roles[i]} w={0.14} h={0.046} position-y={0.064} material={i === 4 ? PURPLE : MAT.dark} />
@@ -624,7 +624,7 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
       <group position={fruitAt(4)} rotation-y={AIM}>
         {[tex.salary, ...tex.missing].map((m, k) => (
           <group key={k} position-y={-0.014 - k * 0.034} ref={(el) => el && (tags.current[k] = el)}>
-            <Part position-y={-0.006} material={INK} edges={false}><cylinderGeometry args={[0.0008, 0.0008, 0.012, 4]} /></Part>
+            <Part position-y={-0.006} material={INK}><cylinderGeometry args={[0.0008, 0.0008, 0.012, 4]} /></Part>
             <Card map={m} w={0.09} h={k ? 0.026 : 0.03} d={0.002} position-y={-0.024} material={k ? mat(PAL.rose) : mat(PAL.ochre)} />
           </group>
         ))}
@@ -668,7 +668,7 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
         <Part position={[0.03, 0.06, 0.022]} material={mat(PAL.teal)}><cylinderGeometry args={[0.0055, 0.005, 0.012, 12]} /></Part>
         <Part position={[0.065, 0.0545, 0.02]} rotation-y={0.3} material={mat(PAL.rose)}><boxGeometry args={[0.026, 0.003, 0.034]} /></Part>
         <Part position={[-0.085, 0.06, 0.02]} material={WARM}><cylinderGeometry args={[0.006, 0.005, 0.012, 10]} /></Part>
-        <Part position={[-0.085, 0.072, 0.02]} material={mat(PAL.leaf2)} edges={false}><icosahedronGeometry args={[0.009, 0]} /></Part>
+        <Part position={[-0.085, 0.072, 0.02]} material={mat(PAL.leaf2)}><icosahedronGeometry args={[0.009, 0]} /></Part>
       </group>
       {/* her chair, and her, typing */}
       <group position={[DESK.x - 0.02, FL, DESK.z + 0.08]}>
@@ -722,7 +722,7 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
         <Part position-y={0.032} material={mat(PAL.cream)}><boxGeometry args={[0.18, 0.064, 0.04]} /></Part>
         <Part position={[0, 0.032, 0.004]} material={mat("#d9cfbb")}><boxGeometry args={[0.17, 0.004, 0.034]} /></Part>
         {Array.from({ length: 14 }, (_, k) => (
-          <Part key={k} position={[-0.078 + k * 0.0118 + (k > 6 ? 0.002 : 0), (k > 6 ? 0.048 : 0.016) + 0, 0.004]} rotation-z={k === 6 ? 0.25 : 0} material={mat([PAL.terracotta, PAL.teal, PAL.ochre, PAL.navy, PAL.sage, PAL.rose, PAL.brick][k % 7])} edges={false}>
+          <Part key={k} position={[-0.078 + k * 0.0118 + (k > 6 ? 0.002 : 0), (k > 6 ? 0.048 : 0.016) + 0, 0.004]} rotation-z={k === 6 ? 0.25 : 0} material={mat([PAL.terracotta, PAL.teal, PAL.ochre, PAL.navy, PAL.sage, PAL.rose, PAL.brick][k % 7])}>
             <boxGeometry args={[0.009, 0.024 - (k % 3) * 0.002, 0.026]} />
           </Part>
         ))}
@@ -742,9 +742,9 @@ export default function CareerOSCore({ running = true, speed = 1, asleep }) {
       <Label map={tex.skirtE} w={0.4} h={0.04} position={[0.45, TOP + 0.04, -0.4532]} rotation-y={Math.PI} />
       {/* the pit: soil bed, glass sides and top on slate mullions */}
       <mesh position={[0.45, TOP + 0.002, -0.285]} rotation-x={-Math.PI / 2}><planeGeometry args={[0.5, 0.33]} /><meshStandardMaterial map={tex.soil} roughness={1} /></mesh>
-      <Part position={[0.45, FL - 0.002, -0.285]} material={MAT.glass} threshold={60}><boxGeometry args={[0.5, 0.004, 0.33]} /></Part>
-      <Part position={[0.45, TOP + 0.025, -0.45]} material={MAT.glass} threshold={60}><boxGeometry args={[0.5, 0.05, 0.003]} /></Part>
-      {[0.2, 0.7].map((x) => <Part key={x} position={[x, TOP + 0.025, -0.285]} material={MAT.glass} threshold={60}><boxGeometry args={[0.003, 0.05, 0.33]} /></Part>)}
+      <Part position={[0.45, FL - 0.002, -0.285]} material={MAT.glass}><boxGeometry args={[0.5, 0.004, 0.33]} /></Part>
+      <Part position={[0.45, TOP + 0.025, -0.45]} material={MAT.glass}><boxGeometry args={[0.5, 0.05, 0.003]} /></Part>
+      {[0.2, 0.7].map((x) => <Part key={x} position={[x, TOP + 0.025, -0.285]} material={MAT.glass}><boxGeometry args={[0.003, 0.05, 0.33]} /></Part>)}
       {[0.2, 0.45, 0.7].map((x) => <Part key={x} position={[x, FL - 0.001, -0.285]} material={FRAME}><boxGeometry args={[0.008, 0.006, 0.33]} /></Part>)}
       {[-0.45, -0.285].map((z) => <Part key={z} position={[0.45, FL - 0.001, z]} material={FRAME}><boxGeometry args={[0.5, 0.006, 0.008]} /></Part>)}
       {[0.2, 0.7].flatMap((x) => [-0.45].map((z) => <Part key={`${x}${z}`} position={[x, TOP + 0.025, z]} material={FRAME}><boxGeometry args={[0.008, 0.05, 0.008]} /></Part>))}

@@ -4,8 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import Action from "@/components/ui/Action";
-import { entityOf, shortName } from "@/components/centre/exhibits";
-import { briefOf, hang } from "@/lib/centre/briefs";
+import { briefOf, entityOf, hang, shortName } from "@/lib/centre/briefs";
 
 const no = (i) => `No. ${String(i + 1).padStart(2, "0")}`;
 const year = (d) => (d ? new Date(d).getFullYear() : "");
@@ -26,6 +25,7 @@ export default function MuseumHall({ projects = [] }) {
   const [shown, setShown] = useState(-1); // the photo open in the lightbox, -1 for none
   const photos = here?.photo ?? [];
   const brief = briefOf(here?.title);
+  const rect = useCentre((s) => s.screenRect); // where the wall's words go, once you stand before them
 
   const go = (i) => { SFX.play("tick"); setCentre({ exhibit: i, hoverExhibit: -1, inspect: false, ...(i < 0 ? { details: false } : {}) }); setShown(-1); };
   const toggleInspect = () => { SFX.play("tick"); setCentre({ inspect: !getCentre().inspect }); };
@@ -99,8 +99,25 @@ export default function MuseumHall({ projects = [] }) {
           {/* the board in the hall opens the details; this button is the same door for keyboards and screen readers */}
           <button className="sr-only" aria-expanded={details} aria-controls="hall-label" onClick={() => setDetails((d) => !d)}>Details and photos</button>
           <Action cap="I" data-touch="⌕" aria-label={inspect ? "Stop inspecting" : "Inspect"} onAct={toggleInspect} aria-pressed={inspect}>{inspect ? "Stop inspecting" : "Inspect"}</Action>
-          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit, scroll to zoom" : "Click the text for details"}</span>
+          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit, scroll to zoom" : "Drag to turn the model"}</span>
         </nav>
+      )}
+
+      {/* the words on the wall behind the work: real text, laid on the wall by the 3D rig (CentreCanvas) */}
+      {here && !inspect && !details && (
+        <div data-screen-quad className="wall-text" data-on={rect ? "" : undefined} style={rect ? { width: rect.width, height: rect.height } : undefined}>
+          <p className="wall-no">{no(at)} · {year(here.date)}</p>
+          <h2>{shortName(here.title)}</h2>
+          {brief ? (
+            <dl>
+              <dt>Problem</dt><dd>{brief.problem}</dd>
+              <dt>Built</dt><dd>{brief.built}</dd>
+              {brief.result && <><dt>Result</dt><dd className="wall-won">{brief.result}</dd></>}
+            </dl>
+          ) : <p>{here.summary}</p>}
+          {here.stack?.length > 0 && <p className="wall-with">{here.stack.join(", ")}</p>}
+          <button onClick={() => setDetails(true)}>Details{photos.length ? ` and ${photos.length} photos` : ""} <span aria-hidden="true">→</span></button>
+        </div>
       )}
 
       {/* a phone has no room for the board beside the work: its words are printed under it */}

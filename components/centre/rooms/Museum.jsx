@@ -3,22 +3,46 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { ROOMS, PLINTH, PLINTHS, PARTITION, BOARD_LOCAL } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
-import { modelOf, entityOf, shortName } from "../exhibits";
-import { Outlines } from "../exhibits/maquette";
+import { modelOf } from "../exhibits";
+import { entityOf, shortName } from "@/lib/centre/briefs";
 import Draped from "../exhibits/Draped";
 import InfoBoard from "../exhibits/InfoBoard";
 import Gallery, { MIRRORED } from "./Gallery";
+import Fittings from "./Fittings";
+import { reflects } from "@/lib/centre/worn";
+import { clearGlass } from "@/lib/centre/lit";
 import { OFF } from "@/lib/centre/debug";
 import { BAKE, isAway, LIVE, SNAPSHOT, wake } from "@/lib/centre/bake";
 
 const R = ROOMS.museum;
 const H = 9.5; // the gallery's ceiling line: track lights and rising walls stop here
 const BRASS = { color: "#b08a4a", metalness: 0.8, roughness: 0.32 };
-const GLASS = PLINTH.w - 0.1, HOOD = new THREE.EdgesGeometry(new THREE.BoxGeometry(GLASS, 1.3, GLASS));
+const GLASS = PLINTH.w - 0.1;
+// the case: panes of 12 mm glass, butted at the corners, green where you look into their edges; a bronze channel at the
+// foot with a lock in it; under the lid, a bar of light
+const CASE = (() => {
+  const g = GLASS, t = 0.012, h = 1.3, b = (w, y, d, x, cy, z) => new THREE.BoxGeometry(w, y, d).translate(x, cy, z);
+  const panes = [b(g, h, t, 0, h / 2, g / 2), b(g, h, t, 0, h / 2, -g / 2), b(t, h, g, g / 2, h / 2, 0), b(t, h, g, -g / 2, h / 2, 0), b(g, t, g, 0, h, 0)];
+  const edges = [];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) edges.push(b(t, h, t, (x * g) / 2, h / 2, (z * g) / 2));
+  for (const s of [-1, 1]) edges.push(b(g, t, t, 0, h, (s * g) / 2), b(t, t, g, (s * g) / 2, h, 0));
+  const foot = [];
+  for (const s of [-1, 1]) foot.push(b(g + 0.05, 0.032, 0.03, 0, 0.016, (s * (g + 0.02)) / 2), b(0.03, 0.032, g + 0.05, (s * (g + 0.02)) / 2, 0.016, 0));
+  foot.push(new THREE.CylinderGeometry(0.009, 0.009, 0.01, 16).rotateX(Math.PI / 2).translate(g / 2 - 0.12, 0.017, g / 2 + 0.028));
+  const bar = [b(g - 0.1, 0.014, 0.022, 0, h - 0.016, -g / 2 + 0.03)];
+  const glass = (color, opacity, env) => reflects(new THREE.MeshStandardMaterial({ color, roughness: 0.03, metalness: 0.1, transparent: true, opacity, depthWrite: false }), env);
+  return [
+    [reflects(clearGlass({ opacity: 0.9 }), 0.13), mergeGeometries(panes)],
+    [glass("#5f8f7d", 0.36, 0.5), mergeGeometries(edges)],
+    [reflects(new THREE.MeshStandardMaterial({ color: "#5d4a2f", roughness: 0.32, metalness: 0.9 }), 0.7), mergeGeometries(foot.map((q) => q.toNonIndexed()))],
+    [new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.02, 0.84), toneMapped: false }), mergeGeometries(bar)],
+  ];
+})();
 const SEAT = new RoundedBoxGeometry(1.3, 0.22, 0.72, 4, 0.05);
 const LEATHER = new THREE.MeshStandardMaterial({ color: "#5b3a24", roughness: 0.5 });
 const METAL = { color: "#111214", metalness: 0.7, roughness: 0.35 };
@@ -149,70 +173,6 @@ function Hung({ wall, project, index }) {
   );
 }
 
-// A track light over a case: the can on the rail, a soft visible cone, and the pool it lays on the floor.
-function TrackLight({ x, z, index }) {
-  const cone = useRef(), pool = useRef();
-  const coneGeo = useMemo(() => {
-    const g = new THREE.CylinderGeometry(0.08, 1.25, H - 1.2 - PLINTH.h, 40, 1, true);
-    g.translate(0, -(H - 1.2 - PLINTH.h) / 2, 0);
-    return g;
-  }, []);
-  const coneMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { uOn: { value: 0.4 } },
-        vertexShader: "varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-        fragmentShader: "uniform float uOn; varying float vY; void main(){ float a = pow(clamp(vY, 0.0, 1.0), 1.6) * 0.045 * uOn; /* clamped: MSAA can extrapolate a varying past 0, and pow of a negative is NaN */ gl_FragColor = vec4(vec3(1.0,0.93,0.8)*a, a); }",
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      }),
-    []
-  );
-  const poolMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { uOn: { value: 0.4 } },
-        vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-        fragmentShader: "uniform float uOn; varying vec2 vUv; void main(){ float d = length(vUv-0.5)*2.; float a = (1.0 - smoothstep(0.1, 1.0, d)) * 0.22 * uOn; /* smoothstep needs edge0 < edge1, else it is undefined (NaN on some GPUs) */ gl_FragColor = vec4(vec3(1.0,0.9,0.75)*a, a); }",
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    []
-  );
-  useFrame((_, dt) => {
-    const { exhibit, hoverExhibit } = getCentre();
-    const on = exhibit === index ? 1 : hoverExhibit === index ? 0.8 : exhibit < 0 ? 0.55 : 0.3;
-    const k = 1 - Math.exp(-dt / 0.3);
-    // the lamp's own pool is baked into the floor: the live one only marks the work you are at
-    for (const [o, to] of [[cone, on], [pool, Math.max(0, on - 0.55)]]) o.current.material.uniforms.uOn.value += (to - o.current.material.uniforms.uOn.value) * k;
-  });
-  return (
-    <group>
-      <group position={[x, H - 1.2, z + 0.4]}>
-        <mesh position-y={1.1}>
-          <cylinderGeometry args={[0.012, 0.012, 2, 8]} />
-          <meshStandardMaterial {...METAL} />
-        </mesh>
-        <mesh rotation-x={0.25}>
-          <cylinderGeometry args={[0.11, 0.15, 0.36, 24]} />
-          <meshStandardMaterial {...METAL} />
-        </mesh>
-        <mesh position-y={-0.19} rotation-x={Math.PI / 2 + 0.25}>
-          <circleGeometry args={[0.13, 24]} />
-          <meshBasicMaterial color={[3, 2.7, 2.2]} toneMapped={false} />
-        </mesh>
-      </group>
-      <mesh ref={cone} geometry={coneGeo} material={coneMat} position={[x, H - 1.3, z + 0.3]} rotation-x={0.06} />
-      <mesh ref={pool} material={poolMat} position={[x, 0.03, z + 0.9]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[4.2, 4.2]} />
-      </mesh>
-    </group>
-  );
-}
-
 // A round plinth with a turntable: the work on top turns slowly by itself, and the visitor standing at it can
 // drag it round. Hover lights it; a click walks up to it.
 function Plinth({ x, z, ry, index, project, active, alone }) {
@@ -316,13 +276,7 @@ function Plinth({ x, z, ry, index, project, active, alone }) {
         {/* the vitrine: clear glass, seen by its reflections and the light caught along its cut edges, nothing more */}
         {!OFF.has("vitrines") && (
           <group position-y={PLINTH.h}>
-            <mesh position-y={0.65}>
-              <boxGeometry args={[GLASS, 1.3, GLASS]} />
-              <meshStandardMaterial color="#ffffff" transparent opacity={0.035} roughness={0.03} metalness={0.2} depthWrite={false} />
-            </mesh>
-            <lineSegments position-y={0.65} geometry={HOOD}>
-              <lineBasicMaterial color="#dfe9e6" transparent opacity={0.28} depthWrite={false} />
-            </lineSegments>
+            {CASE.map(([m, g], k) => <mesh key={k} geometry={g} material={m} />)}
           </group>
         )}
         {/* the turntable and the work on it */}
@@ -332,7 +286,7 @@ function Plinth({ x, z, ry, index, project, active, alone }) {
             <meshStandardMaterial color="#3a3531" roughness={0.45} metalness={0.3} />
           </mesh>
           <group ref={work} userData={SNAPSHOT} position-y={0.04} scale={model?.[2] ?? 1}>
-            {OFF.has("models") ? null : Model ? <Outlines.Provider value={at}><Model running={at} asleep={asleep} /></Outlines.Provider> : <Draped seed={index * 1.7 + 1} />}
+            {OFF.has("models") ? null : Model ? <Model running={at} asleep={asleep} /> : <Draped seed={index * 1.7 + 1} />}
           </group>
         </group>
       </group>
@@ -383,12 +337,12 @@ export default function Museum({ active, inside, projects = [] }) {
     <group userData={BAKE}>
       <Gallery inside={inside} concrete={board} />
       <WallTitle />
+      <Fittings inside={inside} active={active} projects={projects} />
       {PLINTHS.map(({ x, z, ry, wall }, i) => (
         <group key={i}>
           <Plinth x={x} z={z} ry={ry} index={i} project={projects[i]} active={active} alone={!wall} />
           <group position={[x, 0, z]} rotation-y={ry}>
             {wall > 0 && !OFF.has("partitions") && <Hung wall={wall} project={projects[i]} index={i} />}
-            {!OFF.has("cones") && <TrackLight x={0} z={0} index={i} />}
           </group>
         </group>
       ))}

@@ -205,8 +205,8 @@ function Tree({ x, z, s = 1 }) {
     <group position={[x, TOP + 0.008, z]} scale={s}>
       <Part position-y={0.003} material={KERB}><cylinderGeometry args={[0.012, 0.012, 0.004, 12]} /></Part>
       <Part position-y={0.025} material={mat("#6b4a33")}><cylinderGeometry args={[0.0025, 0.0035, 0.05, 8]} /></Part>
-      <Part position-y={0.058} material={mat(PAL.leaf)} edges={false}><icosahedronGeometry args={[0.02, 1]} /></Part>
-      <Part position={[0.008, 0.07, 0.004]} material={mat(PAL.leaf2)} edges={false}><icosahedronGeometry args={[0.014, 1]} /></Part>
+      <Part position-y={0.058} material={mat(PAL.leaf)}><icosahedronGeometry args={[0.02, 1]} /></Part>
+      <Part position={[0.008, 0.07, 0.004]} material={mat(PAL.leaf2)}><icosahedronGeometry args={[0.014, 1]} /></Part>
     </group>
   );
 }
