@@ -1,5 +1,6 @@
 // Every built maquette, by the start of its project's title, with the scale it stands at on the turntable.
 // Works not listed here stand draped in the hall.
+import { briefOf } from "@/lib/centre/briefs";
 import SnapSolveStreet from "./SnapSolveStreet";
 import GiveProtocolMill from "./GiveProtocolMill";
 import MyTaxMateLine from "./MyTaxMateLine";
@@ -30,5 +31,5 @@ export const ENTITIES = [
   ["Emergency Intelligence", "NVIDIA DGX Spark Hackathon"],
 ];
 export const entityOf = (title = "") => ENTITIES.find(([p]) => title.startsWith(p))?.[1] ?? "";
-// the short name a label carries: the title up to its first colon, dash or bracket
-export const shortName = (title = "") => title.split(/\s[-–]\s|[:(]/)[0].trim();
+// the short name a label carries: its brief's, or the title up to its first colon, dash or bracket
+export const shortName = (title = "") => briefOf(title)?.title ?? title.split(/\s[-–]\s|[:(]/)[0].trim();

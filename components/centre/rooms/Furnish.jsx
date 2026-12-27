@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { silkTexture } from "./Studio";
 import { BAKE } from "@/lib/centre/bake";
+import { CASTS } from "@/lib/centre/lit";
 
 const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const M = {
@@ -337,7 +338,7 @@ function StudyFar() {
             <boxGeometry args={[0.31, 0.4, 0.31]} />
             <meshStandardMaterial map={silk} emissiveMap={silk} emissive="#ffffff" emissiveIntensity={1.1} roughness={0.9} />
           </mesh>
-          {light > 0 && <pointLight position={[0.6, 2, -1.2]} intensity={light} distance={12} color="#ffcf94" />}
+          {light > 0 && <pointLight {...CASTS} position={[0.6, 2, -1.2]} intensity={light} distance={12} color="#ffcf94" />}
         </group>
       ))}
     </group>

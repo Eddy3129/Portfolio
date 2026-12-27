@@ -17,6 +17,12 @@ import { ROOMS, STUDIO, DESK_SCROLL } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { BAKE, LIVE } from "@/lib/centre/bake";
+import { CASTS, lit, picture } from "@/lib/centre/lit";
+import { flow, spray, stand, steamMaterial, streamGeometry, streamMaterial, surfaceMaterial } from "@/lib/centre/liquid";
+import { reflects } from "@/lib/centre/worn";
+import { farView } from "@/lib/centre/far";
+import { drawMirror, mirrored } from "@/lib/centre/mirror";
+import { coals, flames, sparks } from "@/lib/centre/fire";
 import { aboutData } from "@/components/about/aboutData";
 
 const R = ROOMS.studio;
@@ -138,10 +144,13 @@ const M = {
   joss: S("#3a1a12", 0.9, { emissive: "#ff5a1a", emissiveIntensity: 1.6 }), // the incense stick's lit tip
   lacquerRed: S("#6e1c16", 0.28), // cinnabar lacquer: the seal box
   lacquer: S("#151110", 0.25), // the qin's black lacquer
-  water: new THREE.MeshStandardMaterial({ color: "#dfe9e4", roughness: 0.05, transparent: true, opacity: 0.5, depthWrite: false }),
+  water: surfaceMaterial("#7f9a8e", 0.7, "#a59c8d"), // standing in the washes, over their glaze
   // the olive-pit charcoal: fanning brings it up (its glow is set every frame from the fire's heat)
-  ember: new THREE.MeshStandardMaterial({ color: "#2a1a14", emissive: "#ff6a22", emissiveIntensity: 1, roughness: 0.9 }),
+  ember: coals(new THREE.MeshStandardMaterial({ color: "#2a1a14", emissive: "#ff6a22", emissiveIntensity: 1, roughness: 0.9 })),
 };
+
+// what is glazed, burnished, polished or metal reflects a real room (an HDRI), each as much as it would
+for (const [k, env] of Object.entries({ porcelain: 0.3, porcelainIn: 0.24, cup: 0.32, celadon: 0.3, celadonIn: 0.3, zhuni: 0.3, zhuniIn: 0.3, pewter: 0.45, brass: 0.5, bronze: 0.45, lacquer: 0.4, lacquerRed: 0.35, jade: 0.3, ink: 0.3 })) reflects(M[k], env);
 
 // ---- canvas painting: every scroll, tablet and slip is drawn once ----
 const rand = (k) => {
@@ -600,56 +609,19 @@ export function shanshui() {
   });
 }
 
-// ---- the walls: grey-green silk damask, an ogee lattice with a peony medallion in each cell, tone on tone ----
-export function damaskTexture() {
-  return paint(512, 512, (g, w, h) => {
-    g.fillStyle = "#5c6658";
+// limewashed plaster (粉牆): warm white, brushed on by hand, a little clouded with age
+export function limewash() {
+  return paint(1024, 1024, (g, w, h) => {
+    g.fillStyle = "#d8cebb";
     g.fillRect(0, 0, w, h);
-    const cell = 256;
-    for (let cy = 0; cy <= h; cy += cell)
-      for (let cx = 0; cx <= w; cx += cell)
-        for (const [ox, oy] of [[0, 0], [cell / 2, cell / 2]]) {
-          const x = cx + ox, y = cy + oy;
-          // the ogee frame
-          g.strokeStyle = "rgba(196,206,180,0.16)";
-          g.lineWidth = 5;
-          g.beginPath();
-          g.moveTo(x, y - cell / 2);
-          g.bezierCurveTo(x + cell * 0.36, y - cell * 0.3, x + cell * 0.14, y - cell * 0.05, x + cell / 2, y);
-          g.moveTo(x, y - cell / 2);
-          g.bezierCurveTo(x - cell * 0.36, y - cell * 0.3, x - cell * 0.14, y - cell * 0.05, x - cell / 2, y);
-          g.stroke();
-          // the medallion: eight petals round a heart, leaves at the quarters
-          g.fillStyle = "rgba(200,210,186,0.13)";
-          for (let p = 0; p < 8; p++) {
-            const a = (p / 8) * Math.PI * 2;
-            g.beginPath();
-            g.ellipse(x + Math.cos(a) * 22, y + Math.sin(a) * 22, 20, 9, a, 0, 7);
-            g.fill();
-          }
-          g.fillStyle = "rgba(30,38,30,0.16)";
-          g.beginPath();
-          g.arc(x, y, 12, 0, 7);
-          g.fill();
-          for (let p = 0; p < 4; p++) {
-            const a = (p / 4) * Math.PI * 2 + Math.PI / 4;
-            g.save();
-            g.translate(x + Math.cos(a) * 62, y + Math.sin(a) * 62);
-            g.rotate(a);
-            g.fillStyle = "rgba(196,206,180,0.1)";
-            g.beginPath();
-            g.moveTo(-26, 0);
-            g.quadraticCurveTo(0, -16, 26, 0);
-            g.quadraticCurveTo(0, 16, -26, 0);
-            g.fill();
-            g.restore();
-          }
-        }
-    // the weave and its wear
-    for (let i = 0; i < 4000; i++) {
-      g.fillStyle = rand(i) > 0.5 ? `rgba(230,236,220,${rand(i + 1) * 0.05})` : `rgba(10,14,10,${rand(i + 2) * 0.07})`;
-      g.fillRect(rand(i + 3) * w, rand(i + 4) * h, 1 + rand(i + 5) * 10, 1);
+    for (let i = 0; i < 900; i++) {
+      const x = rand(i) * w, y = rand(i + 0.3) * h, r = 20 + rand(i + 0.6) * 90, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, rand(i + 0.9) > 0.5 ? "rgba(240, 232, 214, 0.09)" : "rgba(150, 132, 104, 0.05)");
+      gr.addColorStop(1, "rgba(200, 185, 160, 0)");
+      g.fillStyle = gr;
+      for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { g.setTransform(1, 0, 0, 1, dx, dy); g.fillRect(x - r, y - r, 2 * r, 2 * r); }
     }
+    g.setTransform(1, 0, 0, 1, 0, 0);
   });
 }
 
@@ -1099,31 +1071,6 @@ function cupR(y) {
 }
 
 // ---- the room: damask walls, posts and beams, the dark floor, the lattice window and the carved doorway ----
-function floorTexture() {
-  return paint(1024, 1024, (g, w, h) => {
-    // long dark boards, each its own tone, butt joints staggered
-    const bw = w / 8;
-    for (let c = 0; c < 8; c++) {
-      let y = -rand(c * 7) * 400;
-      while (y < h) {
-        const len = 300 + rand(c * 31 + y) * 420, k = c * 100 + Math.floor(y);
-        g.fillStyle = `hsl(${18 + rand(k) * 6}, ${34 + rand(k + 1) * 10}%, ${15 + rand(k + 2) * 5}%)`;
-        g.fillRect(c * bw, y, bw, len);
-        g.fillStyle = "rgba(255,210,160,0.04)";
-        for (let gr = 0; gr < 6; gr++) g.fillRect(c * bw + 8 + rand(k + gr) * (bw - 16), y, 1.5, len);
-        g.fillStyle = "rgba(10,5,2,0.6)";
-        g.fillRect(c * bw, y, bw, 2);
-        // the two square pegs that pin each board's end to the joist
-        g.fillStyle = "rgba(8,4,2,0.75)";
-        g.fillRect(c * bw + bw * 0.28, y + 6, 5, 5);
-        g.fillRect(c * bw + bw * 0.68, y + 6, 5, 5);
-        y += len;
-      }
-      g.fillStyle = "rgba(10,5,2,0.55)";
-      g.fillRect(c * bw, 0, 2, h);
-    }
-  }, [(R.x1 - R.x0) / 1.8, (R.z1 - R.z0) / 1.8]);
-}
 // ice-crackle (冰裂紋): a pane split again and again by crooked cuts, as ice breaks
 function crackle(x0, y0, w, h, seed, min) {
   const out = [];
@@ -1266,114 +1213,6 @@ function bambooGrove(g, x0, x1, base, top, seed, tone = 1) {
     leafStroke(g, x0 - 40 + rand(k + 1) * (x1 - x0 + 80), top + rand(k + 2) * (base - top) * 0.7, Math.PI * 0.35 + (rand(k + 3) - 0.5) * 1.6, 40 + rand(k + 4) * 30, 6);
   }
 }
-function gardenTexture() {
-  return paint(2048, 1320, (g, w, h) => {
-    const sky = g.createLinearGradient(0, 0, 0, h * 0.6);
-    sky.addColorStop(0, "#c4d2d0");
-    sky.addColorStop(1, "#ebe4d0");
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, h);
-    // the far hills, in ink wash
-    for (const [y0, tone, amp, seed] of [[0.36, "rgba(110,130,130,0.25)", 70, 3], [0.44, "rgba(90,110,105,0.3)", 45, 9]]) {
-      g.fillStyle = tone;
-      g.beginPath();
-      g.moveTo(0, h);
-      for (let x = 0; x <= w; x += 16) g.lineTo(x, h * y0 - amp * (0.5 + 0.5 * Math.sin(x * 0.004 + seed)) - amp * 0.4 * Math.sin(x * 0.013 + seed * 2));
-      g.lineTo(w, h);
-      g.fill();
-    }
-    // the garden wall: white plaster under a dark tiled coping
-    const wy = h * 0.47, wh = h * 0.37;
-    g.fillStyle = "#ece6d6";
-    g.fillRect(0, wy, w, wh);
-    g.fillStyle = "rgba(150,140,120,0.15)";
-    g.fillRect(0, wy + wh - 40, w, 40);
-    g.fillStyle = "#3e4244";
-    g.fillRect(0, wy - 30, w, 34);
-    g.fillStyle = "#565a5c";
-    for (let x = 0; x < w; x += 22) g.fillRect(x, wy - 38, 14, 10);
-    g.fillStyle = "#2f3234";
-    g.fillRect(0, wy - 46, w, 9);
-    // the moon gate: the next court shows through it
-    const mx = w * 0.36, mr = wh * 0.46, my = wy + wh - mr * 0.92;
-    g.save();
-    g.beginPath();
-    g.arc(mx, my, mr, 0, Math.PI * 2);
-    g.clip();
-    const far = g.createLinearGradient(0, my - mr, 0, my + mr);
-    far.addColorStop(0, "#dfe3d8");
-    far.addColorStop(1, "#c9c8ae");
-    g.fillStyle = far;
-    g.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
-    bambooGrove(g, mx - mr * 0.6, mx + mr * 0.9, my + mr, my - mr, 400, 0.45);
-    g.fillStyle = "#d8cfb8";
-    g.beginPath();
-    g.moveTo(mx - 40, my + mr);
-    g.lineTo(mx - 12, my + mr * 0.35);
-    g.lineTo(mx + 12, my + mr * 0.35);
-    g.lineTo(mx + 60, my + mr);
-    g.fill();
-    g.restore();
-    g.strokeStyle = "#a19d92";
-    g.lineWidth = 16;
-    g.beginPath();
-    g.arc(mx, my, mr, 0, Math.PI * 2);
-    g.stroke();
-    // the near ground: moss and a pebble path to the gate
-    g.fillStyle = "#93a07f";
-    g.fillRect(0, wy + wh, w, h - wy - wh);
-    g.fillStyle = "#cfc6b0";
-    g.beginPath();
-    g.moveTo(mx - 60, wy + wh);
-    g.lineTo(mx + 60, wy + wh);
-    g.lineTo(mx + 260, h);
-    g.lineTo(mx - 180, h);
-    g.fill();
-    for (let i = 0; i < 260; i++) {
-      g.fillStyle = `rgba(120,110,95,${0.3 + rand(i) * 0.3})`;
-      const yy = wy + wh + rand(i + 1) * (h - wy - wh), spread = 60 + ((yy - wy - wh) / (h - wy - wh)) * 200;
-      g.beginPath();
-      g.ellipse(mx + (rand(i + 2) - 0.4) * spread * 1.6, yy, 5 + rand(i + 3) * 6, 3 + rand(i + 4) * 3, 0, 0, 7);
-      g.fill();
-    }
-    // a Lake Tai rock, pitted and tall
-    const rx = w * 0.12, rb = wy + wh + 60;
-    g.fillStyle = "#8f8d86";
-    g.beginPath();
-    g.moveTo(rx - 90, rb);
-    [[-120, -120], [-70, -260], [-110, -380], [-40, -470], [30, -440], [70, -330], [40, -230], [110, -130], [80, 0]].forEach(([dx, dy]) => g.lineTo(rx + dx, rb + dy));
-    g.closePath();
-    g.fill();
-    g.fillStyle = "rgba(60,58,54,0.55)";
-    for (const [dx, dy, a, b] of [[-40, -380, 22, 34], [10, -250, 30, 20], [-60, -170, 18, 26], [40, -90, 14, 18]]) {
-      g.beginPath();
-      g.ellipse(rx + dx, rb + dy, a, b, 0.3, 0, 7);
-      g.fill();
-    }
-    g.fillStyle = "rgba(235,232,220,0.25)";
-    g.fillRect(rx - 30, rb - 460, 20, 300);
-    // bamboo in front of the wall, to the right
-    bambooGrove(g, w * 0.62, w * 0.98, h * 0.98, h * 0.08, 77, 1);
-    // a plum's flowering branch into the top left
-    g.strokeStyle = "#3a2a22";
-    g.lineWidth = 10;
-    g.beginPath();
-    g.moveTo(0, 120);
-    g.quadraticCurveTo(160, 160, 330, 90);
-    g.stroke();
-    g.lineWidth = 5;
-    g.beginPath();
-    g.moveTo(190, 140);
-    g.lineTo(260, 220);
-    g.stroke();
-    for (let i = 0; i < 26; i++) {
-      g.fillStyle = rand(i) > 0.4 ? "#f1d6d4" : "#e7b9b8";
-      g.beginPath();
-      g.arc(20 + rand(i + 1) * 320, 70 + rand(i + 2) * 160, 6 + rand(i + 3) * 5, 0, 7);
-      g.fill();
-    }
-  });
-}
 
 const WALLS = [
   // [centre x, centre z, length, rotation-y, height]
@@ -1405,24 +1244,29 @@ WALLS.slice(0, 5).forEach(([cx, cz, len, ry], i) => {
     if (!clear.some(([w, lo, hi]) => w === i && t > lo && t < hi)) put(t, (RAIL_Y[0] + RAIL_Y[1]) / 2, 0.03, RAIL_Y[1] - RAIL_Y[0]);
   }
 });
-// the damask, repeated at its true size (1.1 m a tile) on a wall of any length: a clone shares the painted canvas
+// the limewash, repeated at its true size (2.4 m a tile) on a wall of any length: a clone shares the painted canvas
 const wallMap = (t, len, h) => {
   const c = t.clone();
   c.wrapS = c.wrapT = THREE.RepeatWrapping;
-  c.repeat.set(len / 1.1, h / 1.1);
+  c.repeat.set(len / 2.4, h / 2.4);
   return c;
 };
 function Room() {
   const floor = useRef();
   const tex = useMemo(
     () => ({
-      floor: floorTexture(),
+      floor: (() => {
+        // "gold bricks" (金磚): grey, fine as slate, 66 cm square, rubbed with oil till they hold a reflection
+        const repeat = [(RX - WX) / 2.64, (FZ - WZ) / 2.64];
+        return mirrored(lit({ glints: true, exposure: 1.5, map: picture("/textures/bricks-color.webp", { repeat }), roughnessMap: picture("/textures/bricks-rough.webp", { repeat, colour: false }), roughness: 1, lightMap: picture("/light/study.webp") }), { layer: 3, blur: 0.012, soft: 2.8, face: 0.05, graze: 0.55 });
+      })(),
       ...(() => {
-        const d = damaskTexture();
+        const d = limewash();
         return { walls: WALLS.map(([, , len, , h]) => wallMap(d, len, h)), lintel: wallMap(d, 3.5, 0.92) };
       })(),
       lattice: windowLattice(),
-      garden: gardenTexture(),
+      // dusk over a real scholar's garden: its pond, stone lantern and pavilion
+      garden: farView({ url: "/textures/garden.webp", part: [0.33, 0.83, 0.16, 0.8], ahead: 0.59, facing: -1, tint: [0.5, 0.52, 0.55], sky: 0.55 }),
       fretSide: fret(128, 1408, 64, 9),
       fretTop: fret(1664, 256, 64, 9),
       spandrel: spandrel(),
@@ -1431,7 +1275,8 @@ function Room() {
   );
   const glow = useMemo(() => new THREE.Color("#ffb547"), []);
   // the floor takes the lobby's hover glow, as the plain floor under it would
-  useFrame((_, dt) => {
+  useFrame(({ gl, scene, camera }, dt) => {
+    drawMirror(gl, scene, camera, floor.current.material.userData.mirror, 0.024, getCentre().here === "studio" && getCentre().studio !== "story" ? 1 : 0);
     const m = floor.current.material, on = getCentre().hoverRoom === "studio" ? 1 : 0;
     m.userData.v = (m.userData.v ?? 0) + (on - (m.userData.v ?? 0)) * (1 - Math.exp(-dt / 0.18));
     m.emissive.copy(glow).multiplyScalar(0.14 * m.userData.v);
@@ -1443,9 +1288,8 @@ function Room() {
   const dx0 = -13.94, dx1 = -10.56, dz = WZ + 0.05, dW = dx1 - dx0;
   return (
     <group>
-      <mesh ref={floor} position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2}>
+      <mesh ref={floor} position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2} material={tex.floor} userData={LIVE}>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial map={tex.floor} roughness={0.45} emissive="#000" />
       </mesh>
       {walls.map(([x, z, len, ry, h], i) => (
         <mesh key={i} position={[x, 0.18 + h / 2, z]} rotation-y={ry}>
@@ -1467,9 +1311,8 @@ function Room() {
       <Boxes list={WAINSCOT} m={M.zitan} />
 
       {/* the lattice window and its garden */}
-      <mesh position={[win.x, win.y, WZ + 0.01]}>
+      <mesh position={[win.x, win.y, WZ + 0.01]} material={tex.garden}>
         <planeGeometry args={[win.w, win.h]} />
-        <meshBasicMaterial map={tex.garden} color="#bdb6a8" />
       </mesh>
       <mesh position={[win.x, win.y, WZ + 0.09]}>
         <planeGeometry args={[win.w, win.h]} />
@@ -1550,7 +1393,7 @@ export function silkTexture() {
     }
   });
 }
-function Lantern({ silk, light = 0, ...p }) {
+function Lantern({ silk, casts, light = 0, ...p }) {
   return (
     <group {...p}>
       <Rod a={[0, 0.3, 0]} b={[0, BEAM_Y - p.position[1], 0]} r={0.006} m={M.ink} seg={5} />
@@ -1579,7 +1422,7 @@ function Lantern({ silk, light = 0, ...p }) {
       {/* under the finial, the long centre tassel hung from a knot (盤長結) */}
       <Box s={[0.05, 0.05, 0.012]} m={M.tassel} position-y={-0.38} rotation-z={Math.PI / 4} />
       <Cyl r={0.006} r2={0.024} h={0.34} seg={8} m={M.tassel} position-y={-0.6} />
-      {light > 0 && <pointLight intensity={light} distance={10} color="#ffcf94" position-y={-0.05} />}
+      {light > 0 && <pointLight {...(casts && CASTS)} intensity={light} distance={10} color="#ffcf94" position-y={-0.05} />}
     </group>
   );
 }
@@ -1591,7 +1434,7 @@ function Lanterns() {
       {/* a pair over the hall, one by the window; all from the one beam */}
       <Box s={[RX - WX, 0.14, 0.16]} m={M.zitan} position={[(WX + RX) / 2, BEAM_Y, LANTERN_Z]} />
       <Lantern silk={silk} light={6} position={[HX - 2.3, 3.3, LANTERN_Z]} />
-      <Lantern silk={silk} light={6} position={[HX + 2.3, 3.3, LANTERN_Z]} />
+      <Lantern silk={silk} light={8} casts position={[HX + 2.3, 3.3, LANTERN_Z]} />
       <Lantern silk={silk} light={6} position={[-6.6, 3.45, LANTERN_Z]} />
       {/* the standing lantern by the curio shelf: a square silk shade on a post with crossed feet */}
       <group position={[-20.35, 0, -1.3]}>
@@ -2877,11 +2720,13 @@ const strength = (t) => 1 - 0.9 * Math.exp(-steepOf(t) / 30);
 const stepAt = (t) => STEPS.findIndex(([a, b]) => t >= a && t < b);
 
 // scratch poses, written each frame
-const KP = { x: 0, y: 0, z: 0, tilt: 0, pour: 0, ty: 0 };
+const KP = { x: 0, y: 0, z: 0, tilt: 0, pour: 0, tx: 0, ty: 0, tz: 0 };
 const PP = { x: 0, y: 0, z: 0, yaw: 0, tilt: 0, pour: 0, mode: "", tx: 0, ty: 0, tz: 0, cup: -1, tipY: 0, drop: 0 };
 const LP = { x: 0, y: 0, z: 0, yaw: 0, tilt: 0, spin: 0 };
 const CP = [0, 1, 2].map(() => ({ x: 0, y: 0, z: 0, yaw: 0, tip: 0, spin: 0, drain: false }));
 const _col = new THREE.Color();
+// a stream leaves the spout going forward: how far ahead of the lip it lands, having fallen h
+const drift = (h) => 0.075 * Math.sqrt(Math.max(0, h));
 const tipAt = (tip, th) => [tip[0] * Math.cos(th) + tip[1] * Math.sin(th), -tip[0] * Math.sin(th) + tip[1] * Math.cos(th)];
 
 function kettlePose(t) {
@@ -2903,7 +2748,9 @@ function kettlePose(t) {
     const tx = POT_AT[0] - 0.008 + Math.cos(u * 6) * r, tz = POT_AT[1] + Math.sin(u * 6) * r;
     KP.ty = SAUCER_H + POT_H + (lid ? 0.02 : -0.004);
     const [px, py] = tipAt(KET_TIP, th);
-    KP.x = lerp(KP.x, tx - px, k);
+    KP.x = lerp(KP.x, tx - px - drift(h), k);
+    KP.tx = tx;
+    KP.tz = tz;
     KP.y = lerp(KP.y, KP.ty + h - py, k) + 4 * k * (1 - k) * 0.06;
     KP.z = lerp(KP.z, tz, k);
     KP.tilt = th;
@@ -2949,9 +2796,9 @@ function potPose(t) {
     const th = (ss(a + 0.8, a + 1.1, t) - ss(b - 0.75, b - 0.45, t)) * tilt;
     // the pot turned spout to the cups (yaw −90°): its tip then lies straight toward +z
     const [px, py] = tipAt(POT_TIP, th);
-    const hx = tx, hy = ty + h - py, hz = tz - px;
+    const hx = tx, hy = ty + h - py, hz = tz - px - drift(h);
     const [qx, qy] = tipAt(POT_TIP, 0);
-    const hover = [tx, ty + h - qy + 0.03, tz - qx];
+    const hover = [tx, ty + h - qy + 0.03, tz - qx - drift(h)];
     if (dab < 1) {
       PP.x = lerp(POT_AT[0], TOWEL_AT[0], dab);
       PP.z = lerp(POT_AT[1], TOWEL_AT[1], dab);
@@ -3199,25 +3046,20 @@ function caddyLabel() {
   });
 }
 
+const from = new THREE.Vector3(), to = new THREE.Vector3();
+// tongues of flame round the bowl's edge and in its middle, and two small ones in the fire door
+const TONGUES = [...Array.from({ length: 9 }, (_, i) => [Math.cos(i * 0.698) * 0.04, 0.134, Math.sin(i * 0.698) * 0.04, 0.036, 0.062 + 0.02 * rand(i + 3)]), [0, 0.136, 0, 0.05, 0.07], [0.016, 0.137, -0.012, 0.04, 0.06], [-0.009, 0.036, 0.0635, 0.024, 0.034], [0.01, 0.036, 0.0635, 0.022, 0.028]];
 function TeaSet() {
-  const p = useRef({ cups: [[], [], []], steam: [], levels: [0, 0, 0], tint: [0, 0, 0], last: 0, key: "" });
+  const p = useRef({ flows: [{ head: 0, tail: 0 }, { head: 0, tail: 0 }], sprays: [], cups: [[], [], []], steam: [], levels: [0, 0, 0], tint: [0, 0, 0], last: 0, key: "" });
   const set = (k, i, j) => (el) => {
     if (!el) return;
     if (i === undefined) p.current[k] = el;
     else if (j === undefined) p.current[k][i] = el;
     else p.current[k][i][j] = el;
   };
-  const steamTex = useMemo(
-    () =>
-      paint(128, 128, (g, w) => {
-        const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-        gr.addColorStop(0, "rgba(255,255,255,0.9)");
-        gr.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = gr;
-        g.fillRect(0, 0, w, w);
-      }),
-    []
-  );
+  const wet = useMemo(() => ({ stream: streamGeometry(), jets: [streamMaterial(), streamMaterial()], cups: [0, 1, 2].map(() => surfaceMaterial("#e4ba5c", 2.6)), tray: surfaceMaterial("#d8c48a", 1.2), pot: surfaceMaterial("#c9d6d0", 1.4, "#7a3a26"), sprays: [spray(), spray()], steam: [0, 1, 2, 3, 4].map(steamMaterial) }), []);
+  const set_ = useRef();
+  const fire = useMemo(() => ({ flames: flames(TONGUES), sparks: sparks() }), []);
   const mats = useMemo(
     () => ({
       apron: new THREE.MeshStandardMaterial({ map: huiBand(1024, 64, "#4a2016"), alphaTest: 0.5, roughness: 0.45, side: THREE.DoubleSide }),
@@ -3232,7 +3074,10 @@ function TeaSet() {
   );
   const plaque = useMemo(() => stepTexture(), []);
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, size, viewport }, dt) => {
+    const here = getCentre().here;
+    set_.current.visible = here === "studio" || here === null;
+    if (!set_.current.visible) return;
     const r = p.current, T0 = clock.elapsedTime, t = (T0 % (END * SLOW)) / SLOW, dtc = Math.min(dt, 0.05) / SLOW;
     if (t < r.last) {
       r.levels.fill(0);
@@ -3242,24 +3087,32 @@ function TeaSet() {
 
     // the fire: fanning brings it up; it eases off again as the guests drink
     const fan = ss(0.2, 0.7, t) - ss(4.8, 5.3, t);
-    const heat = 0.3 + 0.7 * ss(0.3, 5, t) - 0.4 * ss(44, 53, t), flick = 1 + 0.08 * Math.sin(T0 * 13) * Math.sin(T0 * 5.3) + 0.1 * fan * Math.sin(T0 * 22);
+    // a stroke of the fan: a quick push at the fire door, a slower draw back. `swing` is where it is (1 at the door),
+    // `gust` the air it is sending, felt a moment after
+    const beat = (T0 * 1.9) % 1, swing = beat < 0.36 ? ss(0, 0.36, beat) : 1 - ss(0.36, 1, beat);
+    const gust = fan * ss(0.1, 0.34, beat) * (1 - ss(0.4, 0.95, beat));
+    const heat = 0.3 + 0.7 * ss(0.3, 5, t) - 0.4 * ss(44, 53, t), flick = 1 + 0.08 * Math.sin(T0 * 13) * Math.sin(T0 * 5.3) + 0.45 * gust;
     r.ember.material.emissiveIntensity = 0.4 + 2.0 * heat * flick; // the shared charcoal material, reached through one of its meshes
+    r.ember.material.userData.uTime.value = T0;
+    r.flames.material.uniforms.uTime.value = T0;
+    r.flames.material.uniforms.uHeat.value = clamp(heat * (0.85 + 0.35 * fan), 0, 1.2);
+    r.flames.material.uniforms.uGust.value += (gust - r.flames.material.uniforms.uGust.value) * (1 - Math.exp(-dt / 0.07));
+    r.sparks.material.uniforms.uTime.value = T0;
+    r.sparks.material.uniforms.uOn.value = 0.12 + 0.75 * fan; // the fan throws them up
+    r.sparks.material.uniforms.uSize.value = size.height * viewport.dpr * 0.012;
     r.fire.intensity = 0.15 + 0.8 * heat * flick;
-    r.fan.position.set(lerp(FAN_AT[0], STOVE_AT[0] + 0.03, fan), lerp(0.004, 0.07, fan), lerp(FAN_AT[1], STOVE_AT[1] + 0.17, fan));
-    r.fan.rotation.set(lerp(-Math.PI / 2, -0.2, fan), Math.sin(T0 * 11) * 0.5 * fan, lerp(-1.45, 0, fan)); // flat, feathers toward the pot wash, clear of the tile and the table edge
+    // held low before the door by the end of its handle, its face to the fire, and swung from there
+    r.fan.position.set(lerp(FAN_AT[0], STOVE_AT[0] + 0.012, fan), lerp(0.004, 0.012, fan) + 4 * fan * (1 - fan) * 0.06, lerp(FAN_AT[1], STOVE_AT[1] + 0.215 - 0.012 * swing, fan));
+    r.fan.rotation.set(lerp(-Math.PI / 2, 0.42 - 0.86 * swing, fan), 0.08 * Math.sin(T0 * 1.3) * fan, lerp(-1.45, -0.06, fan)); // flat, feathers toward the pot wash, clear of the tile and the table edge
 
     // the kettle and its jet
     kettlePose(t);
     r.kettle.position.set(KP.x, KP.y, KP.z);
     r.kettle.rotation.z = -KP.tilt;
     const [kx, ky] = tipAt(KET_TIP, KP.tilt);
-    const jet = r.ketJet;
-    jet.visible = KP.pour > 0.02;
-    if (jet.visible) {
-      const top = KP.y + ky, len = Math.max(0.001, top - KP.ty);
-      jet.position.set(KP.x + kx, KP.ty + len / 2, KP.z);
-      jet.scale.set(0.0055 * KP.pour, len, 0.0055 * KP.pour);
-    }
+    from.set(KP.x + kx, KP.y + ky, KP.z);
+    to.set(KP.tx, KP.ty, KP.tz);
+    const ketLands = flow(r.ketJet, r.flows[0], KP.pour > 0.05, dtc, from, to, 0.0056 * (0.45 + 0.55 * KP.pour), T0);
 
     // the pot, its lid, the jet into the cups and the last drops
     potPose(t);
@@ -3271,14 +3124,23 @@ function TeaSet() {
     r.lid.rotation.y = LP.yaw + LP.spin;
     r.lidTilt.rotation.z = -LP.tilt;
     const s = strength(t), pourS = PP.mode === "warm" ? 0 : PP.mode === "over" ? 0.1 : s;
-    const pj = r.potJet;
-    pj.visible = PP.pour > 0.02;
-    if (pj.visible) {
-      const len = Math.max(0.001, PP.tipY - PP.ty);
-      pj.position.set(PP.tx, PP.ty + len / 2, PP.tz);
-      pj.scale.set(0.0042 * PP.pour, len, 0.0042 * PP.pour);
-      liquor(pourS, pj.material.color);
+    from.set(PP.tx, PP.tipY, PP.tz - drift(PP.tipY - PP.ty));
+    to.set(PP.tx, PP.ty - 0.012, PP.tz); // down into the cup, not to its rim
+    const potLands = flow(r.potJet, r.flows[1], PP.pour > 0.05, dtc, from, to, 0.0043 * (0.45 + 0.55 * PP.pour), T0);
+    if (PP.pour > 0.05) {
+      liquor(pourS, r.potJet.material.attenuationColor);
+      r.potJet.material.attenuationDistance = lerp(0.3, 0.012, Math.min(1, pourS * 2));
     }
+    // drops where the streams land
+    [[ketLands && KP.pour > 0.3, KP, 0], [potLands && PP.pour > 0.3 && PP.cup >= 0, PP, -0.012]].forEach(([on, at, sunk], i) => {
+      const sp = r.sprays[i], u = sp.material.uniforms;
+      u.uOn.value += ((on ? 1 : 0) - u.uOn.value) * (1 - Math.exp(-dt / 0.08));
+      sp.visible = u.uOn.value > 0.03;
+      if (on) sp.position.set(at.tx, at.ty + sunk, at.tz);
+      u.uTime.value = T0;
+      u.uSize.value = size.height * viewport.dpr * 0.011;
+      liquor(i ? pourS : 0, u.uColour.value);
+    });
     const drop = r.drop;
     drop.visible = PP.drop > 0;
     if (drop.visible) {
@@ -3286,6 +3148,14 @@ function TeaSet() {
       drop.position.set(PP.tx, PP.tipY - f * f * (PP.tipY - PP.ty), PP.tz);
       liquor(s * 1.1, drop.material.color);
     }
+
+    // the water in the pot, seen while its lid is off: three fills, each poured away
+    const full = Math.max(ss(11.7, 13.2, t) * (1 - ss(14.9, 15.4, t)), ss(23.7, 24.6, t) * (1 - ss(28.3, 28.8, t)), ss(30.7, 32.6, t) * (1 - ss(38.6, 40, t)));
+    r.potWater.visible = full > 0.02;
+    r.potWater.position.y = lerp(0.032, 0.0475, full);
+    liquor(t > 22 ? 0.12 + 0.6 * strength(t) : 0, r.potWater.material.color);
+    stand(r.potWater, dt, T0, ketLands && KP.pour > 0.3 ? 1 : 0, (KP.tx - POT_AT[0]) / 0.0235, -(KP.tz - POT_AT[1]) / 0.0235);
+    r.wash.material.userData.u.uTime.value = T0;
 
     // the cups: rolled, filled, drunk
     for (let i = 0; i < 3; i++) {
@@ -3311,6 +3181,7 @@ function TeaSet() {
       liq.position.y = y;
       liq.scale.setScalar(cupR(y) - 0.0015);
       liquor(r.tint[i], liq.material.color);
+      stand(liq, dt, T0, PP.cup === i && potLands && PP.pour > 0.3 ? 1 : PP.cup === i && PP.drop > 0 ? 0.4 : 0);
     }
 
     // the tea paper: the leaves tipped onto it, warmed over the stove, slid into the pot
@@ -3334,30 +3205,30 @@ function TeaSet() {
     const drained = clamp(0.35 * ss(14.5, 20, t) + 0.65 * ss(27.5, 37, t), 0, 1);
     r.trayWater.position.y = 0.0045 + 0.0055 * drained;
     liquor(0.03 + 0.2 * ss(27.5, 30, t), r.trayWater.material.color);
+    stand(r.trayWater, dt, T0, PP.mode === "over" && potLands ? 0.6 : 0);
 
     // steam: off the kettle once it is near the boil, off the served cups while they are warm
     const ketSteam = ss(2.5, 5, t) * (1 - KP.pour) * (KP.tilt < 0.05 ? 1 : 0.3);
     // at the full boil the kettle's lid chatters
     r.ketLid.position.y = ketSteam > 0.8 && KP.y > STOVE_H - 0.01 ? Math.abs(Math.sin(T0 * 29)) * 0.0014 : 0;
-    for (let i = 0; i < 6; i++) {
-      const sp = r.steam[i], ph = (T0 * 0.35 + i / 3) % 1;
-      let a, x, y, z;
-      if (i < 3) {
+    // one wisp from the kettle, one from wherever boiling water is landing (or from the open pot), one from each cup
+    for (let i = 0; i < 5; i++) {
+      const sp = r.steam[i], u = sp.material.uniforms;
+      let a;
+      if (i === 0) {
         a = ketSteam;
-        x = KP.x + 0.01;
-        y = KP.y + 0.095;
-        z = KP.z;
+        sp.position.set(KP.x, KP.y + 0.088, KP.z);
+      } else if (i === 1) {
+        a = Math.max(ketLands ? 0.9 : 0, 0.55 * full * (LP.y > SAUCER_H + POT_H + 0.004 || Math.hypot(LP.x - POT_AT[0], LP.z - POT_AT[1]) > 0.02 ? 1 : 0));
+        sp.position.set(POT_AT[0], SAUCER_H + POT_H - 0.004, POT_AT[1]);
       } else {
-        const o = CP[i - 3];
-        a = ss(43.8, 45, t) * (1 - ss(49, 52, t)) * (r.levels[i - 3] > 0.1 ? 1 : 0);
-        x = o.x;
-        y = o.y + CUP_H;
-        z = o.z;
+        const o = CP[i - 2];
+        a = r.levels[i - 2] > 0.1 && o.tip < 0.1 ? 0.35 + 0.45 * ss(37.7, 40, t) : 0;
+        sp.position.set(o.x, o.y + CUP_H - 0.008, o.z);
       }
-      sp.visible = a > 0.01;
-      sp.position.set(x + Math.sin(ph * 5 + i) * 0.012, y + ph * 0.12, z + Math.cos(ph * 4 + i) * 0.008);
-      sp.scale.setScalar(0.02 + ph * 0.05);
-      sp.material.opacity = a * Math.sin(Math.PI * ph) * 0.32;
+      u.uOn.value += (a - u.uOn.value) * (1 - Math.exp(-dt / 0.5)); // steam gathers and clears slowly
+      u.uTime.value = T0;
+      sp.visible = u.uOn.value > 0.01;
     }
 
     // the step plaque, redrawn only when the step (or the steep's second) changes
@@ -3393,7 +3264,7 @@ function TeaSet() {
         <boxGeometry args={[0.6, 0.1, 0.5]} />
       </mesh>
 
-      <group position-y={TEA_H} scale={K}>
+      <group ref={set_} position-y={TEA_H} scale={K}>
         {/* the red clay stove (紅泥小火爐) on its tile: incised bands, the arched fire door toward the fan with the
             charcoal glowing through it, vent holes round the foot, three lugs on the rim for the kettle */}
         <group position={[STOVE_AT[0], 0, STOVE_AT[1]]}>
@@ -3422,6 +3293,8 @@ function TeaSet() {
               <circleGeometry args={[0.046, 24]} />
             </mesh>
             <instancedMesh ref={fillPits} args={[GEO.pit, M.ember, PITS.length]} frustumCulled={false} />
+            <mesh ref={set("flames")} {...fire.flames} frustumCulled={false} raycast={() => null} />
+            <points ref={set("sparks", undefined)} {...fire.sparks} position-y={0.15} frustumCulled={false} raycast={() => null} />
           </group>
           {/* the little door, leaning by the stove's foot */}
           <group position={[0.07, 0, 0.05]} rotation={[0, 0.8, 0]}>
@@ -3463,9 +3336,7 @@ function TeaSet() {
             <sphereGeometry args={[0.0095, 12, 10]} />
           </mesh>
         </group>
-        <mesh ref={set("ketJet")} material={M.water} visible={false}>
-          <cylinderGeometry args={[1, 1, 1, 8]} />
-        </mesh>
+        <mesh ref={set("ketJet")} geometry={wet.stream} material={wet.jets[0]} visible={false} frustumCulled={false} />
 
         {/* the pot's saucer and the cup tray: rolled rims, pierced plates over the basins the water drains into */}
         <mesh geometry={GEO.tray} material={M.porcelainIn} position={[POT_AT[0], 0, POT_AT[1]]} scale={[0.72, 0.75, 0.72]} />
@@ -3473,9 +3344,8 @@ function TeaSet() {
           <circleGeometry args={[0.0615, 40]} />
         </mesh>
         <mesh geometry={GEO.tray} material={M.porcelainIn} position={[TRAY_AT[0], 0, TRAY_AT[1]]} />
-        <mesh ref={set("trayWater")} position={[TRAY_AT[0], 0.006, TRAY_AT[1]]} rotation-x={-Math.PI / 2}>
-          <circleGeometry args={[0.078, 36]} />
-          <meshStandardMaterial color="#d8c48a" roughness={0.05} transparent opacity={0.85} />
+        <mesh ref={set("trayWater")} material={wet.tray} position={[TRAY_AT[0], 0.006, TRAY_AT[1]]} rotation-x={-Math.PI / 2} scale={0.078}>
+          <circleGeometry args={[1, 40]} />
         </mesh>
         <mesh material={mats.plate} position={[TRAY_AT[0], TRAY_H, TRAY_AT[1]]} rotation-x={-Math.PI / 2}>
           <circleGeometry args={[0.0855, 48]} />
@@ -3497,8 +3367,8 @@ function TeaSet() {
             <mesh material={M.blueWhite} position-y={0.026} rotation-x={Math.PI / 2}>
               <torusGeometry args={[0.0712, 0.0012, 4, 48]} />
             </mesh>
-            <mesh material={M.water} position-y={0.03} rotation-x={-Math.PI / 2}>
-              <circleGeometry args={[0.066, 28]} />
+            <mesh ref={set("wash")} userData={LIVE} material={M.water} position-y={0.036} rotation-x={-Math.PI / 2} scale={0.0715}>
+              <circleGeometry args={[1, 48]} />
             </mesh>
           </group>
         ))}
@@ -3524,6 +3394,9 @@ function TeaSet() {
             <mesh ref={set("potLeaves")} material={M.teaLeaf} position-y={0.044} rotation-x={-Math.PI / 2} visible={false}>
               <circleGeometry args={[0.023, 20]} />
             </mesh>
+            <mesh ref={set("potWater")} material={wet.pot} rotation-x={-Math.PI / 2} scale={0.0235} visible={false}>
+              <circleGeometry args={[1, 32]} />
+            </mesh>
           </group>
         </group>
         <group ref={set("lid")}>
@@ -3534,10 +3407,8 @@ function TeaSet() {
             </mesh>
           </group>
         </group>
-        <mesh ref={set("potJet")} visible={false}>
-          <cylinderGeometry args={[1, 1, 1, 8]} />
-          <meshStandardMaterial color="#e4ba5c" roughness={0.1} transparent opacity={0.85} depthWrite={false} />
-        </mesh>
+        <mesh ref={set("potJet")} geometry={wet.stream} material={wet.jets[1]} visible={false} frustumCulled={false} />
+        {wet.sprays.map((s, i) => <points key={i} ref={set("sprays", i)} {...s} visible={false} frustumCulled={false} raycast={() => null} />)}
         <mesh ref={set("drop")} visible={false}>
           <sphereGeometry args={[0.0035, 8, 6]} />
           <meshStandardMaterial color="#d99a3a" roughness={0.1} />
@@ -3552,9 +3423,8 @@ function TeaSet() {
                 <mesh material={M.blueWhite} position={[0, 0.019, 0.0252]}>
                   <circleGeometry args={[0.0026, 10]} />
                 </mesh>
-                <mesh ref={set("cups", i, 3)} rotation-x={-Math.PI / 2} visible={false}>
-                  <circleGeometry args={[1, 24]} />
-                  <meshStandardMaterial color="#e4ba5c" roughness={0.08} />
+                <mesh ref={set("cups", i, 3)} material={wet.cups[i]} rotation-x={-Math.PI / 2} visible={false}>
+                  <circleGeometry args={[1, 40]} />
                 </mesh>
               </group>
             </group>
@@ -3597,10 +3467,10 @@ function TeaSet() {
           </instancedMesh>
         </group>
         {/* steam */}
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <sprite key={i} ref={set("steam", i)} visible={false}>
-            <spriteMaterial map={steamTex} transparent depthWrite={false} opacity={0} />
-          </sprite>
+        {wet.steam.map((m, i) => (
+          <mesh key={i} ref={set("steam", i)} material={m} scale={i === 0 ? [0.1, 0.19, 1] : i === 1 ? [0.08, 0.15, 1] : [0.05, 0.1, 1]} visible={false} frustumCulled={false} raycast={() => null}>
+            <planeGeometry />
+          </mesh>
         ))}
         {/* the step plaque: a small table screen naming the step in hand */}
         <group position={[0.43, 0, -0.19]} rotation-y={-0.15}>

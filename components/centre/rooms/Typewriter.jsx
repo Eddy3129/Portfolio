@@ -15,8 +15,13 @@ import { DESK } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { COLS, layLetter } from "@/lib/centre/letter";
 import { SFX } from "@/lib/sfx";
-import { SNAPSHOT, wake } from "@/lib/centre/bake";
+import { LIVE, SNAPSHOT, wake } from "@/lib/centre/bake";
 import { signTexture } from "../exhibits/maquette";
+import RobotHands from "./RobotHands";
+import { fibres, flapGeometry, frontFace, frontGeometry, lining, POCKET, shapeFlap, shapeFront, shapeSheet, sheetGeometry } from "@/lib/centre/paper";
+import { postAt, SEAL, T, TRAY as POST_TRAY } from "@/lib/centre/post";
+import { stir } from "./DeskAir";
+import { worn } from "@/lib/centre/worn";
 
 // ---- the machine's measurements (metres, the typewriter's own frame: x right, y up, z toward the typist) ----
 const PITCH = 0.0037; // one character's carriage step
@@ -43,12 +48,12 @@ const carriageX = (col) => SHEET.w / 2 - ML / PXM - (col + 0.5) * PITCH;
 // ---- shared materials ----
 const S = (color, roughness = 0.6, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const M = {
-  enamel: S("#2f3f39", 0.28, { metalness: 0.2 }), // deep green-black enamel
-  enamelDark: S("#1c2420", 0.45),
-  chrome: S("#d2d4d6", 0.18, { metalness: 0.92 }),
-  steel: S("#7c8186", 0.32, { metalness: 0.8 }),
-  brass: S("#b8904f", 0.3, { metalness: 0.85 }),
-  rubber: S("#141312", 0.75),
+  enamel: worn(S("#2f3f39", 0.24, { metalness: 0.2 }), { print: 0.14, scratch: 0.18, grime: 0.1 }), // deep green-black enamel
+  enamelDark: worn(S("#1c2420", 0.42), { print: 0.08, scratch: 0.16 }),
+  chrome: worn(S("#d2d4d6", 0.16, { metalness: 0.95 }), { print: 0.12, scratch: 0.2, grime: 0.12, env: 0.55, glint: 0.6 }),
+  steel: worn(S("#7c8186", 0.3, { metalness: 0.85 }), { print: 0.1, scratch: 0.25, grime: 0.2, env: 0.5, glint: 0.6 }),
+  brass: worn(S("#b8904f", 0.26, { metalness: 0.9 }), { print: 0.15, grime: 0.25, env: 0.5, glint: 0.6 }),
+  rubber: worn(S("#141312", 0.72), { print: 0, scratch: 0.1, grain: 0.2 }),
   ebonite: S("#1d1b19", 0.35),
   ribbon: S("#191716", 0.7),
   ribbonRed: S("#8e2f2a", 0.7),
@@ -72,6 +77,8 @@ ROWS_K.forEach((row, r) => {
   KEYS.push({ ch: "⇧", x: -0.146, ...row(0), r: 0.0088 }, { ch: "⇧", x: 0.146, ...row(0), r: 0.0088 });
   KEYS.push({ ch: "LOCK", x: -0.14, ...row(1), r: 0.0082 }, { ch: "←", x: 0.153, ...row(3), r: 0.0082 });
 }
+// every key a finger can strike, the space bar last
+const STRUCK = [...KEYS, { ch: " ", x: 0, y: bedY(0.174) + 0.015, z: 0.174 }];
 const KEY_OF = Object.fromEntries(KEYS.map((k, i) => [k.ch, i]));
 const keyFor = (ch) => KEY_OF[ch.toUpperCase()] ?? KEY_OF[{ ":": ";", "?": "/", "!": "1", "@": "2", "'": "8", '"': "2", "(": "9", ")": "0", _: "-", "<": ",", ">": "." }[ch]] ?? -1;
 const barFor = (ch) => (ch.toUpperCase().charCodeAt(0) * 7) % BARS;
@@ -232,22 +239,8 @@ function sideGeometry() {
   [[0.172, 0.012], [0.172, 0.036], [0.035, 0.106], [-0.02, 0.13], [-0.132, 0.13], [-0.15, 0.1], [-0.15, 0.012]].forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y)));
   return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 });
 }
-// the envelope's flap: a triangle on its hinge, lying flat and pointing away when open
-function flapGeometry() {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute([-0.113, 0, 0, 0.113, 0, 0, 0, 0, -0.066], 3));
-  g.computeVertexNormals();
-  return g;
-}
 
-// the posting timeline (seconds): roll out, lift to the desk, fold, envelope; hold until sent; seal, drop
-const T = { roll: 0.8, lift: 1.4, fold1: 1.8, fold2: 2.2, env: 2.6, seal: 3.3, drop: 4.2 };
-const FOLD_AT = new THREE.Vector3(0.4, 0.004, 0.2);
-const TRAY = new THREE.Vector3(0.66, 0, -0.1);
-const SEAL_REST = new THREE.Vector3(0.6, 0, 0.32);
-const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const span = (t, a, b) => ease((t - a) / (b - a));
-const V = new THREE.Vector3(), V2 = new THREE.Vector3();
+const TRAY = new THREE.Vector3(POST_TRAY[0], 0, POST_TRAY[2]), SEAL_REST = new THREE.Vector3(...SEAL);
 
 function Machine({ keysRef, barsRef, carriageRef, paperRef, leverRef, spoolsRef, vibratorRef, tex }) {
   const keyTops = useMemo(() => KEYS.map((k, i) => keyTopGeometry(i, k.r)), []);
@@ -390,45 +383,31 @@ function Machine({ keysRef, barsRef, carriageRef, paperRef, leverRef, spoolsRef,
   );
 }
 
-// The posting desk-top: the sheet as three panels that fold, the envelope with its flap, the wax seal, the tray.
-function Post({ letterRef, foldsRef, envelopeRef, flapRef, waxRef, sealToolRef, tex }) {
-  const flapGeo = useMemo(() => flapGeometry(), []);
-  const panels = useMemo(
-    () =>
-      [1 / 3, 1 / 6, 0].map((o) => {
-        const t = tex.paper.clone();
-        t.repeat.set(1, 1 / 6);
-        t.offset.set(0, o);
-        return new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 });
-      }),
-    [tex.paper]
-  );
+// The posting desk-top: the sheet once it is out of the machine, the envelope (a lined pocket and its flap), the wax
+// seal, the tray. The paper's shapes are set every frame of the posting (lib/centre/paper.js)
+function Post({ things, sealToolRef, tex }) {
+  const { shapes, mats } = useMemo(() => {
+    const typed = tex.paper.clone(), fibre = fibres(), fine = { roughness: 0.94, bumpMap: fibre, bumpScale: 0.6 };
+    typed.repeat.set(1, 0.5);
+    typed.offset.set(0, 0);
+    const face = (o) => new THREE.MeshStandardMaterial({ ...fine, ...o }), inside = lining();
+    const shapes = { sheet: sheetGeometry(), front: frontGeometry(), flap: flapGeometry() }, still = { lip: 0, fill: 0, flap: 0 };
+    shapeFront(shapes.front, still);
+    shapeFlap(shapes.flap, still);
+    return { shapes, mats: { typed: face({ map: typed }), plain: face({ color: "#f3eee3", side: THREE.BackSide }), front: face({ map: frontFace() }), under: face({ color: "#c9b896", side: THREE.BackSide }), lined: face({ map: inside }), outer: face({ color: "#e6d6b8", side: THREE.BackSide }) } };
+  }, [tex.paper]);
+  useEffect(() => { Object.assign(things.current, shapes, { typed: mats.typed.map }); }, [things, shapes, mats]);
+  const set = (k) => (el) => { things.current[k + "Ref"] = el; };
   const labelMat = useMemo(() => new THREE.MeshStandardMaterial({ map: tex.tray, roughness: 0.4, metalness: 0.4 }), [tex.tray]);
-  const h3 = SHEET.h / 3;
-  // a panel: the typed face, and plain paper on the back
-  const panel = (i, z) => (
-    <group position-z={z}>
-      <mesh ref={(el) => el && (foldsRef.current[3 + i] = el)} material={panels[i]}><planeGeometry args={[SHEET.w, h3]} /></mesh>
-      <mesh material={M.paper} rotation-y={Math.PI} position-z={-0.0003}><planeGeometry args={[SHEET.w, h3]} /></mesh>
-    </group>
-  );
+  const both = (g, up, down) => [up, down].map((m, k) => <mesh key={k} geometry={g} material={m} castShadow receiveShadow />);
   return (
     <group>
-      <group ref={letterRef} visible={false}>
-        {panel(1, 0)}
-        <group ref={(el) => el && (foldsRef.current[0] = el)} position-y={h3 / 2}>
-          <group position-y={h3 / 2}>{panel(0, -0.0016)}</group>
-        </group>
-        <group ref={(el) => el && (foldsRef.current[1] = el)} position-y={-h3 / 2}>
-          <group position-y={-h3 / 2}>{panel(2, -0.0008)}</group>
-        </group>
-      </group>
-      <group ref={envelopeRef} visible={false}>
-        <Box s={[0.226, 0.0024, 0.112]} m={M.envelope} />
-        <group ref={flapRef} position={[0, 0.0014, -0.056]}>
-          <mesh geometry={flapGeo} material={M.envelope} />
-        </group>
-        <mesh ref={waxRef} material={M.wax} position={[0, 0.0032, 0.004]} scale={0}><cylinderGeometry args={[0.012, 0.013, 0.003, 20]} /></mesh>
+      <group ref={set("letter")} userData={LIVE} visible={false}>{both(shapes.sheet, mats.typed, mats.plain)}</group>
+      <group ref={set("envelope")} userData={LIVE} visible={false}>
+        <mesh material={mats.lined} position-y={0.0003} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[POCKET.w, POCKET.d]} /></mesh>
+        {both(shapes.front, mats.front, mats.under)}
+        {both(shapes.flap, mats.lined, mats.outer)}
+        <mesh ref={set("wax")} material={M.wax} position={[0, 0.0082, 0.004]} scale={0}><cylinderGeometry args={[0.012, 0.013, 0.003, 20]} /></mesh>
       </group>
       {/* the brass wax seal on its turned handle, and a stick of sealing wax */}
       <group ref={sealToolRef} position={SEAL_REST.toArray()}>
@@ -436,7 +415,7 @@ function Post({ letterRef, foldsRef, envelopeRef, flapRef, waxRef, sealToolRef, 
         <mesh material={M.wood} position-y={0.045}><cylinderGeometry args={[0.006, 0.009, 0.064, 14]} /></mesh>
         <mesh material={M.wood} position-y={0.082}><sphereGeometry args={[0.011, 14, 10]} /></mesh>
       </group>
-      <mesh material={M.wax} position={[0.53, 0.006, 0.36]} rotation={[0, 0.5, Math.PI / 2]}><cylinderGeometry args={[0.006, 0.006, 0.09, 6]} /></mesh>
+      <mesh material={M.wax} position={[0.66, 0.006, 0.36]} rotation={[0, 0.5, Math.PI / 2]}><cylinderGeometry args={[0.006, 0.006, 0.09, 6]} /></mesh>
       {/* the post tray: an oak tray with a brass plate, two letters already waiting */}
       <group position={TRAY.toArray()}>
         <Box s={[0.26, 0.008, 0.34]} m={M.oak} position-y={0.004} />
@@ -465,18 +444,24 @@ export default function Typewriter({ active, reduced }) {
     }),
     []
   );
-  const keysRef = useRef([]), barsRef = useRef([]), spoolsRef = useRef([]), foldsRef = useRef([]);
+  const keysRef = useRef([]), barsRef = useRef([]), spoolsRef = useRef([]), things = useRef({});
   const machine = useRef();
   const carriageRef = useRef(), paperRef = useRef(), leverRef = useRef(), vibratorRef = useRef();
-  const letterRef = useRef(), envelopeRef = useRef(), flapRef = useRef(), waxRef = useRef(), sealToolRef = useRef();
+  const sealToolRef = useRef();
 
   // the machine's moving state, all of it derived from the letter as it changes
-  const s = useRef({ letter: undefined, lay: null, field: "message", col: 0, feed: 0, strike: new Float32Array(BARS + 1), dip: new Float32Array(KEYS.length + 1), ret: 0, post: 0, mode: "lobby", spool: 0 });
+  const s = useRef({ letter: undefined, lay: null, field: "message", col: 0, feed: 0, strike: new Float32Array(BARS + 1), ret: 0, post: 0, mode: "lobby", spool: 0 });
+  const dip = useRef(new Float32Array(KEYS.length + 1)), presses = useRef([]), task = useRef(null);
   // the canvas's fonts load after the first paint: draw the sheet again once they are in
   useEffect(() => {
     document.fonts?.ready.then(() => (s.current.letter = undefined));
   }, []);
 
+  const press = (k) => {
+    dip.current[k] = 1;
+    presses.current.push(k);
+    stir.at = performance.now() / 1000;
+  };
   useFrame((_, dtRaw) => {
     const st = s.current, c = getCentre(), dt = Math.min(dtRaw, 0.05);
     // three hundred moving parts, wanted only by whoever is typing on them
@@ -508,11 +493,13 @@ export default function Typewriter({ active, reduced }) {
             SFX.play("type");
           } else SFX.play("space");
           const k = ch === " " ? KEYS.length : keyFor(ch);
-          if (k >= 0) st.dip[k] = 1;
+          if (k >= 0) press(k);
+          // a capital: the other hand's little finger holds the shift
+          if (ch !== ch.toLowerCase() && k < 40) press(k % 10 < 5 ? 41 : 40);
           if (col >= COLS - 5 && prev.caret.col < COLS - 5 && line === prev.caret.line) SFX.play("ding");
           st.spool += 0.25;
         } else if (now.length < before.length) {
-          st.dip[KEY_OF["←"]] = 1;
+          press(KEY_OF["←"]);
           SFX.play("space");
         }
       }
@@ -528,60 +515,46 @@ export default function Typewriter({ active, reduced }) {
 
     // posting: a clock that runs through the fold and holds at the envelope until the letter is sent
     if (posting) {
-      const end = c.desk === "posted" ? T.drop : T.env;
+      const end = c.desk === "posted" ? T.end : T.shut;
       const was = st.post;
       // ponytail: the fold runs on wall time (a slow frame doesn't stretch it), capped so a stalled tab doesn't skip it
       st.post = reduced ? end : Math.min(end, st.post + Math.min(dtRaw, 0.25));
       if (!reduced) {
-        if (was < 0.01 && st.post >= 0.01) SFX.play("page");
-        if (was < T.fold2 - 0.3 && st.post >= T.fold2 - 0.3) SFX.play("page");
-        if (was < T.env + 0.4 && st.post >= T.env + 0.4) SFX.play("thunk");
-        if (was < T.drop - 0.2 && st.post >= T.drop - 0.2) SFX.play("page");
+        for (const [when, what] of [[0.35, "reel"], [T.roll + 0.3, "page"], [T.down + 0.3, "page"], [T.up + 0.3, "page"], [T.over + 0.4, "page"], [T.over + 0.8, "page"], [T.over + 1.5, "page"], [T.in + 0.3, "page"], [T.shut + 1.15, "thunk"], [T.sealed + 0.35, "page"], [T.end - 0.35, "thunk"]]) if (was < when && st.post >= when) SFX.play(what);
       }
       if (st.mode !== "posting" && st.mode !== "posted") {
-        // the letter is final: the fold's panels show it from here on
+        // the letter is final: the loose sheet shows it from here on
         drawSheet(paper.material.map.image.getContext("2d"), layLetter({ ...c.letter, field: undefined })); // the pencil marks rubbed out
         paper.material.map.needsUpdate = true;
-        foldsRef.current.slice(3).forEach((m) => (m.material.map.needsUpdate = true));
+        things.current.typed.needsUpdate = true;
       }
     } else st.post = 0;
     st.mode = c.desk;
     const t = st.post;
 
     carriage.position.x = carriageX(st.col);
+    // what the hands do with the letter, and everything that moves with them (lib/centre/post.js)
+    const at = postAt(t, { x: carriage.position.x, print: [PRINT.y, PRINT.z], lean: LEAN });
+    task.current = posting && t < T.end && !reduced ? at.hands : null;
     // the paper's window: its bottom edge is the platen, the typed line just above it; rolling out feeds to the end
-    const roll = span(t, 0.01, T.roll);
-    const bottom = THREE.MathUtils.lerp(baseline(st.feed) + 9, SH + 2, roll);
+    const bottom = THREE.MathUtils.lerp(baseline(st.feed) + 9, SH + 2, at.roll);
     paper.material.map.offset.y = 1 - (bottom + SH) / (2 * SH);
-    paper.visible = t < T.roll;
-
-    // the letter: from the platen, lifted onto the desk, folded in three
-    const letter = letterRef.current, env = envelopeRef.current;
-    letter.visible = t >= T.roll && t < T.env - 0.25;
-    if (letter.visible) {
-      const u = span(t, T.roll, T.lift);
-      V.set(carriage.position.x, PRINT.y + Math.cos(LEAN) * (SHEET.h / 2), PRINT.z - Math.sin(LEAN) * (SHEET.h / 2));
-      letter.position.lerpVectors(V, FOLD_AT, u);
-      letter.position.y += Math.sin(u * Math.PI) * 0.08;
-      letter.rotation.x = THREE.MathUtils.lerp(-LEAN, -Math.PI / 2, u);
-      foldsRef.current[1].rotation.x = -Math.PI * span(t, T.lift, T.fold1);
-      foldsRef.current[0].rotation.x = Math.PI * span(t, T.fold1, T.fold2);
+    paper.visible = at.paper;
+    const { letterRef: letter, envelopeRef: env, waxRef: wax, sheet, front, flap } = things.current;
+    letter.visible = posting && at.letter.show;
+    letter.position.set(...at.letter.at);
+    letter.rotation.x = at.letter.tilt;
+    if (letter.visible) shapeSheet(sheet, at.letter.shape, SHEET.w, t < T.down ? 0.006 * Math.sin(Math.PI * Math.min(1, t / T.down)) : 0);
+    env.visible = c.desk !== "lobby"; // one lies ready
+    env.position.set(...at.env.at);
+    env.rotation.y = at.env.turn;
+    if (posting || st.shaped) {
+      shapeFront(front, at.env);
+      shapeFlap(flap, at.env);
+      st.shaped = posting; // and once more after, to lie flat again
     }
-    // the envelope closes over it, is sealed, and slides into the post tray
-    env.visible = t >= T.fold2;
-    if (env.visible) {
-      flapRef.current.rotation.x = Math.PI * span(t, T.fold2 + 0.1, T.env);
-      const press = span(t, T.env, T.env + 0.4) - span(t, T.env + 0.45, T.seal);
-      waxRef.current.scale.setScalar(t >= T.env + 0.4 ? 1 : 0);
-      const tool = sealToolRef.current;
-      V2.copy(FOLD_AT).setY(0.024 - 0.02 * span(t, T.env + 0.25, T.env + 0.4));
-      tool.position.lerpVectors(SEAL_REST, V2, press);
-      tool.position.y += Math.sin(press * Math.PI) * 0.06;
-      const d = span(t, T.seal, T.drop);
-      env.position.lerpVectors(FOLD_AT, TRAY, d);
-      env.position.y = FOLD_AT.y + Math.sin(d * Math.PI) * 0.09 + (TRAY.y + 0.016 - FOLD_AT.y) * d;
-      env.rotation.y = 0.12 * d;
-    }
+    wax.scale.setScalar(at.wax ? 1 : 0);
+    sealToolRef.current.position.set(...at.tool);
 
     // typebars strike and fall back; keys dip and spring up; the vibrator lifts the ribbon to each strike
     let lift = 0;
@@ -594,11 +567,12 @@ export default function Typewriter({ active, reduced }) {
     }
     vibratorRef.current.position.y = PRINT.y - 0.019 + lift * 0.018; // at rest below the line, so the last letters can be read
     for (let i = 0; i <= KEYS.length; i++) {
-      if (!st.dip[i]) continue;
-      st.dip[i] = Math.max(0, st.dip[i] - dt / 0.14);
+      const down = dip.current;
+      if (!down[i]) continue;
+      down[i] = Math.max(0, down[i] - dt / 0.14);
       const k = keysRef.current[i];
       const base = i < KEYS.length ? KEYS[i].y : bedY(0.174) + 0.012;
-      k.position.y = base - (reduced ? 0 : Math.sin(st.dip[i] * Math.PI) * 0.006);
+      k.position.y = base - (reduced ? 0 : Math.sin(down[i] * Math.PI) * 0.006);
     }
     // the return lever throws and springs back; the spools take up a little ribbon per letter
     st.ret = Math.max(0, st.ret - dt / 0.35);
@@ -619,10 +593,11 @@ export default function Typewriter({ active, reduced }) {
       <group ref={machine} userData={SNAPSHOT}>
         <Machine keysRef={keysRef} barsRef={barsRef} carriageRef={carriageRef} paperRef={paperRef} leverRef={leverRef} spoolsRef={spoolsRef} vibratorRef={vibratorRef} tex={tex} />
       </group>
+      <RobotHands keys={STRUCK} presses={presses} dip={dip} task={task} reduced={reduced} />
       {/* seated, a click on the machine puts you back in the letter. (Standing, it does nothing: a click there is
           someone taking the mouse to look round. Sitting is the chair, or the prompt.) */}
       <mesh position={[0, 0.16, 0]} material={UNSEEN} onClick={refocus}><boxGeometry args={[0.44, 0.34, 0.36]} /></mesh>
-      <Post letterRef={letterRef} foldsRef={foldsRef} envelopeRef={envelopeRef} flapRef={flapRef} waxRef={waxRef} sealToolRef={sealToolRef} tex={tex} />
+      <Post things={things} sealToolRef={sealToolRef} tex={tex} />
     </group>
   );
 }

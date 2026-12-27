@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
-import { EffectComposer, Bloom, Vignette, Noise } from "@react-three/postprocessing";
+import { EffectComposer, Bloom, N8AO, SMAA, Vignette, Noise } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { pace, speed, bob, landed, wayTo, CADENCE } from "@/lib/centre/gait";
@@ -20,9 +20,12 @@ import Enclosure from "./rooms/Enclosure";
 import Furnish from "./rooms/Furnish";
 import { readGround } from "@/lib/centre/ground";
 import { bakeScene, isAway } from "@/lib/centre/bake";
+import { castOnce } from "@/lib/centre/lit";
+import { AIR, openRoom } from "@/lib/centre/worn";
 import { BEHIND, chairAt, CUES, LENGTH, pose, SEATED } from "@/lib/centre/sit";
 import { atLarge, EYE, feet, FOV, useOnFoot } from "@/lib/centre/useOnFoot";
 import { shortName } from "./exhibits";
+import { hang } from "@/lib/centre/briefs";
 
 RectAreaLightUniformsLib.init();
 
@@ -93,6 +96,7 @@ function CameraRig({ pathname, reduced, ground }) {
   const inspect = useCentre((s) => s.inspect);
   const studio = useCentre((s) => s.studio);
   const desk = useCentre((s) => s.desk);
+  useEffect(() => openRoom(get().gl, get().scene), [get]);
   const lastRoom = useRef(null);
   const lastStudio = useRef(studio);
   const lastDesk = useRef(desk);
@@ -390,6 +394,14 @@ function CameraRig({ pathname, reduced, ground }) {
       const y = yawOf(dir) + h.yaw, p = pitchOf(dir) + h.pitch;
       camera.lookAt(camera.position.x - Math.sin(y) * Math.cos(p), camera.position.y + Math.sin(p), camera.position.z - Math.cos(y) * Math.cos(p));
     }
+    // seen from above, nothing is near: a farther near plane keeps surfaces a hair apart from flickering through each other
+    const near = camera.position.y > 12 ? 4 : 0.1;
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+    const air = AIR[getCentre().here ?? "lobby"], sc = state.scene;
+    sc.environmentIntensity += (air - sc.environmentIntensity) * (1 - Math.exp(-dt / 0.4));
     const walking = large && !flight.current;
     if (getCentre().onFoot !== walking) setCentre({ onFoot: walking, ...(!walking && { aim: null }) });
     SFX.place(getCentre().here, camera.position, dt);
@@ -484,6 +496,7 @@ function SettleIn({ ground }) {
       if (!ground.current) {
         ground.current = readGround(gl, scene);
         bakeScene(scene);
+        castOnce(scene);
         if (process.env.NODE_ENV === "development") Object.assign(window, { __ground: ground.current, __feet: feet, __scene: scene, __gl: gl });
       }
       offscreen(() => gl.compileAsync(scene, cam)).then(() => idle(next));
@@ -494,6 +507,42 @@ function SettleIn({ ground }) {
       rt.dispose();
     };
   }, [get, ground]);
+  return null;
+}
+
+// The building goes up a part at a time, with the page free to answer between parts; then its shaders are compiled off
+// the main thread, and only then is anything drawn. (Drawing half a building would be worse than waiting: every room
+// that arrives brings lamps, and a new lamp makes three.js recompile every material.)
+function Raise({ done, onNext, onReady }) {
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    if (!done) {
+      const id = setTimeout(onNext, 16);
+      return () => clearTimeout(id);
+    }
+    let gone = false, late = 0;
+    const { gl, scene, camera } = get(), ready = () => !gone && onReady();
+    const compile = () => {
+      // compiled for the target the effects draw into, or they would be compiled again for it
+      const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType });
+      gl.setRenderTarget(rt);
+      const compiled = gl.compileAsync(scene, camera);
+      gl.setRenderTarget(null);
+      late = setTimeout(ready, 4000); // a driver that never reports back
+      compiled.catch(() => {}).then(() => { clearTimeout(late); rt.dispose(); ready(); });
+    };
+    // the painted pictures first, a few at a time: left to the first frame, they would all go up in it and hold it
+    const pictures = new Set();
+    scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isCanvasTexture) pictures.add(v); });
+    const queue = [...pictures], send = () => {
+      if (gone) return;
+      for (const from = performance.now(); queue.length && performance.now() - from < 10;) gl.initTexture(queue.pop());
+      if (queue.length) setTimeout(send, 0);
+      else compile();
+    };
+    send();
+    return () => { gone = true; clearTimeout(late); };
+  }, [done, get, onNext, onReady]);
   return null;
 }
 
@@ -508,11 +557,16 @@ function Lights() {
   );
 }
 
+// glass and light cones would otherwise be drawn a second time every frame, only to be left out of the occlusion
+const settleAO = (pass) => {
+  if (pass) pass.configuration.transparencyAware = false;
+};
+
 const PIXELS = 2.7e6; // the most a frame is drawn at
 
 export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   // the collection, hung in the order the work was made
-  const collection = useMemo(() => [...projects].sort((a, b) => new Date(a.date) - new Date(b.date)), [projects]);
+  const collection = useMemo(() => hang(projects), [projects]);
   useEffect(() => setCentre({ names: collection.map((p) => shortName(p.title)) }), [collection]);
   const wrap = useRef(null), ground = useRef(null);
 
@@ -538,10 +592,15 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   // drawn a little under its own resolution (the page over it stays sharp), and a machine still falling behind eases
   // down from there. It starts watching once the building has loaded, so the load itself doesn't count against it
   const [quality, setQuality] = useState(1), [watching, setWatching] = useState(false);
+  // how many of the parts are up, the room the visitor came for first; `live` once it can all be drawn
+  const [order] = useState(() => ["shell", ROOM_OF_ROUTE[pathname] ?? "museum", "enclosure", "furnish", "museum", "desk", "studio", "cinema"].filter((k, i, a) => a.indexOf(k) === i));
+  const [built, setBuilt] = useState(1), [live, setLive] = useState(false);
+  const next = useCallback(() => setBuilt((n) => n + 1), []), ready = useCallback(() => setLive(true), []);
   useEffect(() => {
+    if (!live) return;
     const id = setTimeout(() => setWatching(true), 5000);
     return () => clearTimeout(id);
-  }, []);
+  }, [live]);
   const [area, setArea] = useState(() => (typeof window === "undefined" ? 1 : innerWidth * innerHeight));
   useEffect(() => {
     const set = () => setArea(innerWidth * innerHeight);
@@ -551,9 +610,24 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   const best = Math.min(1.5, typeof window !== "undefined" ? window.devicePixelRatio : 1, Math.sqrt(PIXELS / area));
   const dpr = Math.round(best * (0.68 + 0.32 * quality) * 100) / 100;
 
+  const room = ROOM_OF_ROUTE[pathname];
+  const close = useCentre((s) => s.desk !== "lobby" && s.arrived); // at the typewriter, things meet on a smaller scale
+  const parts = {
+    shell: <Shell pathname={pathname} />,
+    enclosure: <Enclosure pathname={pathname} />,
+    furnish: <Furnish />,
+    cinema: <Cinema active={room === "cinema"} />,
+    museum: <Museum active={room === "museum"} inside={pathname !== "/"} projects={collection} />,
+    studio: <Studio />,
+    desk: <Desk active={room === "desk"} reduced={reduced} />,
+  };
+
   return (
-    <div ref={wrap} className="centre-canvas" aria-hidden="true">
+    <div ref={wrap} className="centre-canvas" data-live={live || undefined} aria-hidden="true">
       <Canvas
+        shadows="percentage"
+        onCreated={({ gl }) => { gl.transmissionResolutionScale = 0.5; }} // what a stream of tea refracts needn't be sharp
+        frameloop={live ? "always" : "never"}
         dpr={dpr}
         camera={{ position: [30, 34, 26], fov: 36, near: 0.1, far: 300 }}
         gl={{ antialias: false, powerPreference: "high-performance" }}
@@ -568,20 +642,19 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
             <Lightformer form="rect" intensity={1.2} position={[0, 8, 6]} scale={[20, 4, 1]} color="#ffe2b8" />
             <Lightformer form="rect" intensity={0.6} position={[-10, 4, -6]} rotation-y={Math.PI / 2} scale={[10, 6, 1]} color="#8aa0b8" />
           </Environment>
-          <Shell pathname={pathname} />
-          <Enclosure pathname={pathname} />
-          <Furnish />
-          <Cinema active={ROOM_OF_ROUTE[pathname] === "cinema"} />
-          <Museum active={ROOM_OF_ROUTE[pathname] === "museum"} inside={pathname !== "/"} projects={collection} />
-          <Studio />
-          <Desk active={ROOM_OF_ROUTE[pathname] === "desk"} reduced={reduced} />
+          {order.slice(0, built).map((k) => <Fragment key={k}>{parts[k]}</Fragment>)}
+          {!live && <Raise key={built} done={built >= order.length} onNext={next} onReady={ready} />}
           <CameraRig pathname={pathname} reduced={reduced} ground={ground} />
-          <SettleIn ground={ground} />
-          {watching && <PerformanceMonitor factor={1} step={0.5} flipflops={3} onChange={({ factor }) => setQuality(factor)} onFallback={() => setQuality(0.5)} />}
-          {fx && <EffectComposer multisampling={2}>
+          {live && <SettleIn ground={ground} />}
+          {watching && <PerformanceMonitor factor={1} step={0.5} onDecline={({ factor }) => setQuality((q) => Math.min(q, factor))} />}
+          {fx && <EffectComposer multisampling={0}>
+            {/* the dark where things meet: under furniture, in corners. SMAA smooths the edges, as MSAA can't run with it.
+                Not in the cinema, where the lit screen is all there is to see */}
+            <N8AO ref={settleAO} enabled={room !== "cinema"} halfRes quality="medium" aoRadius={close ? 0.07 : 0.55} distanceFalloff={0.6} intensity={2.6} />
             <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />
             <Noise opacity={0.035} premultiply />
-            <Vignette offset={0.25} darkness={0.75} />
+            <Vignette offset={0.25} darkness={0.6} />
+            <SMAA />
           </EffectComposer>}
         </Suspense>
       </Canvas>

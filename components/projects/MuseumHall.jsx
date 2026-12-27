@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import Action from "@/components/ui/Action";
 import { entityOf, shortName } from "@/components/centre/exhibits";
+import { briefOf, hang } from "@/lib/centre/briefs";
 
 const no = (i) => `No. ${String(i + 1).padStart(2, "0")}`;
 const year = (d) => (d ? new Date(d).getFullYear() : "");
@@ -15,7 +16,7 @@ const sized = (url, w) => url.replace(/\/([^/]+)$/, `/resize=width:${w}/$1`);
 // This page adds only what a visitor needs to move around (step back, the neighbouring works, the links)
 // and a plain list of the collection for screen readers and search.
 export default function MuseumHall({ projects = [] }) {
-  const items = useMemo(() => [...projects].sort((a, b) => new Date(a.date) - new Date(b.date)), [projects]);
+  const items = useMemo(() => hang(projects), [projects]);
   const at = useCentre((s) => s.exhibit);
   const arrived = useCentre((s) => s.arrived);
   const inspect = useCentre((s) => s.inspect);
@@ -24,14 +25,24 @@ export default function MuseumHall({ projects = [] }) {
   const setDetails = (v) => setCentre({ details: typeof v === "function" ? v(getCentre().details) : v });
   const [shown, setShown] = useState(-1); // the photo open in the lightbox, -1 for none
   const photos = here?.photo ?? [];
+  const brief = briefOf(here?.title);
 
   const go = (i) => { SFX.play("tick"); setCentre({ exhibit: i, hoverExhibit: -1, inspect: false, ...(i < 0 ? { details: false } : {}) }); setShown(-1); };
   const toggleInspect = () => { SFX.play("tick"); setCentre({ inspect: !getCentre().inspect }); };
-  // enter at the hall's doorway, and leave it that way
+  // enter at the hall's doorway, or at the work the link names (?work=finintel), and leave it as it was
   useEffect(() => {
-    setCentre({ exhibit: -1, hoverExhibit: -1 });
+    const slug = new URLSearchParams(location.search).get("work");
+    setCentre({ exhibit: slug ? items.findIndex((p) => briefOf(p.title)?.slug === slug) : -1, hoverExhibit: -1 });
     return () => setCentre({ exhibit: -1, hoverExhibit: -1, inspect: false, details: false });
-  }, []);
+  }, [items]);
+  // the address follows the visitor from work to work, so any of them can be shared
+  const visited = useRef(false);
+  useEffect(() => {
+    if (at >= 0) visited.current = true;
+    if (!visited.current) return;
+    const slug = briefOf(items[at]?.title)?.slug;
+    history.replaceState(null, "", slug ? `/projects?work=${slug}` : "/projects");
+  }, [at, items]);
   useEffect(() => { if (arrived && at >= 0) SFX.play("chime"); }, [arrived, at]);
   useEffect(() => {
     const key = (e) => {
@@ -75,11 +86,11 @@ export default function MuseumHall({ projects = [] }) {
 
       {here && (
         <nav className="hall-bar" aria-label={`${no(at)}: ${here.title}`}>
-          <Action cap="Esc" onAct={() => go(-1)}>Step back</Action>
+          <Action cap="Esc" data-touch="✕" aria-label="Step back" onAct={() => go(-1)}>Step back</Action>
           <span className="hall-sep" aria-hidden="true" />
           <Action cap="←" onAct={() => go((at - 1 + items.length) % items.length)} aria-label="Previous work" />
           <span className="hall-now">
-            <b>{no(at)}</b> {here.title.split(/[:\-–(]/)[0].trim()} <i>{year(here.date)}</i>
+            <b>{no(at)}</b> {shortName(here.title)} <i>{year(here.date)}</i>
           </span>
           <Action cap="→" onAct={() => go((at + 1) % items.length)} aria-label="Next work" />
           {(here.demo || here.github) && <span className="hall-sep" aria-hidden="true" />}
@@ -87,9 +98,19 @@ export default function MuseumHall({ projects = [] }) {
           {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
           {/* the board in the hall opens the details; this button is the same door for keyboards and screen readers */}
           <button className="sr-only" aria-expanded={details} aria-controls="hall-label" onClick={() => setDetails((d) => !d)}>Details and photos</button>
-          <Action cap="I" onAct={toggleInspect} aria-pressed={inspect}>{inspect ? "Stop inspecting" : "Inspect"}</Action>
-          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit, scroll to zoom" : "Click the board for details"}</span>
+          <Action cap="I" data-touch="⌕" aria-label={inspect ? "Stop inspecting" : "Inspect"} onAct={toggleInspect} aria-pressed={inspect}>{inspect ? "Stop inspecting" : "Inspect"}</Action>
+          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit, scroll to zoom" : "Click the text for details"}</span>
         </nav>
+      )}
+
+      {/* a phone has no room for the board beside the work: its words are printed under it */}
+      {here && brief && !inspect && !details && (
+        <div className="hall-brief">
+          <p>{brief.problem}</p>
+          <p>{brief.built}</p>
+          {brief.result && <p className="hall-brief-result">{brief.result}</p>}
+          <button onClick={() => setDetails(true)}>Details{photos.length ? ` and ${photos.length} photos` : ""} <span aria-hidden="true">→</span></button>
+        </div>
       )}
 
       {/* the work's wall label, set like a museum's: a tombstone block of facts, the interpretation, the plates */}

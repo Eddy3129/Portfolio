@@ -13,7 +13,11 @@ import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { chairAt } from "@/lib/centre/sit";
 import { BAKE, LIVE } from "@/lib/centre/bake";
+import { CASTS, lit, picture } from "@/lib/centre/lit";
 import Typewriter from "./Typewriter";
+import DeskAir from "./DeskAir";
+import { drawMirror, mirrored } from "@/lib/centre/mirror";
+import { worn } from "@/lib/centre/worn";
 
 const R = ROOMS.desk;
 const WX = R.x0 + 0.175, WZ = R.z0 + 0.175, FZ = R.z1 - 0.175, RX = R.x1 - 0.175; // inner wall faces
@@ -67,24 +71,6 @@ function paint(w, h, draw, repeat) {
 }
 const display = () => getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "Georgia, serif";
 
-// terrazzo: a warm grey ground thick with marble chips, and brass divider strips in a large grid
-function terrazzo() {
-  return paint(512, 512, (g, w, h) => {
-    g.fillStyle = "#b9b0a2";
-    g.fillRect(0, 0, w, h);
-    const chips = ["#e8e2d6", "#8c8378", "#d6c3a5", "#6f665d", "#c9a68a", "#f3efe7"];
-    for (let i = 0; i < 2600; i++) {
-      g.fillStyle = chips[Math.floor(rand(i) * chips.length)];
-      const s = 1 + rand(i + 1) * 5;
-      g.beginPath();
-      g.ellipse(rand(i + 2) * w, rand(i + 3) * h, s, s * (0.5 + rand(i + 4) * 0.5), rand(i + 5) * 3, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = "rgba(184,144,79,0.75)";
-    g.fillRect(0, 0, w, 2);
-    g.fillRect(0, 0, 2, h);
-  }, [(R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4]);
-}
 function plaster() {
   return paint(256, 256, (g, w, h) => {
     g.fillStyle = "#ddd3c2";
@@ -243,7 +229,7 @@ function Plant({ big = false, m = M.pot, ...p }) {
 
 function Room() {
   const floor = useRef();
-  const tex = useMemo(() => ({ floor: terrazzo(), plaster: plaster(), rug: rug() }), []);
+  const tex = useMemo(() => ({ floor: lit({ map: picture("/textures/terrazzo-color.webp", { repeat: [(RX - WX) / 1.8, (FZ - WZ) / 1.8] }), color: "#d3cfc9", roughness: 0.6, exposure: 0.62, glints: true, lightMap: picture("/light/desk.webp") }), plaster: plaster(), rug: rug() }), []);
   const glow = useMemo(() => new THREE.Color("#ffb547"), []);
   useFrame((_, dt) => {
     const m = floor.current.material, on = getCentre().hoverRoom === "desk" ? 1 : 0;
@@ -260,9 +246,8 @@ function Room() {
   ];
   return (
     <group>
-      <mesh ref={floor} position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2}>
+      <mesh ref={floor} position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2} material={tex.floor} userData={LIVE}>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial map={tex.floor} roughness={0.32} metalness={0.05} emissive="#000" />
       </mesh>
       {walls.map(([x, z, len, ry], i) => (
         <group key={i} position={[x, 0, z]} rotation-y={ry}>
@@ -296,8 +281,8 @@ function Room() {
           <mesh material={M.opal} position-y={2.86}><sphereGeometry args={[0.17, 24, 16]} /></mesh>
         </group>
       ))}
-      <pointLight position={[C.x, 2.55, C.z + 0.6]} intensity={14} distance={10} color="#ffdcaa" />
-      <pointLight position={[TB.x + 1.2, 3.4, TB.z + 2.2]} intensity={9} distance={12} color="#ffe6c2" />
+      <pointLight position={[C.x, 2.55, C.z + 0.6]} {...CASTS} intensity={16} distance={10} color="#ffdcaa" />
+      <pointLight position={[TB.x + 1.2, 3.4, TB.z + 2.2]} {...CASTS} intensity={12} distance={12} color="#ffe6c2" />
       <Plant big position={[RX - 0.5, 0, WZ + 0.5]} />
       <Plant big m={M.potTeal} position={[WX + 0.55, 0, WZ + 0.55]} />
       <Plant position={[RX - 0.6, 0, 1.6]} />
@@ -438,13 +423,21 @@ function Reception() {
 }
 
 // the visitors' writing table: turned legs, a leather top, a drawer; the lamp, envelopes and a pen; the chair
+const tmp = new THREE.Vector3();
 function WritingTable({ active }) {
   const W = 1.6, Dp = 0.82, H = TB.top;
   const m = [MC.x - TB.x, MC.z - TB.z];
+  const top = useRef();
+  const lacquer = useMemo(() => mirrored(worn(new THREE.MeshStandardMaterial({ color: "#1d3a2d", roughness: 0.2 }), { print: 0.14, scratch: 0.16, grain: 0.04, size: 0.3, grime: 0.1, bump: 0.03, env: 0.06, glint: 0.12 }), { layer: 2, width: 1280, blur: 0.0035, soft: 1.2, face: 0.3, graze: 0.8 }), []);
+  useFrame(({ gl, scene, camera }) => {
+    const near = getCentre().here === "desk" ? THREE.MathUtils.smoothstep(4.2 - camera.position.distanceTo(tmp.set(TB.x, H, TB.z)), 0, 1.2) : 0;
+    drawMirror(gl, scene, camera, top.current.material.userData.mirror, H + 0.0008, near);
+  });
   return (
     <group position={[TB.x, 0, TB.z]}>
       <Box s={[W, 0.04, Dp]} m={M.oak} position-y={H - 0.02} />
-      <mesh material={M.leather} position-y={H + 0.0008} rotation-x={-Math.PI / 2}><planeGeometry args={[W - 0.16, Dp - 0.16]} /></mesh>
+      {/* the top: deep green lacquer, polished enough to hold the machine and the hands over it */}
+      <mesh ref={top} userData={LIVE} material={lacquer} position-y={H + 0.0008} rotation-x={-Math.PI / 2}><planeGeometry args={[W - 0.16, Dp - 0.16]} /></mesh>
       <Box s={[W - 0.14, 0.11, Dp - 0.14]} m={M.walnut} position-y={H - 0.095} />
       <Box s={[0.5, 0.07, 0.02]} m={M.oak} position={[0, H - 0.095, Dp / 2 - 0.06]} />
       <mesh material={M.brass} position={[0, H - 0.095, Dp / 2 - 0.045]} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.008, 0.008, 0.12, 10]} /></mesh>
@@ -531,6 +524,7 @@ export default function Desk({ active = false, reduced = false }) {
         <WritingTable active={active} />
       </group>
       <Typewriter active={active} reduced={reduced} />
+      <DeskAir reduced={reduced} />
     </group>
   );
 }
