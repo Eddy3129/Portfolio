@@ -17,6 +17,9 @@ export {
   ArrowsOutSimpleIcon,
   ListIcon,
   XIcon,
+  GearSixIcon,
+  SpeakerHighIcon,
+  SpeakerSlashIcon,
   LinkIcon,
   InfoIcon
 } from "@phosphor-icons/react";

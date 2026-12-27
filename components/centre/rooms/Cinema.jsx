@@ -8,7 +8,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { ROOMS, SCREEN, WALL_H, BOOTH, PROJECTOR_AT, SEATING } from "@/lib/centre/world";
 import { blinkAt } from "@/lib/centre/projector-model";
 import { getCentre } from "@/lib/centre/store";
+import { AISLE, entry, FRONT, HALF, LANDING, LENGTH } from "@/lib/centre/entrance";
 import Projector3D from "./Projector3D";
+import Moviegoer from "./Moviegoer";
 
 const R = ROOMS.cinema;
 const { rows: ROWS, row0: ROW0, rowD: ROW_D, rise: RISE, seatW: SEAT_W } = SEATING;
@@ -65,20 +67,24 @@ function Seating() {
 }
 
 function Risers() {
-  // stepped floor under the rows, with a step light at each aisle end
+  // stepped floor under the rows, a half step in the centre aisle before each rise, a step light at each aisle end; and
+  // behind the back row the landing you come in on
+  const cloth = <meshStandardMaterial color="#2c1013" roughness={1} />, top = (ROWS - 1) * RISE;
   return (
     <group>
+      <mesh position={[(R.x0 + R.x1) / 2, top / 2, (LANDING - 12.2) / 2]}><boxGeometry args={[R.x1 - R.x0 - 0.4, top, -12.2 - LANDING]} />{cloth}</mesh>
       {Array.from({ length: ROWS }, (_, r) => {
         const z = ROW0 + r * ROW_D, h = r * RISE;
         if (!h) return null;
         return (
           <group key={r}>
-            <mesh position={[(R.x0 + R.x1) / 2, h / 2, z + 0.2]}>
+            <mesh position={[(R.x0 + R.x1) / 2, h / 2, z - FRONT + ROW_D / 2]}>
               <boxGeometry args={[R.x1 - R.x0 - 0.4, h, ROW_D]} />
-              <meshStandardMaterial color="#2c1013" roughness={1} />
+              {cloth}
             </mesh>
-            {[R.x0 + 1.1, R.x1 - 1.0, R.x0 + 1.8 + 11 * SEAT_W + 0.55].map((x, i) => (
-              <mesh key={i} position={[x, h - 0.12, z - ROW_D / 2 + 0.19]}>
+            <mesh position={[AISLE.x, h - RISE * 0.75, z - FRONT - HALF / 2]}><boxGeometry args={[AISLE.w, RISE / 2, HALF]} />{cloth}</mesh>
+            {[[R.x0 + 1.1, 0], [R.x1 - 1.0, 0], [AISLE.x, 0], [AISLE.x, HALF]].map(([x, out], i) => (
+              <mesh key={i} position={[x, h - 0.07 - (out && RISE / 2), z - FRONT - out - 0.005]}>
                 <boxGeometry args={[0.22, 0.05, 0.02]} />
                 <meshBasicMaterial color={[2.2, 1.4, 0.6]} toneMapped={false} />
               </mesh>
@@ -147,25 +153,73 @@ function WallPanels() {
   return <group>{panels}</group>;
 }
 
+// The film's leader: the seconds counted down inside two rings, a hand sweeping round. Blank with nothing to count
+function drawLeader(c, left) {
+  const g = c.getContext("2d"), { width: w, height: h } = c, x = w / 2, y = h / 2;
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, w, h);
+  if (left === null || left <= 0) return;
+  const turn = (1 - (left % 1)) * Math.PI * 2 - Math.PI / 2;
+  g.fillStyle = "rgba(60, 52, 42, 0.34)";
+  g.beginPath();
+  g.moveTo(x, y);
+  g.arc(x, y, w, -Math.PI / 2, turn);
+  g.fill();
+  g.strokeStyle = g.fillStyle = "#1d1814";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(0, y);
+  g.lineTo(w, y);
+  g.moveTo(x, 0);
+  g.lineTo(x, h);
+  g.moveTo(x, y);
+  g.lineTo(x + Math.cos(turn) * w, y + Math.sin(turn) * w);
+  g.stroke();
+  g.lineWidth = 6;
+  for (const r of [168, 190]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
+  g.font = "700 250px Georgia, serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(Math.ceil(left)), x, y + 14);
+  for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(30, 24, 18, ${Math.random() * 0.3})`; g.fillRect(Math.random() * w, 0, 1.5, h); }
+}
 // The screen surface: its glow follows the projector's lamp and the douser, and it lights the room.
 function ScreenSurface({ active }) {
   const mat = useRef(), light = useRef();
+  const leader = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 716;
+    c.height = 500;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    drawLeader(c, null);
+    return t;
+  }, []);
   useFrame((_, dt) => {
     const { lamp } = getCentre();
     const target = active ? lamp * blinkAt(performance.now() / 1000) : 0.25;
     const m = mat.current;
     m.userData.v = (m.userData.v ?? 0.25) + (target - (m.userData.v ?? 0.25)) * (1 - Math.exp(-dt / 0.03));
     const v = m.userData.v;
-    m.emissiveIntensity = 0.12 + 0.55 * v;
-    light.current.intensity = 1 + 9 * v;
+    m.color.set("#cdbfa6").multiplyScalar(0.12 + 0.55 * v);
+    // on the audience, and on nobody else: the panel's light doesn't stop at walls
+    light.current.intensity = active ? 0.25 + 1.6 * v : 0;
+    // while someone finds their seat, the film's leader counts them in; a sweep at 24 frames a second
+    const left = entry.t === null ? null : Math.floor((LENGTH - entry.t) * 24) / 24;
+    if (left !== m.userData.left) {
+      m.userData.left = left;
+      drawLeader(m.map.image, left);
+      m.map.needsUpdate = true;
+    }
   });
   return (
     <group>
       <mesh position={[SCREEN.cx, SCREEN.cy, SCREEN.z]}>
         <planeGeometry args={[SCREEN.w, SCREEN.h]} />
-        <meshStandardMaterial ref={mat} color="#d9d4ca" emissive="#cdbfa6" emissiveIntensity={0.3} roughness={0.9} />
+        {/* its own light only: the panel that stands for it on the audience is too near for it to be lit by */}
+        <meshBasicMaterial ref={mat} map={leader} />
       </mesh>
-      <rectAreaLight ref={light} args={["#ffe3bd", 3, SCREEN.w, SCREEN.h]} position={[SCREEN.cx, SCREEN.cy, SCREEN.z + 0.05]} rotation-y={0} />
+      <rectAreaLight ref={light} args={["#ffe3bd", 3, SCREEN.w, SCREEN.h]} position={[SCREEN.cx, SCREEN.cy, SCREEN.z + 0.05]} rotation-y={Math.PI} />
     </group>
   );
 }
@@ -296,6 +350,7 @@ export default function Cinema({ active }) {
       <WallPanels />
       <BackWall active={active} />
       <SideWall active={active} />
+      <Moviegoer active={active} />
       <Booth />
       <Projector3D position={PROJECTOR_AT} active={active} />
     </group>

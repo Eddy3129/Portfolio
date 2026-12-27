@@ -2,6 +2,7 @@
 
 // What a visitor on foot sees over the world: a dot where they look (once the mouse is theirs), the prompt of the thing
 // in reach, floating at the thing, and, until they have walked, how to. The rig moves the prompt (#hud-prompt).
+import LookHint from "./LookHint";
 import Action from "@/components/ui/Action";
 import { useCentre } from "@/lib/centre/store";
 import { ROOM_OF_ROUTE } from "@/lib/centre/world";
@@ -12,6 +13,7 @@ export default function Hud({ pathname }) {
   const aim = useCentre((s) => s.aim);
   const locked = useCentre((s) => s.locked);
   const walked = useCentre((s) => s.walked);
+  const looked = useCentre((s) => s.looked);
   const free = useCentre((s) => s.world && s.onFoot);
   const room = ROOM_OF_ROUTE[pathname];
   if (!room || !free) return null;
@@ -25,14 +27,15 @@ export default function Hud({ pathname }) {
         <div className="hud-how" aria-hidden="true">
           {!walked && (
             <p>
-              <span className="hud-wasd"><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key></span> walk, <Key>Shift</Key> run
+              <span className="hud-wasd"><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key></span> Move <Key>Shift</Key> Run
             </p>
           )}
-          {!locked && <p className="hud-mouse">Click the room to look with the mouse, or drag</p>}
-          <p className="hud-touch">Drag to look, tap the floor to walk</p>
+          {!locked && looked && <p className="hud-mouse">Click to look with the mouse, or drag</p>}
+          <p className="hud-touch">Tap the floor to walk</p>
         </div>
       )}
-      {locked && <p className="hud-out" aria-hidden="true"><Key>Esc</Key> frees the mouse</p>}
+      {!looked && <LookHint />}
+      {locked && looked && <p className="hud-out" aria-hidden="true"><Key>Esc</Key> frees the mouse</p>}
     </div>
   );
 }

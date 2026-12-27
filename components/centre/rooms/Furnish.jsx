@@ -2,14 +2,17 @@
 
 // The halves of the street rooms a visitor only reaches on foot. The front desk's waiting lounge: two buttoned leather
 // sofas across a low table, on a rug, under a standing lamp. The study's far side: a daybed (羅漢床) on the street
-// wall, a game of weiqi left half played with its drum stools, and cases of thread-bound books.
+// wall, a weiqi table with its drum stools (the game on it is Weiqi.jsx), and cases of thread-bound books.
 import { useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { silkTexture } from "./Studio";
+import WeiqiBoard from "./Weiqi";
+import { STUDIO } from "@/lib/centre/world";
 import { BAKE } from "@/lib/centre/bake";
 import { CASTS } from "@/lib/centre/lit";
 
+const WEIQI = STUDIO.weiqi;
 const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const M = {
   leather: S("#6b3420", 0.42),
@@ -147,37 +150,8 @@ function Lounge() {
   );
 }
 
-// the stones of a game in its middle: [column, row] on the 19-line board, black then white
-const BLACK = [[3, 3], [15, 3], [3, 15], [9, 3], [13, 5], [5, 13], [6, 14], [10, 9], [9, 10], [15, 10], [14, 11], [5, 6], [6, 6], [11, 13]];
-const WHITE = [[15, 15], [2, 5], [4, 5], [13, 2], [12, 4], [9, 9], [8, 10], [13, 14], [15, 12], [16, 10], [5, 7], [4, 13], [6, 15], [10, 12]];
-function boardTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 512;
-  const g = c.getContext("2d");
-  g.fillStyle = "#c9a25f";
-  g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 60; i++) {
-    g.fillStyle = `rgba(110, 70, 25, ${0.04 + rand(i) * 0.08})`;
-    g.fillRect(0, rand(i + 7) * 512, 512, 1 + rand(i + 9) * 4);
-  }
-  g.fillStyle = "#2b1c0e";
-  for (let i = 0; i < 19; i++) {
-    g.fillRect(26 + i * 25.5, 26, 1.5, 460);
-    g.fillRect(26, 26 + i * 25.5, 460, 1.5);
-  }
-  for (const x of [3, 9, 15]) for (const y of [3, 9, 15]) {
-    g.beginPath();
-    g.arc(26.7 + x * 25.5, 26.7 + y * 25.5, 4, 0, 7);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
 function Weiqi(p) {
-  const map = useMemo(() => boardTexture(), []), H = 0.72;
-  const stone = ([c, r]) => [-0.2 + (c / 18) * 0.4, H + 0.083, -0.2 + (r / 18) * 0.4, 1, 0.42, 1];
+  const H = WEIQI.top;
   return (
     <group {...p}>
       <Box s={[0.95, 0.045, 0.95]} m={M.hua} position-y={H} />
@@ -189,12 +163,7 @@ function Weiqi(p) {
         </group>
       )))}
       <Box s={[0.46, 0.055, 0.46]} m={M.board} position-y={H + 0.05} />
-      <mesh position-y={H + 0.0785} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[0.446, 0.446]} />
-        <meshStandardMaterial map={map} roughness={0.5} />
-      </mesh>
-      <Many list={BLACK.map(stone)} m={M.black}><sphereGeometry args={[0.0104, 14, 10]} /></Many>
-      <Many list={WHITE.map(stone)} m={M.white}><sphereGeometry args={[0.0104, 14, 10]} /></Many>
+      <WeiqiBoard y={H + 0.0785} lids={[[0.33, 0.04], [-0.33, -0.04]]} />
       {/* the bowls, a lid beside each */}
       {[[0.33, 0.2, "black"], [-0.33, -0.2, "white"]].map(([x, z, m]) => (
         <group key={m} position={[x, H + 0.022, z]}>
@@ -324,7 +293,7 @@ function StudyFar() {
   return (
     <group>
       <Rug map={map} w={4.8} d={3.3} position={[-10.4, 0.032, 0.5]} />
-      <Weiqi position={[-10.4, 0, 0.5]} rotation-y={0.12} />
+      <Weiqi position={[WEIQI.x, 0, WEIQI.z]} rotation-y={WEIQI.ry} />
       <Daybed position={[-16.6, 0, 3.05]} rotation-y={Math.PI} />
       <Bookcase seed={1} position={[-5.6, 0, 3.45]} rotation-y={Math.PI} />
       <Bookcase seed={4} position={[-3.8, 0, 3.45]} rotation-y={Math.PI} />

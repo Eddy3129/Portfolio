@@ -1,6 +1,6 @@
 "use client";
 
-// The about page is the scholar's study (書房): the room is in the 3D world behind, and this is its printed label,
+// The about page is the study room (書房): the room is in the 3D world behind, and this is its printed label,
 // set like the museum's (paper, inset frame, a tombstone of facts). Its three tabs are the three things the study
 // holds, and each one turns the camera to its part of the room: the painting table and the tea set (the story),
 // the curio shelf (the toolkit), the armillary sphere (the languages).
@@ -11,7 +11,9 @@ import { aboutData } from "./aboutData";
 import { setCentre, useCentre } from "@/lib/centre/store";
 import { STUDY_PIECES } from "@/lib/centre/world";
 import { SFX } from "@/lib/sfx";
+import { wayOf } from "@/lib/keys";
 import Action from "@/components/ui/Action";
+import GoBar from "./GoBar";
 
 const TABS = [
   ["story", "Story"],
@@ -85,8 +87,9 @@ export default function StudioLabel() {
     if (tab === "room") return;
     const key = (e) => {
       if (e.key === "Escape") pick("room");
-      if (piece && e.key === "ArrowLeft") step(-1);
-      if (piece && e.key === "ArrowRight") step(1);
+      if (!piece || tab === "weiqi") return; // over the board, those keys move the stone
+      if (wayOf(e) === "left") step(-1);
+      if (wayOf(e) === "right") step(1);
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
@@ -94,7 +97,7 @@ export default function StudioLabel() {
   const [opening, ...rest] = profile.bio.split(/\n\s*\n/);
 
   return (
-    <section className="studio" aria-label="About Eddy Lim, in the scholar’s study">
+    <section className="studio" aria-label="About Eddy Lim, in the study room">
       {/* in the room, only a bar: the story is the scroll on the desk, rolled up until the visitor opens it */}
       {/* the story, laid out on the unrolled hand scroll: the rig pins this box onto the paper's text field
           (CSS matrix3d) every frame; it reads from the left, as the scroll opened */}
@@ -115,16 +118,17 @@ export default function StudioLabel() {
       )}
       {/* in the room the study is explored by clicking it: the desk opens the story, the shelf the toolkit, the
           sphere the languages; a quiet hint says so, and real buttons stay for keyboards and screen readers */}
-      {piece && (
+      {tab === "weiqi" && <GoBar onLeave={() => pick("room")} />}
+      {piece && tab !== "weiqi" && (
         <nav className="hall-bar" aria-label={piece.name}>
-          <Action cap="Esc" onAct={() => pick("room")}>Step back</Action>
+          <Action cap="Esc" data-touch="✕" aria-label="Step back" onAct={() => pick("room")}>Step back</Action>
           <span className="hall-sep" aria-hidden="true" />
-          <Action cap="←" onAct={() => step(-1)} aria-label="Previous piece" />
+          <Action cap="A" data-touch="←" onAct={() => step(-1)} aria-label="Previous piece" />
           <span className="hall-now piece-now">
             <span><span lang="zh-Hant">{piece.zh}</span> {piece.name}</span>
             <small>{piece.line}</small>
           </span>
-          <Action cap="→" onAct={() => step(1)} aria-label="Next piece" />
+          <Action cap="D" data-touch="→" onAct={() => step(1)} aria-label="Next piece" />
           <span className="hall-tip" aria-hidden="true">Drag to look round</span>
         </nav>
       )}
@@ -136,6 +140,7 @@ export default function StudioLabel() {
             <Action hot="2" onAct={() => pick("tools")}>Toolkit</Action>
             <Action hot="3" onAct={() => pick("languages")}>Languages</Action>
             <Action hot="4" onAct={() => pick(STUDY_PIECES[0].k)}>Look around</Action>
+            <Action hot="5" onAct={() => pick("weiqi")}>Play weiqi</Action>
           </nav>
         </>
       )}
@@ -149,7 +154,7 @@ export default function StudioLabel() {
           <div className="scroll-body">
             <div className="scroll-paper">
               <span className="scroll-seal" aria-hidden="true">林</span>
-              <p className="hall-label-no">The Eddy Lim Centre · Scholar’s study · 書房</p>
+              <p className="hall-label-no">The Eddy Lim Centre · Study Room · 書房</p>
               <header className="studio-who">
                 <div className="studio-portrait">
                   <Image src={profile.avatar} alt={profile.name} fill sizes="96px" quality={90} />
@@ -227,7 +232,7 @@ export default function StudioLabel() {
                 </div>
               )}
 
-              <p className="hall-label-credit">The Eddy Lim Centre · Scholar’s study · 大展宏圖</p>
+              <p className="hall-label-credit">The Eddy Lim Centre · Study Room · 大展宏圖</p>
             </div>
           </div>
           <div className="scroll-rod scroll-rod-bottom" aria-hidden="true"><i /><i /></div>

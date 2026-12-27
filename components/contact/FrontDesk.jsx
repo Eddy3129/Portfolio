@@ -16,6 +16,9 @@ const ACCESS_KEY = "2547556b-b432-436a-abbb-5df814268c6c";
 const SITE_KEY = "50b2fe65-b00b-4b9e-ad62-3ba471098be2";
 const BLANK = { message: "", name: "", email: "" };
 
+// from each part of the letter, the next, and how it is asked for
+const NEXT = { message: ["name", "Sign it"], name: ["email", "Add your email"], email: ["message", "Back to the letter"] };
+
 export default function FrontDesk() {
   const mode = useCentre((s) => s.desk);
   const world = useCentre((s) => s.world);
@@ -114,6 +117,7 @@ export default function FrontDesk() {
     setCentre({ desk });
   };
 
+  const whole = Object.values(letter).every((v) => v.trim()); // all three written
   const step = (name, label, input) => (
     <div className="desk-step" data-on={field === name || undefined} data-done={letter[name].trim() ? "" : undefined}>
       <label className="desk-field" htmlFor={`letter-${name}`}>{label}</label>
@@ -127,7 +131,9 @@ export default function FrontDesk() {
         <>
           <h1 className="sr-only">Write Eddy a letter</h1>
           {/* on foot, the typewriter's own prompt says this whenever it is in reach (components/centre/Hud.jsx) */}
-          <Action ref={sitButton} hot="1" className="desk-type" data-near={near || !arrived || undefined} onAct={sit}>Type a letter</Action>
+          <nav className="desk-line" data-near={near || !arrived || undefined} aria-label="The front desk">
+            <Action ref={sitButton} hot="f" onAct={sit}>Type a letter</Action>
+          </nav>
         </>
       )}
 
@@ -151,8 +157,12 @@ export default function FrontDesk() {
               )}
             </div>
           )}
-          <Action main type="submit" cap={/Mac|iP/.test(navigator.platform) ? "⌘ ↵" : "Ctrl ↵"}>Post the letter</Action>
-          <Action cap="Esc" onAct={standUp}>Stand up</Action>
+          {/* what comes next, and nothing else: signing, an address to answer to, the post */}
+          <div className="desk-line">
+            {world && <Action cap="Tab" type="button" className="desk-next" main={!whole} onAct={() => document.getElementById(`letter-${NEXT[field][0]}`)?.focus({ preventScroll: true })}>{NEXT[field][1]}</Action>}
+            <Action main type="submit" className="desk-post" data-ready={whole || !world || undefined} cap={/Mac|iP/.test(navigator.platform) ? "⌘ ↵" : "Ctrl ↵"}>Post the letter</Action>
+            <Action cap="Esc" onAct={standUp}>Stand up</Action>
+          </div>
         </form>
       )}
 

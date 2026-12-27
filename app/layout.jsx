@@ -1,4 +1,4 @@
-import { Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/layout/Navbar";
 import Centre from "../components/centre/Centre";
@@ -21,6 +21,13 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
+// the controls and the small print beside them: the display serif's own partner
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-ui",
+  display: "swap",
+});
+
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-sans",
@@ -40,7 +47,7 @@ export default async function RootLayout({ children }) {
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${jetbrainsMono.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable}`}
+      className={`${jetbrainsMono.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable} ${instrumentSans.variable}`}
     >
       <body className="antialiased text-[#e0e0e0]">
         <Centre projects={projects} />

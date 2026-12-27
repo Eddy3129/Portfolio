@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Image from "next/image";
 import { setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { wayOf } from "@/lib/keys";
+import Action from "@/components/ui/Action";
+import { getSettings } from "@/lib/settings";
 import { linesOf, textKey } from "@/lib/centre/cues";
 import narration from "@/public/narration/manifest.json";
 
@@ -183,7 +186,7 @@ export default function Cinema({ experiences = [] }) {
   const timings = useMemo(() => reel.map((e) => timingOf(e, narrated)), [reel, narrated]);
   const lengths = useMemo(() => timings.map((t) => t.length), [timings]);
   const starts = useMemo(() => lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0)), [lengths]);
-  const rect = useCentre((s) => s.screenRect);
+  const rect = useCentre((s) => s.screenRect), arrived = useCentre((s) => s.arrived), world = useCentre((s) => s.world);
   const lamp = useCentre((s) => s.lamp);
   const lookBack = useCentre((s) => s.look === "back");
   const [scene, setScene] = useState(reel.length - 1); // open on the present
@@ -240,12 +243,15 @@ export default function Cinema({ experiences = [] }) {
   useEffect(() => {
     const key = (e) => {
       if (notes !== null || e.target.closest?.("input, textarea, [contenteditable]")) return;
-      if (e.key === "ArrowLeft") { SFX.play("tick"); go(scene - 1); }
-      if (e.key === "ArrowRight") { SFX.play("tick"); go(scene + 1); }
+      const way = wayOf(e);
+      if (!arrived && world) return; // still finding your seat
+      if (way === "left") { SFX.play("tick"); go(scene - 1); }
+      if (way === "right") { SFX.play("tick"); go(scene + 1); }
+      if (e.code === "Space" && !e.repeat && scrollY < 40 && !e.target.closest?.("button, a, dialog")) { e.preventDefault(); SFX.play("tick"); setPlaying((p) => !p); }
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [scene, notes, go]);
+  }, [scene, notes, go, arrived, world]);
 
   // the narrator: one recorded track per scene, started when the scene's picture comes up
   useEffect(() => {
@@ -253,6 +259,7 @@ export default function Cinema({ experiences = [] }) {
     voice.current?.pause();
     if (!t?.voiced) { voice.current = null; return; }
     const a = new Audio(t.src);
+    a.volume = getSettings().volume / 100;
     a.preload = "auto";
     voice.current = a;
     progress.current = 0;
@@ -263,6 +270,12 @@ export default function Cinema({ experiences = [] }) {
   // auto-advance like a running reel
   useEffect(() => {
     setCentre({ playing, lamp: 1 });
+    // the film waits for you to sit down
+    if (world && !arrived) {
+      progress.current = 0;
+      voice.current?.pause();
+      return;
+    }
     if (!playing) { voice.current?.pause(); return; }
     // progress lives in a ref and is written straight to the DOM: no React render per frame
     let last = performance.now(), raf;
@@ -283,7 +296,7 @@ export default function Cinema({ experiences = [] }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, scene, shown, go, lengths, starts]);
+  }, [playing, scene, shown, go, lengths, starts, world, arrived]);
 
   // the projector's sound runs while you're in the cinema
   useEffect(() => {
@@ -361,10 +374,10 @@ export default function Cinema({ experiences = [] }) {
                   )}
                 </header>
                 {/* previous and next scene, at the screen's edges */}
-                <button className="cin-arrow cin-arrow-prev" onClick={() => { SFX.play("tick"); go(scene - 1); }} aria-label="Previous scene">
+                <button className="cin-arrow cin-arrow-prev" onClick={() => { SFX.play("tick"); go(scene - 1); }} aria-label="Previous scene" title="Previous scene (A)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg>
                 </button>
-                <button className="cin-arrow cin-arrow-next" onClick={() => { SFX.play("tick"); go(scene + 1); }} aria-label="Next scene">
+                <button className="cin-arrow cin-arrow-next" onClick={() => { SFX.play("tick"); go(scene + 1); }} aria-label="Next scene" title="Next scene (D)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg>
                 </button>
                 <button className="cin-notes-link" onClick={() => openNotes(shown)}>
@@ -379,11 +392,12 @@ export default function Cinema({ experiences = [] }) {
             </div>
           </div>
         )}
+        {!rect && !arrived && world && <Action hot=" " cap="Space" className="cin-skip" onAct={() => dispatchEvent(new Event("centre:seated"))}>Skip</Action>}
         {rect && (
           <div className="cin-controls">
             <div className="cin-transport">
               <button onClick={() => { SFX.play("tick"); go(scene - 1); }} aria-label="Previous scene">‹</button>
-              <button onClick={() => { SFX.play("tick"); setPlaying((p) => !p); }} aria-label={playing ? "Pause the reel" : "Play the reel"}>{playing ? "❚❚" : "▶"}</button>
+              <button onClick={() => { SFX.play("tick"); setPlaying((p) => !p); }} aria-label={playing ? "Pause the reel" : "Play the reel"} title={playing ? "Pause (Space)" : "Play (Space)"}>{playing ? "❚❚" : "▶"}</button>
               <button onClick={() => { SFX.play("tick"); go(scene + 1); }} aria-label="Next scene">›</button>
               <div className="cin-progress" aria-hidden="true"><span ref={bar} /></div>
               <button

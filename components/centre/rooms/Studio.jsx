@@ -1,6 +1,6 @@
 "use client";
 
-// The scholar's study (書房, about), after a Qing hall: grey-green damask walls, dark red-brown hardwood, pierced
+// The study room (書房, about), after a Qing hall: grey-green damask walls, dark red-brown hardwood, pierced
 // fretwork and brass, palace lanterns, a carved 落地罩 round the back doorway. The back wall is laid out as a 中堂,
 // strictly symmetric: the 大展宏圖 plaque above, an ink landscape (山水) hanging in the middle, Lin Zexu's couplet
 // either side, the long everted-flange table (翹頭案) below with its pairs of vases and cased books, and a 博古架 at

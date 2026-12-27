@@ -25,7 +25,7 @@ export default function Lobby({ projects = [] }) {
         <p className="lobby-kicker">The Eddy Lim Centre</p>
         <h1 className="lobby-name">Eddy Lim</h1>
         <p className="lobby-role">
-          AI solutions architect <span>·</span> forward deployed engineer
+          <span>AI solutions architect</span> <span>Forward deployed engineer</span>
         </p>
         <p className="lobby-lede">
           I take businesses from a messy problem to AI in production: discovery, data, agents, platform and cloud.

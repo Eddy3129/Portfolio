@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ListIcon, XIcon } from "../PhosphorIcons";
+import { ListIcon, SpeakerHighIcon, SpeakerSlashIcon, XIcon } from "../PhosphorIcons";
 import { ROOMS } from "@/lib/centre/world";
 import { setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { useSound } from "@/lib/settings";
+import Settings from "./Settings";
 
 // Each page is a room in the building, in the order of its plan: back row, then the street side.
 const PLAN = ["cinema", "museum", "studio", "desk"].map((k) => ({ k, ...ROOMS[k] }));
@@ -36,73 +38,33 @@ function Plan({ pathname, className, onGo }) {
   );
 }
 
-const onSfx = (fn) => {
-  document.addEventListener("sfx", fn);
-  return () => document.removeEventListener("sfx", fn);
-};
-
+// sound, one press away on every page (WCAG 1.4.2); its volume is in the settings
 function SoundToggle() {
-  const on = useSyncExternalStore(onSfx, () => SFX.on, () => true);
+  const on = useSound();
   return (
-    <button
-      type="button"
-      className="nav-sound"
-      aria-pressed={on}
-      aria-label={on ? "Turn sound off" : "Turn sound on"}
-      onClick={() => SFX.setOn(!SFX.on)}
-    >
-      <span aria-hidden="true">{on ? "♪" : "♪̸"}</span> {on ? "Sound on" : "Sound off"}
+    <button type="button" className="nav-icon" aria-label="Sound" aria-pressed={on} title={on ? "Sound on" : "Sound off"} onClick={() => SFX.setOn(!SFX.on)}>
+      {on ? <SpeakerHighIcon size={22} /> : <SpeakerSlashIcon size={22} />}
     </button>
   );
 }
 
 export default function Navbar() {
   const pathname = usePathname();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  const getNavStyle = () => "from-black/90 to-black/45 border-white/5";
-
-  const getLogoColor = () => "text-[var(--lamp)]";
-
+  const [open, setOpen] = useState(false);
   return (
-    <nav
-      style={{ viewTransitionName: "site-header" }}
-      className={`fixed w-full z-50 top-0 border-b bg-linear-to-b transition-all duration-500 ${getNavStyle()}`}
-    >
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="flex items-center justify-between h-20">
-          <Link
-            href="/"
-            className="font-mono text-2xl font-bold text-white tracking-tighter cursor-pointer hover:opacity-80 transition-opacity"
-            onClick={() => setIsMobileMenuOpen(false)}
-          >
-            <span className={getLogoColor()}>Eddy</span>Lim
-          </Link>
-
-          {/* Desktop Menu */}
-          <Plan pathname={pathname} className="plan" />
-
-          <div className="hidden md:block"><SoundToggle /></div>
-
-          {/* Mobile Menu Button */}
-          <button
-            className="md:hidden text-white p-2"
-            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={isMobileMenuOpen}
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          >
-            {isMobileMenuOpen ? <XIcon size={24} /> : <ListIcon size={24} />}
+    <nav style={{ viewTransitionName: "site-header" }} className="nav" aria-label="Rooms">
+      <div className="nav-in">
+        <Link href="/" className="nav-logo" onClick={() => setOpen(false)}><span>Eddy</span> Lim</Link>
+        <Plan pathname={pathname} className="plan" />
+        <div className="nav-end">
+          <SoundToggle />
+          <Settings />
+          <button type="button" className="nav-icon nav-menu" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? <XIcon size={24} /> : <ListIcon size={24} />}
           </button>
         </div>
       </div>
-
-      {/* Mobile Menu Overlay */}
-      {isMobileMenuOpen && (
-        <div className="md:hidden absolute top-20 left-0 w-full bg-black/95 border-b border-white/10 backdrop-blur-xl p-6 flex flex-col gap-6 shadow-2xl">
-          <Plan pathname={pathname} className="plan-phone" onGo={() => setIsMobileMenuOpen(false)} />
-          <div><SoundToggle /></div>
-        </div>
-      )}
+      {open && <Plan pathname={pathname} className="plan-phone" onGo={() => setOpen(false)} />}
     </nav>
   );
 }

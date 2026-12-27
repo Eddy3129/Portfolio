@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import WorldBoundary from "./WorldBoundary";
 import Hud from "./Hud";
+import { ROOM_OF_ROUTE } from "@/lib/centre/world";
+import { useSettings } from "@/lib/settings";
 
 const CentreCanvas = dynamic(() => import("./CentreCanvas"), { ssr: false });
 
@@ -34,7 +36,7 @@ export default function Centre({ projects = [] }) {
   const pathname = usePathname();
   const router = useRouter();
   const ok = useSyncExternalStore(noop, canRender, () => false);
-  const reduced = useSyncExternalStore(onMotionChange, prefersReduced, () => false);
+  const calm = useSettings().calm, reduced = useSyncExternalStore(onMotionChange, prefersReduced, () => false) || calm;
 
   // rooms clicked in the 3D lobby navigate like links
   useEffect(() => {
@@ -49,6 +51,7 @@ export default function Centre({ projects = [] }) {
     <WorldBoundary>
       <CentreCanvas pathname={pathname} reduced={reduced} projects={projects} />
     </WorldBoundary>
+    {ROOM_OF_ROUTE[pathname] && <p className="world-wait" role="status">Turning on the lights…</p>}
     <Hud pathname={pathname} />
     </>
   );

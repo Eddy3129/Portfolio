@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// An action prompt, as games show one: the key to press, on a keycap, and what it does. Clicking it, tapping it and
+// An action prompt, as games show one: the key to press, and what it does. Clicking it, tapping it and
 // pressing the key all do the same thing. `hot` is the KeyboardEvent.key it answers to; leave it out where the page
 // already handles that key and the cap is only a label. Keys are ignored while the visitor is typing.
 export default function Action({ cap, hot, onAct, main = false, className = "", children, ...rest }) {
@@ -32,7 +32,7 @@ export default function Action({ cap, hot, onAct, main = false, className = "", 
   }, [hot]);
   return (
     <button type="button" className={`act ${main ? "act-main" : ""} ${className}`} data-down={down || undefined} aria-keyshortcuts={hot} onClick={onAct} {...rest}>
-      <kbd className="act-key" aria-hidden="true">{cap ?? hot?.toUpperCase()}</kbd>
+      <kbd className="act-key" data-touch={rest["data-touch"]} data-num={/^\d$/.test(hot) || undefined} aria-hidden="true">{cap ?? hot?.toUpperCase()}</kbd>
       <span className="act-label">{children}</span>
     </button>
   );

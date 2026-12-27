@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { DESK, localTo } from "@/lib/centre/world";
+import { DESK, localTo, STUDIO } from "@/lib/centre/world";
 import { getCentre } from "@/lib/centre/store";
 import { LIVE } from "@/lib/centre/bake";
 import { LAMP } from "@/lib/centre/worn";
@@ -62,12 +62,18 @@ export default function DeskAir({ reduced }) {
       l.position.set(a.x, 3.15, a.z);
       aim.current.position.set(b.x, 1.1, b.z);
       Object.assign(l, { intensity: 15, distance: 4.5, angle: 0.42 });
+    } else if (c.studio === "weiqi") {
+      // and in the study over the weiqi board, whose stones move
+      const { x, z, top } = STUDIO.weiqi;
+      l.position.set(x - 0.5, top + 1.25, z - 0.35);
+      aim.current.position.set(x, top, z);
+      Object.assign(l, { intensity: 4.6, distance: 3, angle: 0.5 });
     } else {
       l.position.copy(AT);
       aim.current.position.copy(TO);
       Object.assign(l, { intensity: POWER, distance: 2.2, angle: 0.5 });
     }
-    s.autoUpdate = seated || work >= 0;
+    s.autoUpdate = seated || work >= 0 || c.studio === "weiqi";
     if (was && !s.autoUpdate) s.needsUpdate = true;
     LAMP.uLampAt.value.copy(AT).applyMatrix4(camera.matrixWorldInverse);
     LAMP.uLampLight.value.copy(COLOUR).multiplyScalar(POWER / Math.PI);

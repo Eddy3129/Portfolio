@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { wayOf } from "@/lib/keys";
 import Action from "@/components/ui/Action";
 import { briefOf, entityOf, hang, shortName } from "@/lib/centre/briefs";
 
@@ -56,14 +57,14 @@ export default function MuseumHall({ projects = [] }) {
         if (cur >= 0) go(-1);
         return;
       }
-      if (shown >= 0 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      const way = wayOf(e);
+      if (shown >= 0 && (way === "left" || way === "right")) {
         const k = photos.length;
-        return setShown((shown + (e.key === "ArrowLeft" ? k - 1 : 1)) % k);
+        return setShown((shown + (way === "left" ? k - 1 : 1)) % k);
       }
-      if (cur < 0) return; // at large in the hall, the arrows are your feet
-      if (e.key === "ArrowLeft") go((cur - 1 + n) % n);
-      if (e.key === "ArrowRight") go((cur + 1) % n);
-      if ((e.key === "i" || e.key === "I") && cur >= 0) toggleInspect();
+      if (cur < 0) return; // at large in the hall, they are your feet
+      if (way === "left") go((cur - 1 + n) % n);
+      if (way === "right") go((cur + 1) % n);
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
@@ -80,7 +81,7 @@ export default function MuseumHall({ projects = [] }) {
 
       {!here && (
         <nav className="hall-prompt" aria-label="The hall">
-          <Action hot="1" onAct={() => go(0)}>Tour the seven works</Action>
+          <Action hot="f" onAct={() => go(0)}>Tour the seven works</Action>
         </nav>
       )}
 
@@ -88,17 +89,17 @@ export default function MuseumHall({ projects = [] }) {
         <nav className="hall-bar" aria-label={`${no(at)}: ${here.title}`}>
           <Action cap="Esc" data-touch="✕" aria-label="Step back" onAct={() => go(-1)}>Step back</Action>
           <span className="hall-sep" aria-hidden="true" />
-          <Action cap="←" onAct={() => go((at - 1 + items.length) % items.length)} aria-label="Previous work" />
+          <Action cap="A" data-touch="←" onAct={() => go((at - 1 + items.length) % items.length)} aria-label="Previous work" />
           <span className="hall-now">
             <b>{no(at)}</b> {shortName(here.title)} <i>{year(here.date)}</i>
           </span>
-          <Action cap="→" onAct={() => go((at + 1) % items.length)} aria-label="Next work" />
+          <Action cap="D" data-touch="→" onAct={() => go((at + 1) % items.length)} aria-label="Next work" />
           {(here.demo || here.github) && <span className="hall-sep" aria-hidden="true" />}
           {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
           {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
-          {/* the board in the hall opens the details; this button is the same door for keyboards and screen readers */}
-          <button className="sr-only" aria-expanded={details} aria-controls="hall-label" onClick={() => setDetails((d) => !d)}>Details and photos</button>
-          <Action cap="I" data-touch="⌕" aria-label={inspect ? "Stop inspecting" : "Inspect"} onAct={toggleInspect} aria-pressed={inspect}>{inspect ? "Stop inspecting" : "Inspect"}</Action>
+          {/* the words on the wall open the details too */}
+          <Action hot="e" className="hall-more" aria-expanded={details} aria-controls="hall-label" onAct={() => setDetails((d) => !d)}>Details</Action>
+          <Action hot="f" data-touch="⌕" aria-label={inspect ? "Stop inspecting" : "Inspect"} onAct={toggleInspect} aria-pressed={inspect}>{inspect ? "Stop inspecting" : "Inspect"}</Action>
           <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit, scroll to zoom" : "Drag to turn the model"}</span>
         </nav>
       )}

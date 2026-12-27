@@ -10,6 +10,7 @@ import { pace, speed, bob, landed, wayTo, CADENCE } from "@/lib/centre/gait";
 import { DESK, STUDIO, STUDY_PIECES, museumShot, shotFor, surfaceFor, roomAt, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { useSettings } from "@/lib/settings";
 import { blinkAt } from "@/lib/centre/projector-model";
 import Shell from "./rooms/Shell";
 import Cinema from "./rooms/Cinema";
@@ -22,6 +23,7 @@ import { readGround } from "@/lib/centre/ground";
 import { bakeScene, isAway } from "@/lib/centre/bake";
 import { castOnce } from "@/lib/centre/lit";
 import { AIR, openRoom } from "@/lib/centre/worn";
+import { AGAIN, CUES as SEAT_CUES, enter, entry, LENGTH as ENTRANCE, STEPS } from "@/lib/centre/entrance";
 import { BEHIND, chairAt, CUES, LENGTH, pose, SEATED } from "@/lib/centre/sit";
 import { atLarge, EYE, feet, FOV, useOnFoot } from "@/lib/centre/useOnFoot";
 import { hang, shortName } from "@/lib/centre/briefs";
@@ -61,6 +63,14 @@ function seatLeg(from, seated, to, up) {
   const t = up ? LENGTH : 0, set = { ...DESK.chair, machine: MACHINE, end: { p: seated.p.toArray(), t: seated.t.toArray(), fov: seated.fov }, fov: up ? FOV : from.fov };
   const p0 = pose(t, set);
   return { seat: set, up, clock: t, to, t: 0, off: { p: from.p.clone().sub(v3(p0.eye)), dir: from.t.clone().sub(from.p).normalize().sub(v3(p0.look).sub(v3(p0.eye)).normalize()), fov: from.fov - p0.fov } };
+}
+
+// Coming into the cinema: down the aisle, along the row, into the seat (lib/centre/entrance.js), out of the dark
+let been = false; // after the first time, it is taken up already in the row
+function takeSeat(to) {
+  const f = { entrance: { end: { p: to.p.toArray(), pitch: pitchOf(to.t.clone().sub(to.p)), fov: to.fov }, fov: FOV }, clock: been ? AGAIN : 0, start: been ? AGAIN : 0, t: 0, to };
+  been = true;
+  return f;
 }
 
 // A CSS matrix3d that maps a w×h box onto a quad (top-left, top-right, bottom-right, bottom-left),
@@ -151,6 +161,22 @@ function CameraRig({ pathname, reduced, ground }) {
     lastStudio.current = studio;
     const closer = stayed && large || lastInspect.current !== inspect; // leaning in to a work, or back from it
     lastInspect.current = inspect;
+    if (room !== "cinema") entry.t = entry.end = null;
+    else {
+      const cut = first.current || reduced;
+      first.current = false;
+      const seat = takeSeat(to);
+      entry.end = seat.entrance;
+      if (!reduced) {
+        // from anywhere else the view goes dark first; the countdown is on the screen by the time it comes up
+        const from = { p: camera.position.clone(), t: camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3())), fov: camera.fov };
+        flight.current = cut ? seat : { ...enterRoom(from, to), next: seat };
+        entry.t = seat.clock;
+        setCentre({ arrived: false, screenRect: null, look: "screen" });
+        head.current = { ...head.current, yaw: 0, pitch: 0 };
+        return;
+      }
+    }
     if (first.current || reduced) {
       first.current = false;
       camera.position.copy(to.p);
@@ -194,7 +220,7 @@ function CameraRig({ pathname, reduced, ground }) {
   // the orbit's controls, live while inspecting a work or up close to a piece of the study: drag to turn round it,
   // wheel or pinch to zoom. The study's pieces stand against its walls, so there the turn is held to the front, and
   // the wheel does nothing: walking up to a piece is the zoom
-  const closeUp = pathname === "/about" && STUDY_PIECES.some((p) => p.k === studio);
+  const closeUp = pathname === "/about" && studio !== "weiqi" && STUDY_PIECES.some((p) => p.k === studio);
   useEffect(() => {
     if (!inspect && !closeUp) return;
     const most = closeUp ? 0.75 : Infinity, near = closeUp ? 0.3 : 0.4, far = closeUp ? 1.25 : 1.8;
@@ -281,6 +307,12 @@ function CameraRig({ pathname, reduced, ground }) {
     setCentre({ world: true });
     return () => setCentre({ world: false });
   }, []);
+  // "Skip": the rest of the way in at once
+  useEffect(() => {
+    const skip = () => { const f = flight.current, walk = f?.entrance ? f : f?.next; if (walk?.entrance) walk.clock = ENTRANCE; };
+    addEventListener("centre:seated", skip);
+    return () => removeEventListener("centre:seated", skip);
+  }, []);
   const quadEl = useRef(null), dip = useRef(null);
   const tmp = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector3()), []);
 
@@ -301,7 +333,18 @@ function CameraRig({ pathname, reduced, ground }) {
     if (f) {
       // a dropped frame pauses the flight rather than skipping it ahead
       const dtc = Math.min(dt, 0.05);
-      if (f.seat) {
+      if (f.entrance) {
+        const was = f.clock;
+        f.clock = Math.min(ENTRANCE, was + dtc);
+        f.t = f.clock / ENTRANCE;
+        for (const [at, side] of STEPS) if (at > was && at <= f.clock && f.clock < ENTRANCE) SFX.play("step", { floor: "cinema", side });
+        for (const [at, name] of SEAT_CUES) if (at > was && at <= f.clock && f.clock < ENTRANCE) SFX.play(name);
+        const q = enter(f.clock, f.entrance);
+        entry.t = f.t < 1 ? f.clock : null;
+        camera.position.set(...q.eye);
+        look.current.set(-Math.sin(q.yaw) * Math.cos(q.pitch), Math.sin(q.pitch), -Math.cos(q.yaw) * Math.cos(q.pitch)).multiplyScalar(4).add(camera.position);
+        camera.fov = q.fov;
+      } else if (f.seat) {
         // getting up goes a little quicker than sitting down
         const was = f.clock;
         f.clock = THREE.MathUtils.clamp(was + (f.up ? -dtc * 1.35 : dtc), 0, LENGTH);
@@ -314,7 +357,7 @@ function CameraRig({ pathname, reduced, ground }) {
         look.current.copy(camera.position).addScaledVector(dir, 4);
         camera.fov = q.fov + f.off.fov * left;
       } else f.t = Math.min(1, f.t + dtc / f.dur);
-      if (f.seat) { /* placed above */ } else if (f.path) {
+      if (f.seat || f.entrance) { /* placed above */ } else if (f.path) {
         const e = pace(f.t, f.a, f.b), v = speed(f.t, f.a, f.b), turn = THREE.MathUtils.smootherstep(f.t, 0, f.turn);
         f.path.getPointAt(e, camera.position);
         // where the thing is from here; close to it at the end this is exactly the view to arrive at
@@ -415,7 +458,7 @@ function CameraRig({ pathname, reduced, ground }) {
     SFX.place(getCentre().here, camera.position, dt);
 
     // the blink of dark between the two halves of a cut walk
-    const dark = !f?.fade ? 0 : f.fade > 0 ? THREE.MathUtils.smoothstep(f.t, 0, 0.9) : 1 - THREE.MathUtils.smoothstep(f.t, 0.05, 0.6);
+    const dark = f?.entrance ? 1 - THREE.MathUtils.smoothstep(f.clock - f.start, 0.1, 1.1) : !f?.fade ? 0 : f.fade > 0 ? THREE.MathUtils.smoothstep(f.t, 0, 0.9) : 1 - THREE.MathUtils.smoothstep(f.t, 0.05, 0.6);
     dip.current ??= document.querySelector(".centre-dip");
     if (dip.current && dip.current.dataset.v !== dark.toFixed(3)) dip.current.style.opacity = dip.current.dataset.v = dark.toFixed(3);
 
@@ -616,8 +659,10 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
     addEventListener("resize", set);
     return () => removeEventListener("resize", set);
   }, []);
-  const best = Math.min(1.5, typeof window !== "undefined" ? window.devicePixelRatio : 1, Math.sqrt(PIXELS / area));
-  const dpr = Math.round(best * (0.68 + 0.32 * quality) * 100) / 100;
+  // or the visitor says: sharper, whatever it costs, or faster
+  const { picture, light } = useSettings(), sharp = picture === "sharp", fast = picture === "fast";
+  const best = Math.min(sharp ? 2 : 1.5, typeof window !== "undefined" ? window.devicePixelRatio : 1, Math.sqrt((PIXELS * (sharp ? 1.8 : 1)) / area));
+  const dpr = Math.round(best * (sharp ? 1 : fast ? 0.62 : 0.68 + 0.32 * quality) * 100) / 100;
 
   const room = ROOM_OF_ROUTE[pathname];
   const close = useCentre((s) => s.desk !== "lobby" && s.arrived); // at the typewriter, things meet on a smaller scale
@@ -632,10 +677,16 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   };
 
   return (
-    <div ref={wrap} className="centre-canvas" data-live={live || undefined} aria-hidden="true">
+    <div ref={wrap} className="centre-canvas" style={light === 100 ? undefined : { filter: `brightness(${light}%)` }} data-live={live || undefined} aria-hidden="true">
       <Canvas
         shadows="percentage"
-        onCreated={({ gl }) => { gl.transmissionResolutionScale = 0.5; }} // what a stream of tea refracts needn't be sharp
+        onCreated={({ gl, events, setEvents }) => {
+          gl.transmissionResolutionScale = 0.5; // what a stream of tea refracts needn't be sharp
+          // the scene listens to the whole page, so what is done to the page's own controls would reach what stands behind
+          // them too: left without a ray, it finds nothing there
+          const { compute } = events;
+          setEvents({ compute: (e, ...rest) => { if (!e.target.closest?.("button, a, input, select, label, nav, aside, form, dialog, [role=dialog]")) compute(e, ...rest); } });
+        }}
         frameloop={live ? "always" : "never"}
         dpr={dpr}
         camera={{ position: [30, 34, 26], fov: 36, near: 0.1, far: 300 }}
@@ -659,7 +710,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           {fx && <EffectComposer multisampling={0}>
             {/* the dark where things meet: under furniture, in corners. SMAA smooths the edges, as MSAA can't run with it.
                 Not in the cinema, where the lit screen is all there is to see */}
-            <N8AO ref={settleAO} enabled={room !== "cinema"} halfRes quality="medium" aoRadius={close ? 0.07 : 0.55} distanceFalloff={0.6} intensity={2.6} />
+            <N8AO ref={settleAO} enabled={room !== "cinema" && !fast} halfRes quality="medium" aoRadius={close ? 0.07 : 0.55} distanceFalloff={0.6} intensity={2.6} />
             <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />
             <Noise opacity={0.035} premultiply />
             <Vignette offset={0.25} darkness={0.6} />
