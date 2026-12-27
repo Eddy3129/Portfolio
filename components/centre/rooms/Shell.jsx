@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { ROOMS, WALL_H } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { BAKE, LIVE } from "@/lib/centre/bake";
 
 const T = 0.35; // wall thickness
 const PART_H = 4.6; // partitions between rooms, cut so the overview sees in
@@ -52,7 +53,7 @@ function Floor({ room, k }) {
   });
   const w = room.x1 - room.x0, d = room.z1 - room.z0;
   return (
-    <mesh position={[(room.x0 + room.x1) / 2, 0.02, (room.z0 + room.z1) / 2]} rotation-x={-Math.PI / 2}>
+    <mesh userData={LIVE} position={[(room.x0 + room.x1) / 2, 0.02, (room.z0 + room.z1) / 2]} rotation-x={-Math.PI / 2}>
       <planeGeometry args={[w - T, d - T]} />
       <meshStandardMaterial ref={mat} {...FLOOR[k]} emissive="#000" />
     </mesh>
@@ -93,7 +94,7 @@ function Hotspots({ enabled }) {
 export default function Shell({ pathname }) {
   const { cinema, museum, studio, desk } = ROOMS;
   return (
-    <group>
+    <group userData={BAKE}>
       {/* plinth the building stands on */}
       <mesh position={[0, -0.45, -15]}>
         <boxGeometry args={[46, 0.9, 40]} />

@@ -15,6 +15,7 @@ import { DESK } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { COLS, layLetter } from "@/lib/centre/letter";
 import { SFX } from "@/lib/sfx";
+import { SNAPSHOT, wake } from "@/lib/centre/bake";
 import { signTexture } from "../exhibits/maquette";
 
 // ---- the machine's measurements (metres, the typewriter's own frame: x right, y up, z toward the typist) ----
@@ -139,7 +140,7 @@ function scaleTexture() {
 // the sheet: the letterhead printed, then every typed line, character by character on the column grid, with the
 // small unevenness of real type (each strike its own weight and a hair off the line). The canvas is twice the
 // sheet's height: the transparent upper half is the air above the paper while it is still in the machine.
-function drawSheet(g, lay) {
+function drawSheet(g, lay, letter) {
   const display = cssFont("--font-display", "Georgia, serif"), mono = cssFont("--font-mono", "monospace");
   g.clearRect(0, 0, SW, SH * 2);
   g.save();
@@ -177,9 +178,22 @@ function drawSheet(g, lay) {
     }
   });
   g.globalAlpha = 1;
+  // pencilled where nothing is typed yet: what goes there; and a red tick at the place the next letter lands
+  if (letter?.field) {
+    const n = lay.lines.length;
+    g.textAlign = "left";
+    g.fillStyle = "rgba(90, 80, 72, 0.5)";
+    g.font = `italic 400 27px ${display}`;
+    if (!letter.message) g.fillText("start typing your letter…", ML + 8, baseline(4));
+    if (!letter.name) g.fillText("your name", ML + 8, baseline(n - 2));
+    if (!letter.email) g.fillText("your email, so I can reply", ML + 8, baseline(n - 1));
+    g.fillStyle = "#b0322a";
+    g.fillRect(ML + lay.caret.col * PP - 1, baseline(lay.caret.line) - 20, 2.5, 26);
+  }
   g.restore();
 }
 
+const UNSEEN = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
 // a rod or band between two points
 const UP = new THREE.Vector3(0, 1, 0);
 function Rod({ a, b, r = 0.002, m, seg = 8 }) {
@@ -270,7 +284,7 @@ function Machine({ keysRef, barsRef, carriageRef, paperRef, leverRef, spoolsRef,
         </group>
       ))}
       {/* the keyboard bed and the front apron with its decal */}
-      <Box s={[0.318, 0.004, 0.146]} m={M.enamelDark} position={[0, bedY(0.1) - 0.004, 0.1]} rotation-x={-Math.atan(0.515)} />
+      <Box s={[0.318, 0.004, 0.146]} m={M.enamelDark} position={[0, bedY(0.1) - 0.004, 0.1]} rotation-x={Math.atan(0.515)} />
       <Box s={[0.33, 0.026, 0.006]} m={M.enamel} position={[0, 0.025, 0.171]} />
       <mesh material={decalMat} position={[0, 0.026, 0.1745]}><planeGeometry args={[0.11, 0.016]} /></mesh>
       {/* the deck either side of the basket, and its rear cross-member */}
@@ -306,8 +320,8 @@ function Machine({ keysRef, barsRef, carriageRef, paperRef, leverRef, spoolsRef,
           </group>
         );
       })}
-      {/* the type guide and the ribbon vibrator at the print point */}
-      <Box s={[0.012, 0.006, 0.0012]} m={M.chrome} position={[0, P.y + 0.007, P.z + 0.003]} rotation-x={-LEAN} />
+      {/* the type guide, just under the typed line so it never hides it, and the ribbon vibrator at the print point */}
+      <Box s={[0.012, 0.006, 0.0012]} m={M.chrome} position={[0, P.y - 0.005, P.z + 0.004]} rotation-x={-LEAN} />
       <group ref={vibratorRef} position={[0, P.y - 0.008, P.z + 0.006]}>
         <Box s={[0.03, 0.007, 0.0012]} m={M.chrome} />
         <Box s={[0.028, 0.005, 0.0008]} m={M.ribbon} position={[0, 0.001, 0.001]} />
@@ -452,6 +466,7 @@ export default function Typewriter({ active, reduced }) {
     []
   );
   const keysRef = useRef([]), barsRef = useRef([]), spoolsRef = useRef([]), foldsRef = useRef([]);
+  const machine = useRef();
   const carriageRef = useRef(), paperRef = useRef(), leverRef = useRef(), vibratorRef = useRef();
   const letterRef = useRef(), envelopeRef = useRef(), flapRef = useRef(), waxRef = useRef(), sealToolRef = useRef();
 
@@ -464,6 +479,8 @@ export default function Typewriter({ active, reduced }) {
 
   useFrame((_, dtRaw) => {
     const st = s.current, c = getCentre(), dt = Math.min(dtRaw, 0.05);
+    // three hundred moving parts, wanted only by whoever is typing on them
+    wake(machine.current, c.desk !== "lobby");
     const carriage = carriageRef.current, paper = paperRef.current;
     if (!carriage || !paper) return;
     const posting = c.desk === "posting" || c.desk === "posted";
@@ -473,14 +490,14 @@ export default function Typewriter({ active, reduced }) {
       const prev = st.lay, prevLetter = st.letter;
       st.letter = c.letter;
       st.lay = layLetter(c.letter ?? {});
-      drawSheet(paper.material.map.image.getContext("2d"), st.lay);
+      drawSheet(paper.material.map.image.getContext("2d"), st.lay, c.letter);
       paper.material.map.needsUpdate = true;
       const f = c.letter?.field ?? "message";
       if (prev && prevLetter && active && c.desk === "typing" && f === st.field) {
         const before = prevLetter[f] ?? "", now = c.letter[f] ?? "";
         const { line, col } = st.lay.caret;
         if (now.length > before.length) {
-          const ch = now[now.length - 1];
+          const ch = now[(c.letter.at ?? now.length) - 1] ?? now[now.length - 1];
           if (line > prev.caret.line) {
             // Enter, or the line ran out: the return lever throws the carriage home and feeds a line
             st.ret = 1;
@@ -523,6 +540,8 @@ export default function Typewriter({ active, reduced }) {
       }
       if (st.mode !== "posting" && st.mode !== "posted") {
         // the letter is final: the fold's panels show it from here on
+        drawSheet(paper.material.map.image.getContext("2d"), layLetter({ ...c.letter, field: undefined })); // the pencil marks rubbed out
+        paper.material.map.needsUpdate = true;
         foldsRef.current.slice(3).forEach((m) => (m.material.map.needsUpdate = true));
       }
     } else st.post = 0;
@@ -573,7 +592,7 @@ export default function Typewriter({ active, reduced }) {
       barsRef.current[i].rotation.x = -(REST + (STRIKE - REST) * p);
       lift = Math.max(lift, p);
     }
-    vibratorRef.current.position.y = PRINT.y - 0.008 + lift * 0.007;
+    vibratorRef.current.position.y = PRINT.y - 0.019 + lift * 0.018; // at rest below the line, so the last letters can be read
     for (let i = 0; i <= KEYS.length; i++) {
       if (!st.dip[i]) continue;
       st.dip[i] = Math.max(0, st.dip[i] - dt / 0.14);
@@ -588,26 +607,21 @@ export default function Typewriter({ active, reduced }) {
     st.spool = Math.max(0, st.spool - dt * 3);
   });
 
-  // in the room, the machine is the way to the letter: click it to sit down; seated, a click puts you back in the form
-  const sit = (e) => {
-    if (!active) return;
-    e.stopPropagation();
+  const refocus = (e) => {
     const c = getCentre();
-    if (c.desk === "lobby") {
-      SFX.play("tick");
-      setCentre({ desk: "typing" });
-    } else if (c.desk === "typing") document.getElementById(`letter-${c.letter?.field ?? "message"}`)?.focus();
+    if (!active || c.desk !== "typing") return;
+    e.stopPropagation();
+    document.getElementById(`letter-${c.letter?.field ?? "message"}`)?.focus();
   };
   const m = DESK.machine;
   return (
     <group position={[m.x, m.y, m.z]}>
-      <group
-        onClick={sit}
-        onPointerOver={() => active && getCentre().desk !== "posted" && (document.body.style.cursor = "pointer")}
-        onPointerOut={() => active && (document.body.style.cursor = "")}
-      >
+      <group ref={machine} userData={SNAPSHOT}>
         <Machine keysRef={keysRef} barsRef={barsRef} carriageRef={carriageRef} paperRef={paperRef} leverRef={leverRef} spoolsRef={spoolsRef} vibratorRef={vibratorRef} tex={tex} />
       </group>
+      {/* seated, a click on the machine puts you back in the letter. (Standing, it does nothing: a click there is
+          someone taking the mouse to look round. Sitting is the chair, or the prompt.) */}
+      <mesh position={[0, 0.16, 0]} material={UNSEEN} onClick={refocus}><boxGeometry args={[0.44, 0.34, 0.36]} /></mesh>
       <Post letterRef={letterRef} foldsRef={foldsRef} envelopeRef={envelopeRef} flapRef={flapRef} waxRef={waxRef} sealToolRef={sealToolRef} tex={tex} />
     </group>
   );

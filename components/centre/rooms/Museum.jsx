@@ -12,11 +12,13 @@ import { Outlines } from "../exhibits/maquette";
 import Draped from "../exhibits/Draped";
 import InfoBoard from "../exhibits/InfoBoard";
 import { OFF } from "@/lib/centre/debug";
+import { BAKE, isAway, LIVE, SNAPSHOT, wake } from "@/lib/centre/bake";
 
 const R = ROOMS.museum;
 const H = 9.5; // the gallery's ceiling line: track lights and rising walls stop here
 const BRASS = { color: "#b08a4a", metalness: 0.8, roughness: 0.32 };
 const METAL = { color: "#111214", metalness: 0.7, roughness: 0.35 };
+const UNSEEN = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
 const PLINTH_MAT = { color: "#e6e1d7", roughness: 0.72 };
 
 // lettering and plaque numbers are drawn once into canvas textures, so they stay crisp and cost one quad each
@@ -48,7 +50,7 @@ const rand = (k) => {
   const x = Math.sin(k * 127.1) * 43758.5453;
   return x - Math.floor(x);
 };
-function travertine() {
+export function travertine() {
   return noiseCanvas(512, 512, (g, w, h) => {
     g.fillStyle = "#d8cbb2";
     g.fillRect(0, 0, w, h);
@@ -176,14 +178,21 @@ function Vaults({ active }) {
   });
   const W = R.x1 - R.x0, span = (R.z1 - R.z0) / 2, r = span / 2, slot = 0.16; // slot: half-angle of the skylight
   return (
-    <group ref={g}>
+    <group ref={g} userData={LIVE}>
       {[R.z0 + r, R.z0 + span + r].map((zc) => (
         <group key={zc} position={[(R.x0 + R.x1) / 2, H, zc]} scale={[1, 0.32, 1]}>
           {/* two halves of the barrel, meeting short of the crown */}
           {[0, 1].map((h) => (
             <mesh key={h} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[r, r, W, 48, 1, true, h ? Math.PI / 2 + slot : Math.PI * 1.5 + 0, Math.PI / 2 - slot]} />
-              <meshStandardMaterial map={tex} color="#c9d0d4" roughness={0.9} side={THREE.DoubleSide} />
+              <cylinderGeometry args={[r, r, W, 48, 1, true, h ? Math.PI / 2 + slot : 0, Math.PI / 2 - slot]} />
+              <meshStandardMaterial map={tex} color="#dcd6cb" emissiveMap={tex} emissive="#ffeed6" emissiveIntensity={0.34} roughness={0.9} side={THREE.DoubleSide} />
+            </mesh>
+          ))}
+          {/* the half-moon of wall closing the barrel at either end */}
+          {[-1, 1].map((e) => (
+            <mesh key={e} position-x={e * (W / 2 - 0.36)} rotation-y={(-e * Math.PI) / 2}>
+              <circleGeometry args={[r, 48, 0, Math.PI]} />
+              <meshStandardMaterial map={tex} color="#dcd6cb" emissiveMap={tex} emissive="#ffeed6" emissiveIntensity={0.34} roughness={0.9} />
             </mesh>
           ))}
           {/* the daylight in the slot */}
@@ -197,7 +206,7 @@ function Vaults({ active }) {
       {[R.z0 + 0.4, R.z0 + span, R.z1 - 0.4].map((z) => (
         <mesh key={z} position={[(R.x0 + R.x1) / 2, H - 0.3, z]}>
           <boxGeometry args={[W, 0.6, 0.8]} />
-          <meshStandardMaterial map={tex} color="#c9d0d4" roughness={0.9} />
+          <meshStandardMaterial map={tex} color="#dcd6cb" emissiveMap={tex} emissive="#ffeed6" emissiveIntensity={0.34} roughness={0.9} />
         </mesh>
       ))}
     </group>
@@ -251,13 +260,10 @@ function Partition({ x, z, project }) {
     <group position={[x, 0, z]}>
       <mesh position-y={h / 2 + 0.03}>
         <boxGeometry args={[w, h - 0.06, d]} />
-        <meshStandardMaterial color="#ece6da" roughness={0.9} />
+        {/* travertine on every face: it is walked round. The far face gets no lamp, so the stone holds a little light */}
+        <meshStandardMaterial map={tex} emissiveMap={tex} emissive="#ffffff" emissiveIntensity={0.14} roughness={0.85} />
       </mesh>
-      {/* its front face in travertine; a shadow gap at the foot */}
-      <mesh position={[0, h / 2 + 0.03, d / 2 + 0.001]}>
-        <planeGeometry args={[w, h - 0.06]} />
-        <meshStandardMaterial map={tex} roughness={0.85} />
-      </mesh>
+      {/* a shadow gap at the foot */}
       <mesh position={[0, 0.015, 0]}>
         <boxGeometry args={[w - 0.04, 0.03, d - 0.04]} />
         <meshStandardMaterial color="#141210" />
@@ -275,7 +281,7 @@ function Partition({ x, z, project }) {
           <boxGeometry args={[1.64, 1.0, 0.01]} />
           <meshStandardMaterial color="#b8904f" metalness={0.75} roughness={0.35} />
         </mesh>
-        <mesh ref={pic} position-z={0.032}>
+        <mesh ref={pic} userData={LIVE} position-z={0.032}>
           <planeGeometry args={[1.6, 0.96]} />
           <meshStandardMaterial color="#d7d0c4" roughness={0.6} />
         </mesh>
@@ -287,6 +293,11 @@ function Partition({ x, z, project }) {
 // walls that rise out of the low partitions while you're in the museum (the lobby looks in over them)
 function RisingWalls({ active }) {
   const g = useRef();
+  const stone = useMemo(() => {
+    const t = travertine();
+    t.repeat.set((R.z1 - R.z0) / 3.2, (H - 4.6) / 3.2);
+    return t;
+  }, []);
   useFrame((_, dt) => {
     const k = g.current.userData;
     k.v = (k.v ?? 0) + ((active ? 1 : 0) - (k.v ?? 0)) * (1 - Math.exp(-dt / 0.35));
@@ -296,11 +307,11 @@ function RisingWalls({ active }) {
   const wall = (x, z0, z1, y0, y1) => (
     <mesh position={[x, (y0 + y1) / 2 - 1.1, (z0 + z1) / 2]}>
       <boxGeometry args={[0.3, y1 - y0, z1 - z0]} />
-      <meshStandardMaterial color="#d4c7ad" roughness={0.9} />
+      <meshStandardMaterial map={stone} roughness={0.85} />
     </mesh>
   );
   return (
-    <group ref={g} position-y={1.1}>
+    <group ref={g} position-y={1.1} userData={LIVE}>
       {wall(0.35, R.z0, R.z1, 4.6, H)}
       {wall(R.x1 - 0.2, R.z0, R.z1, 1.1, H)}
     </group>
@@ -368,7 +379,7 @@ function TrackLight({ x, z, index }) {
 // A round plinth with a turntable: the work on top turns slowly by itself, and the visitor standing at it can
 // drag it round. Hover lights it; a click walks up to it.
 function Plinth({ x, z, ry, index, project, active }) {
-  const turn = useRef(), body = useRef();
+  const turn = useRef(), work = useRef(), asleep = useRef(false), settled = useRef(false);
   const spin = useRef({ angle: index * 0.7, vel: 0, drag: null });
   const at = useCentre((s) => s.exhibit === index);
   // the label on the pedestal's face: the work's name, who it was made with or for, and when
@@ -405,6 +416,11 @@ function Plinth({ x, z, ry, index, project, active }) {
       s.angle += (s.vel + (getCentre().inspect ? 0 : 0.12)) * dt; // and the table creeps round, except while inspected
     }
     turn.current.rotation.y = s.angle;
+    // the one work the visitor stands at, or is walking up to, lives; the others are still copies of themselves
+    const on = at || getCentre().aim?.id === `work${index}`;
+    asleep.current = !on && settled.current;
+    if (on || settled.current) wake(work.current, on);
+    if (isAway(work.current)) settled.current = true;
   });
   useEffect(() => {
     // dragging the work you stand at turns its table
@@ -425,8 +441,7 @@ function Plinth({ x, z, ry, index, project, active }) {
   const Model = model?.[1];
   return (
     <group position={[x, 0, z]} rotation-y={ry}>
-      <group
-        ref={body}
+      <mesh position-y={1.15} material={UNSEEN}
         onPointerOver={(e) => {
           if (!active) return;
           e.stopPropagation();
@@ -454,6 +469,9 @@ function Plinth({ x, z, ry, index, project, active }) {
           setCentre({ exhibit: index, hoverExhibit: -1 });
         }}
       >
+        <boxGeometry args={[PLINTH.w, 2.3, PLINTH.w]} />
+      </mesh>
+      <group>
         {/* a square pedestal: recessed dark kick, pale body, a thin top; the number on a small plate */}
         <mesh position-y={0.04}>
           <boxGeometry args={[PLINTH.w - 0.08, 0.08, PLINTH.w - 0.08]} />
@@ -493,17 +511,17 @@ function Plinth({ x, z, ry, index, project, active }) {
           </group>
         )}
         {/* the turntable and the work on it */}
-        <group ref={turn} position-y={PLINTH.h + 0.03}>
+        <group ref={turn} userData={LIVE} position-y={PLINTH.h + 0.03}>
           <mesh position-y={0.02}>
             <cylinderGeometry args={[PLINTH.r - 0.05, PLINTH.r - 0.05, 0.04, 72]} />
             <meshStandardMaterial color="#26221f" roughness={0.55} />
           </mesh>
-          <group position-y={0.04} scale={model?.[2] ?? 1}>
-            {OFF.has("models") ? null : Model ? <Outlines.Provider value={at}><Model running={at} /></Outlines.Provider> : <Draped seed={index * 1.7 + 1} />}
+          <group ref={work} userData={SNAPSHOT} position-y={0.04} scale={model?.[2] ?? 1}>
+            {OFF.has("models") ? null : Model ? <Outlines.Provider value={at}><Model running={at} asleep={asleep} /></Outlines.Provider> : <Draped seed={index * 1.7 + 1} />}
           </group>
         </group>
       </group>
-      {project && !OFF.has("boards") && <InfoBoard project={project} index={index} position={[BOARD_LOCAL.x, 0, BOARD_LOCAL.z]} rotationY={BOARD_LOCAL.ry} />}
+      {project && !OFF.has("boards") && <group userData={LIVE}><InfoBoard project={project} index={index} position={[BOARD_LOCAL.x, 0, BOARD_LOCAL.z]} rotationY={BOARD_LOCAL.ry} /></group>}
     </group>
   );
 }
@@ -534,13 +552,13 @@ function WallTitle() {
   );
 }
 
-export default function Museum({ active, projects = [] }) {
+export default function Museum({ active, inside, projects = [] }) {
   return (
-    <group>
+    <group userData={BAKE}>
       <Surfaces />
-      <Vaults active={active} />
+      <Vaults active={inside} />
       <WallTitle />
-      <RisingWalls active={active} />
+      <RisingWalls active={inside} />
       {PLINTHS.map(({ x, z, ry, wall }, i) => (
         <group key={i}>
           <Plinth x={x} z={z} ry={ry} index={i} project={projects[i]} active={active} />
@@ -564,10 +582,11 @@ export default function Museum({ active, projects = [] }) {
       {/* a soft ceiling wash over the plinths, then two spots; the cans and cones carry the look */}
       <rectAreaLight args={["#fff3e2", 3.6, 20, 12]} position={[11, H - 0.6, -25]} rotation-x={-Math.PI / 2} />
       {/* daylight from the vault slots, and a low warm fill so the travertine glows */}
-      {active && [R.z0 + 5.5, R.z0 + 16.5].map((z) => (
-        <rectAreaLight key={z} args={["#eef3f8", 3, 20, 1.2]} position={[11, H + 0.6, z]} rotation-x={-Math.PI / 2} />
+      {/* always mounted, only dimmed: adding or removing a light makes three.js recompile every shader in the building */}
+      {[R.z0 + 5.5, R.z0 + 16.5].map((z) => (
+        <rectAreaLight key={z} color="#eef3f8" width={20} height={1.2} intensity={inside ? 3 : 0} position={[11, H + 0.6, z]} rotation-x={-Math.PI / 2} />
       ))}
-      {active && <pointLight position={[11, 3.2, -18]} intensity={9} distance={18} color="#ffd9a8" />}
+      <pointLight position={[11, 3.2, -18]} intensity={inside ? 9 : 0} distance={18} color="#ffd9a8" />
       <spotLight position={[7, H - 1.2, -20]} target-position={[6, 1, -26]} angle={0.9} penumbra={0.8} intensity={55} color="#fff0dc" distance={26} />
       <spotLight position={[15, H - 1.2, -20]} target-position={[16, 1, -26]} angle={0.9} penumbra={0.8} intensity={55} color="#fff0dc" distance={26} />
       {/* benches facing the cases */}

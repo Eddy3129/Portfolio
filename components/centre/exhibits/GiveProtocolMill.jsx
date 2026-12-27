@@ -299,7 +299,7 @@ function Jar({ j, levelRef, plateRef, plate, plateAt, plateRy }) {
   );
 }
 
-export default function GiveProtocolMill({ running = true, speed = 1 }) {
+export default function GiveProtocolMill({ running = true, speed = 1, asleep }) {
   const clock = useRef({ t: 0, camp: -1, you: -1 });
   const wheel = useRef(), pit = useRef(), pinion = useRef(), cam = useRef(), stamp = useRef(), blank = useRef(), coin = useRef();
   const vane = useRef(), flow = useRef(), campLevel = useRef(), youLevel = useRef(), campPlate = useRef(), youPlate = useRef();
@@ -403,6 +403,7 @@ export default function GiveProtocolMill({ running = true, speed = 1 }) {
   }), [tex]);
 
   useFrame((state, dt) => {
+    if (asleep?.current) return; // a still copy stands in for it (lib/centre/bake.js)
     // the cutaway: a wall whose outside faces the camera sinks to its footing, and rises again as the turntable turns
     walls.current.forEach((g, i) => {
       WN.set(0, 0, 1).transformDirection(g.matrixWorld);

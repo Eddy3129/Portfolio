@@ -357,7 +357,7 @@ function Plant({ position, s = 1, pot = PAL.terracotta, refFn, tall }) {
 // a cable laid along the floor and up into a machine
 const cable = (pts) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), 32, 0.0026, 5);
 
-export default function MyTaxMateLine({ running = true, speed = 1 }) {
+export default function MyTaxMateLine({ running = true, speed = 1, asleep }) {
   const clock = useRef({ t: 0, k: [-2, -2, -2], shown: -1, said: -2, mon: "" });
   const slips = useRef([]), mats = useRef([]), tags = useRef([]), marks = useRef([]), belt = useRef(), rollers = useRef([]);
   const sheet = useRef(), sheetPlane = useRef(), bar = useRef(), monitor = useRef(), plunger = useRef(), ink = useRef(), carts = useRef([]);
@@ -419,6 +419,7 @@ export default function MyTaxMateLine({ running = true, speed = 1 }) {
   }, []);
 
   useFrame((state, dt) => {
+    if (asleep?.current) return; // a still copy stands in for it (lib/centre/bake.js)
     const c = clock.current;
     const step = Math.min(dt, 0.05) * (running ? 1 : 0.35) * speed;
     c.t += step;

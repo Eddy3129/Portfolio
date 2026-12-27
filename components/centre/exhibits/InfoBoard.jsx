@@ -80,6 +80,7 @@ function drawBoard(c, { no, year, title, summary, medium, story, photos, fonts }
   g.textBaseline = "alphabetic";
 }
 
+const OAK = new THREE.MeshStandardMaterial({ color: "#9a7046", roughness: 0.7, emissive: "#6b4a2a", emissiveIntensity: 0.12 });
 export default function InfoBoard({ project, index, position, rotationY }) {
   const { tex, canvas } = useMemo(() => {
     const c = document.createElement("canvas");
@@ -136,6 +137,9 @@ export default function InfoBoard({ project, index, position, rotationY }) {
         <Part key={x} position={[x, 0.55, 0]} material={MAT.brass} edges={false}><cylinderGeometry args={[0.012, 0.012, 1.02, 12]} /></Part>
       ))}
       <Part position-y={1.5} material={MAT.dark}><boxGeometry args={[0.88, 1.2, 0.03]} /></Part>
+      {/* its back, seen by anyone who walks round it: an oak panel in the dark frame, braced across */}
+      <Part position={[0, 1.5, -0.017]} material={OAK}><boxGeometry args={[0.8, 1.12, 0.008]} /></Part>
+      {[1.18, 1.82].map((y) => <Part key={y} position={[0, y, -0.026]} material={MAT.dark}><boxGeometry args={[0.8, 0.05, 0.016]} /></Part>)}
       <mesh position={[0, 1.5, 0.017]}>
         <planeGeometry args={[0.84, 1.155]} />
         <meshBasicMaterial map={tex} toneMapped={false} />

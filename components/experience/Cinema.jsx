@@ -67,8 +67,8 @@ const onStorage = (fn) => {
 const readNarration = () => localStorage.getItem(NARRATION) === "on";
 const writeNarration = (on) => { localStorage.setItem(NARRATION, on ? "on" : "off"); dispatchEvent(new Event("narration")); };
 
-// The footage: each photo fills the screen, sharp in front of a blurred, darkened copy of itself,
-// pushing in slowly; the description plays underneath as subtitles, one part per photo.
+// The footage: a landscape photo fills the whole screen; an upright one stands full height in front of a blurred,
+// darkened copy of itself. Each pushes in slowly; the description plays underneath as subtitles, one part per photo.
 function Footage({ exp, clock, timing }) {
   const photos = exp.photo ?? [];
   const n = Math.max(1, photos.length);
@@ -97,7 +97,7 @@ function Footage({ exp, clock, timing }) {
       {photos.map((p, k) => (
         <div key={p.id ?? p.url} className="cin-shot" data-on={k === photo ? "" : undefined}>
           <Image src={p.url} alt="" fill sizes="10vw" className="cin-shot-back" aria-hidden="true" />
-          <Image src={p.url} alt={`${exp.title}, photo ${k + 1} of ${photos.length}`} fill sizes="80vw" className="cin-shot-main" />
+          <Image src={p.url} alt={`${exp.title}, photo ${k + 1} of ${photos.length}`} fill sizes="100vw" quality={90} className="cin-shot-main" onLoad={(e) => { if (e.target.naturalWidth > e.target.naturalHeight * 1.15) e.target.dataset.fills = ""; }} />
         </div>
       ))}
       <div className="cin-shade" aria-hidden="true" />
@@ -200,7 +200,6 @@ export default function Cinema({ experiences = [] }) {
   }, [scene, rect]);
   const progress = useRef(0);
   const bar = useRef(null), clock = useRef(null);
-  const hold = useRef(false);
   const motor = useRef(null);
   const voice = useRef(null);
 
@@ -261,7 +260,7 @@ export default function Cinema({ experiences = [] }) {
   }, [shown, timings]);
   useEffect(() => motor.current?.gain(narrated ? 0.035 : 0.08, 0.4), [narrated]);
 
-  // auto-advance like a running reel; hovering the screen holds the scene
+  // auto-advance like a running reel
   useEffect(() => {
     setCentre({ playing, lamp: 1 });
     if (!playing) { voice.current?.pause(); return; }
@@ -270,13 +269,12 @@ export default function Cinema({ experiences = [] }) {
     const tick = (now) => {
       const a = voice.current;
       if (a && scene === shown) {
-        // the voice is the clock while it speaks; the reel holds and resumes with it
+        // the voice is the clock while it speaks; the reel follows it
         a.muted = !SFX.on; // the site's sound switch silences the narrator too
-        if (hold.current) { if (!a.paused) a.pause(); }
-        else if (a.paused && !a.ended) a.play().catch(() => {});
+        if (a.paused && !a.ended) a.play().catch(() => {});
         const spoken = (a.ended ? a.duration : a.currentTime) / lengths[scene];
         progress.current = a.ended ? progress.current + (now - last) / 1000 / lengths[scene] : Math.max(progress.current, spoken);
-      } else if (!hold.current) progress.current += (now - last) / 1000 / lengths[scene];
+      } else progress.current += (now - last) / 1000 / lengths[scene];
       last = now;
       if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, progress.current)})`;
       if (clock.current) clock.current.textContent = tc(starts[scene] + Math.min(1, progress.current) * lengths[scene]);
@@ -304,6 +302,24 @@ export default function Cinema({ experiences = [] }) {
   }, []);
   useEffect(() => motor.current?.gain(playing ? 0.08 : 0.0001, playing ? 0.2 : 0.4), [playing]);
 
+  // the house lights rule: once the mouse has been still a while, the controls fade off the picture
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let id;
+    const wake = () => {
+      setIdle(false);
+      clearTimeout(id);
+      id = setTimeout(() => setIdle(true), 3500);
+    };
+    wake();
+    const events = ["pointermove", "pointerdown", "keydown", "scroll"];
+    events.forEach((e) => addEventListener(e, wake, { passive: true }));
+    return () => {
+      clearTimeout(id);
+      events.forEach((e) => removeEventListener(e, wake));
+    };
+  }, []);
+
   const exp = reel[shown];
   if (!exp) return null;
   const skills = (exp.skill ?? []).filter(Boolean);
@@ -311,16 +327,14 @@ export default function Cinema({ experiences = [] }) {
 
   return (
     <>
-      <section className="cin" aria-label="Experience, as a reel">
+      <section className="cin" data-idle={idle && playing ? "" : undefined} aria-label="Experience, as a reel">
         <h1 className="sr-only">Experience</h1>
         {rect && (
           // the rig warps this box onto the screen's four corners every frame (CSS matrix3d)
-          <div className="cin-quad" data-screen-quad style={{ width: rect.width, height: rect.height }}>
+          <div className="cin-quad" data-screen-quad style={{ width: rect.width, height: rect.height, "--top": `${rect.top}px`, "--tall": `${rect.height}px` }}>
             <div
               className="cin-screen"
               style={{ opacity: on ? 1 : 0 }}
-              onPointerEnter={() => (hold.current = true)}
-              onPointerLeave={() => (hold.current = false)}
               aria-live="polite"
             >
               <div className="cin-frame" key={exp.id}>
@@ -399,6 +413,7 @@ export default function Cinema({ experiences = [] }) {
               </button>
             </div>
             {/* the reel as a strip of 35 mm film: one frame per scene, perforations and edge printing either side */}
+            <div className="strip-fold">
             <div className="strip" ref={strip}>
               <ol className="strip-frames">
                 {reel.map((e, n) => (
@@ -422,6 +437,7 @@ export default function Cinema({ experiences = [] }) {
                   </li>
                 ))}
               </ol>
+            </div>
             </div>
           </div>
         )}

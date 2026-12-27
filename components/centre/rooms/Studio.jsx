@@ -16,6 +16,7 @@ import * as THREE from "three";
 import { ROOMS, STUDIO, DESK_SCROLL } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { BAKE, LIVE } from "@/lib/centre/bake";
 import { aboutData } from "@/components/about/aboutData";
 
 const R = ROOMS.studio;
@@ -26,7 +27,7 @@ const FZ = R.z1 - 0.175; // inner face of the street sill
 // the bio hand scroll on the writing desk: the head (stave) at the left, opening rightward. The tie loosens and the
 // head lifts off the roll (TIE s), then the roll travels right (UNROLL s). The roll is the bare roller (R_CORE) with
 // the whole scroll wound on it (R_FULL); WRAP is the wrapper silk (包首) at the head, all a rolled scroll shows
-const SCROLL_W = DESK_SCROLL.w, TIE = 0.35, UNROLL = 1.1, R_CORE = 0.011, R_FULL = 0.034, WRAP = 0.018, STRAP = 0.2;
+const SCROLL_W = DESK_SCROLL.w, TIE = 0.35, UNROLL = 1.6, R_CORE = 0.011, R_FULL = 0.034, WRAP = 0.018, STRAP = 0.2;
 const T = STUDIO.table, P = STUDIO.pegboard, G = STUDIO.globe, C = STUDIO.cork, TEA = STUDIO.tea, HX = STUDIO.hall.x;
 const BEAM_Y = 4.3; // the lantern beam: nothing in the room stands above 4.4 m
 
@@ -177,15 +178,6 @@ function paintWith(srcs, w, h, draw) {
   });
   return t;
 }
-// a soft round pool of warm light: the halo that lifts whatever in the study is under the pointer
-const GLOW = typeof document === "undefined" ? null : paint(256, 256, (g, w) => {
-  const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-  gr.addColorStop(0, "rgba(255,214,150,1)");
-  gr.addColorStop(0.55, "rgba(255,190,110,0.45)");
-  gr.addColorStop(1, "rgba(255,170,80,0)");
-  g.fillStyle = gr;
-  g.fillRect(0, 0, w, w);
-});
 const SANS = "ui-sans-serif, system-ui, -apple-system, Helvetica, Arial, sans-serif";
 const SERIF = "Baskerville, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
 const BRUSH = '"Xingkai TC", "Xingkai SC", "STXingkai", "Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", serif'; // running script
@@ -496,7 +488,7 @@ function pine(g, x, y, h, lean, seed) {
     }
   }
 }
-function shanshui() {
+export function shanshui() {
   const W = 1024, H = 2560;
   return paint(W, H, (g) => {
     brocade(g, 0, 0, W, H, "#8f9a8e", "rgba(236,232,214,0.2)", 26);
@@ -609,7 +601,7 @@ function shanshui() {
 }
 
 // ---- the walls: grey-green silk damask, an ogee lattice with a peony medallion in each cell, tone on tone ----
-function damaskTexture() {
+export function damaskTexture() {
   return paint(512, 512, (g, w, h) => {
     g.fillStyle = "#5c6658";
     g.fillRect(0, 0, w, h);
@@ -839,7 +831,7 @@ function handScroll() {
 // colophon with the name seal at the tail, by the roller. No body text: the page sets the words on the field.
 function bioScroll() {
   const D = DESK_SCROLL;
-  return paintWith(["/avatar.jpg"], 3200, Math.round(3200 * (D.h / D.w)), (g, w, h, [face]) => {
+  return paintWith(["/portrait.png"], 3200, Math.round(3200 * (D.h / D.w)), (g, w, h, [face]) => {
     const bt = Math.round(h * D.band), fw = Math.round(w * D.front), cw = Math.round(w * D.colophon);
     const wrap = Math.round(w * WRAP), sep = 18, x1 = w - cw; // the text field runs from fw to x1
     brocade(g, 0, 0, w, h, "#4c6670", "rgba(214,192,140,0.22)", 18);
@@ -866,41 +858,32 @@ function bioScroll() {
     g.font = `600 26px ${SERIF}`;
     g.fillText("EDDY LIM", fx, h - bt - 44);
     seal(g, wrap + sep + 30, bt + 66, 34, 64, "如意", false);
-    // the colophon at the right end: his portrait in a tall oval, faded into the paper, then the name and its seal
-    const cx = (x1 + sep + w) / 2, ow = Math.min(220, cw - 110), oh = Math.round(ow * 1.55), oy = bt + 30 + oh / 2;
+    // the colophon at the right end: his portrait, cut out of its photo and set straight on the paper, head and
+    // collar whole, the shoulders fading out at the foot; then the name and its seal
+    const cx = (x1 + sep + w) / 2, os = cw - sep - 40, oy = bt + 40;
     if (face) {
       const o = document.createElement("canvas");
-      o.width = ow;
-      o.height = oh;
+      o.width = o.height = os;
       const q = o.getContext("2d");
-      // cover the oval with the face centred: the photo's face sits right of its centre and a little high
-      const k = Math.max(ow / face.width, oh / face.height) * 1.12;
-      q.drawImage(face, (ow - face.width * k) * 0.42, (oh - face.height * k) * 0.3, face.width * k, face.height * k);
-      // the fade: an elliptical vignette, solid in the middle, gone at the rim
+      q.imageSmoothingQuality = "high";
+      q.drawImage(face, 0, 0, os, os);
       q.globalCompositeOperation = "destination-in";
-      q.save();
-      q.translate(ow / 2, oh / 2);
-      q.scale(1, oh / ow);
-      const fade = q.createRadialGradient(0, 0, ow * 0.18, 0, 0, ow / 2);
+      const fade = q.createLinearGradient(0, os * 0.74, 0, os);
       fade.addColorStop(0, "rgba(0,0,0,1)");
-      fade.addColorStop(0.62, "rgba(0,0,0,0.85)");
+      fade.addColorStop(0.5, "rgba(0,0,0,0.5)");
       fade.addColorStop(1, "rgba(0,0,0,0)");
       q.fillStyle = fade;
-      q.beginPath();
-      q.arc(0, 0, ow / 2, 0, Math.PI * 2);
-      q.fill();
-      q.restore();
-      // laid on the paper softly, a touch warm, as if printed on it
+      q.fillRect(0, 0, os, os);
+      // a touch warm, as if printed on the paper
       g.save();
-      g.globalAlpha = 0.78;
-      g.filter = "sepia(0.35) saturate(0.85) contrast(0.95)";
-      g.drawImage(o, cx - ow / 2, oy - oh / 2);
+      g.filter = "sepia(0.2) saturate(0.9)";
+      g.drawImage(o, cx - os / 2, oy);
       g.restore();
     }
     g.fillStyle = "#17120f";
     g.font = `600 30px ${SERIF}`;
-    g.fillText("E. LIM", cx, oy + oh / 2 + 34);
-    seal(g, cx, Math.min(oy + oh / 2 + 118, h - bt - 72), 80, 130, "林印");
+    g.fillText("E. LIM", cx, oy + os + 26);
+    seal(g, cx, oy + os + 126, 80, 130, "林印");
   });
 }
 
@@ -985,7 +968,7 @@ function Boxes({ list, m }) {
   );
 }
 // The study is explored by clicking it: the desk opens the story, the curio shelf the toolkit, the sphere the
-// languages. On the about page only, the pointer turns to a hand over the thing and `hot` lifts its halo; a click
+// languages. On the about page only, the pointer turns to a hand over the thing; a click
 // turns the camera to it. Clicking anywhere else does nothing (the page has Esc and "Roll it up").
 const onAbout = () => location.pathname.startsWith("/about");
 function useHotspot(focus) {
@@ -1005,6 +988,7 @@ function useHotspot(focus) {
     onClick: (e) => {
       if (!onAbout()) return;
       e.stopPropagation();
+      if (e.delta > 6) return; // the end of a drag, not a click
       hot.current = 0;
       document.body.style.cursor = "";
       if (getCentre().studio === focus) return;
@@ -1012,10 +996,20 @@ function useHotspot(focus) {
       setCentre({ studio: focus });
     },
   };
-  return { hot, bind };
+  return bind;
 }
-// ease a halo's opacity toward a target
-const easeTo = (m, want, dt) => (m.opacity += (want - m.opacity) * (1 - Math.exp(-dt / 0.15)));
+// A piece to walk up to: a plain unseen box round it takes the click (its own meshes don't: steam and other hidden
+// parts would catch the pointer all over the room).
+const UNSEEN = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
+function Piece({ focus, box, at, children }) {
+  const bind = useHotspot(focus);
+  return (
+    <group>
+      {children}
+      <mesh position={at} material={UNSEEN} {...bind}><boxGeometry args={box} /></mesh>
+    </group>
+  );
+}
 
 // the shapes made once: the mountain brush rest, the qin, the vessels on lathes
 const GEO = {
@@ -1532,7 +1526,7 @@ function Room() {
 }
 
 // ---- silk lanterns: a hexagonal palace lantern on a beam, and a standing lantern by the shelf ----
-function silkTexture() {
+export function silkTexture() {
   return paint(512, 256, (g, w, h) => {
     g.fillStyle = "#e9b878";
     g.fillRect(0, 0, w, h);
@@ -1788,15 +1782,10 @@ const BAYS = aboutData.techStack.map((grp, k) => {
 function CurioShelf() {
   const tex = useMemo(() => BAYS.map((b, k) => ({ label: bayLabel(b.grp, k), tablets: b.grp.items.map(tabletTexture) })), []);
   const { w, h, d } = SH;
-  const { hot, bind } = useHotspot("tools"), halo = useRef();
-  useFrame((_, dt) => easeTo(halo.current.material, hot.current ? 0.28 : 0, dt));
+  const bind = useHotspot("tools");
   return (
-    <group position={[WX, P.y, P.z]} rotation-y={Math.PI / 2} {...bind}>
-      {/* the halo that lifts the shelf under the pointer */}
-      <mesh ref={halo} position-z={d + 0.04} raycast={() => null}>
-        <planeGeometry args={[w + 0.4, h + 0.4]} />
-        <meshBasicMaterial map={GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </mesh>
+    <group position={[WX, P.y, P.z]} rotation-y={Math.PI / 2}>
+      <mesh position-z={d / 2} material={UNSEEN} {...bind}><boxGeometry args={[w, h, d + 0.1]} /></mesh>
       {/* the carcase: sides, top crest, plinth, the back, three row boards */}
       <Box s={[w, h, 0.02]} m={M.huaDark} position-z={0.01} />
       {[-1, 1].map((s) => <Box key={s} s={[0.05, h, d]} m={M.zitan} position={[s * (w / 2 - 0.025), 0, d / 2]} />)}
@@ -2148,15 +2137,11 @@ const DESK_BRASS = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sz) => {
   ];
 }));
 function StudyDesk({ mats, spandrel }) {
-  const { hot, bind } = useHotspot("story"), halo = useRef();
-  // at rest a slow warm pulse on the desk says "here"; under the pointer it brightens; once open it goes
-  useFrame((_, dt) => {
-    const want = getCentre().studio === "story" ? 0 : hot.current ? 0.55 : 0.22 + 0.1 * Math.sin(performance.now() / 650);
-    easeTo(halo.current.material, want, dt);
-  });
+  const bind = useHotspot("story");
   const LX = DW / 2 - 0.09, LZ = DD / 2 - 0.07, AY = DH - 0.115, AZ = DD / 2 - 0.06; // legs; the aprons' middle
   return (
-    <group position={[DK.x, 0, DK.z]} {...bind}>
+    <group position={[DK.x, 0, DK.z]}>
+      <mesh position-y={0.5} material={UNSEEN} {...bind}><boxGeometry args={[3.9, 1, 1]} /></mesh>
       {/* the top: a frame round a darker panel, the bead run under its long edges, the brass at its corners */}
       <Box s={[DW, 0.045, DD]} m={M.hua} position-y={DH - 0.0225} />
       <Box s={[DW - 0.16, 0.001, DD - 0.16]} m={col("#4a2117", 0.36)} position-y={DH + 0.0005} />
@@ -2197,13 +2182,8 @@ function StudyDesk({ mats, spandrel }) {
       {[-1, 1].map((sx) => [0.17, 0.29].map((y) => <Box key={sx + "," + y} s={[0.035, 0.04, DD - 0.2]} m={M.hua} position={[sx * LX, y, 0]} />))}
 
       <group position-y={DH}>
-        <DeskScroll />
+        <group userData={LIVE}><DeskScroll /></group>
         <DeskThings />
-        {/* the halo: a soft pool of lamplight on the top */}
-        <mesh ref={halo} position={[0, 0.004, DESK_SCROLL.z]} rotation-x={-Math.PI / 2} raycast={() => null}>
-          <planeGeometry args={[DW + 0.3, DD + 0.3]} />
-          <meshBasicMaterial map={GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </mesh>
       </group>
       {[-1, 1].map((s) => <TaiShiChair key={s} mats={mats} position={[s * 1.62, 0, 0]} rotation-y={-s * 0.3} />)}
     </group>
@@ -2219,14 +2199,14 @@ function DeskScroll() {
   const map = useMemo(() => bioScroll(), []);
   const r = useRef({}), t = useRef(0);
   useFrame((_, dt) => {
-    const o = r.current, D = DESK_SCROLL, end = TIE + UNROLL, step = Math.min(dt, 0.1);
+    const o = r.current, D = DESK_SCROLL, end = TIE + UNROLL, step = Math.min(dt, 0.05);
     t.current = getCentre().studio === "story" ? Math.min(end, t.current + step) : Math.max(0, t.current - step * 1.3);
     const a = ss(0, TIE, t.current), u = ss(TIE, end, t.current);
     // tell the page when the paper is fully open (the ink then comes up) or starts to close (it goes at once)
     const opened = u > 0.995;
     if (opened !== getCentre().scrollOpen) setCentre({ scrollOpen: opened });
     const w = Math.max(u, 0.0005);
-    o.paper.visible = u > 0.0005;
+    // never hidden: shut, it is a sliver under the roll, so its big texture uploads on arrival, not mid-unroll
     o.paper.scale.x = w;
     o.paper.material.map.repeat.x = w;
     // the roll keeps the paper's area: its radius falls as the square root of what is left on it
@@ -2253,7 +2233,7 @@ function DeskScroll() {
   const silk = col("#4c6670", 0.8), wrapper = col("#b39a62", 0.6), tie = col("#8c6a3c", 0.7);
   return (
     <group>
-      <mesh ref={(el) => el && (r.current.paper = el)} geometry={GEO.scrollPaper} position={[D.stave, 0.002, D.z]} rotation-x={-Math.PI / 2} visible={false}>
+      <mesh ref={(el) => el && (r.current.paper = el)} geometry={GEO.scrollPaper} position={[D.stave, 0.002, D.z]} rotation-x={-Math.PI / 2}>
         <meshStandardMaterial map={map} roughness={0.85} />
       </mesh>
       {/* the head: a half-round stave faced in silk */}
@@ -2339,7 +2319,7 @@ function DeskThings() {
         <Cyl r={0.042} h={0.002} seg={16} m={col("#cfc8bb", 0.95)} position-y={0.071} />
         <Rod a={[0, 0.07, 0]} b={[0.004, 0.18, 0]} r={0.0014} m={col("#7a3b26", 0.9)} seg={4} />
         <mesh material={M.joss} position={[0.004, 0.181, 0]}><sphereGeometry args={[0.0022, 6, 4]} /></mesh>
-        <mesh ref={smoke} geometry={GEO.smoke} position={[0.004, 0.183, 0]} raycast={() => null}>
+        <mesh ref={smoke} userData={LIVE} geometry={GEO.smoke} position={[0.004, 0.183, 0]} raycast={() => null}>
           <meshBasicMaterial color="#d9d4cc" transparent opacity={0.28} depthWrite={false} />
         </mesh>
       </group>
@@ -2584,17 +2564,14 @@ function Armillary() {
       }),
     []
   );
-  const { hot, bind } = useHotspot("languages"), halo = useRef();
+  const bind = useHotspot("languages");
   useFrame((_, dt) => {
     spin.current.rotation.y += Math.min(dt, 0.05) * 0.2;
-    easeTo(halo.current.material, hot.current ? 0.5 : 0, dt);
   });
   const Y0 = 1.15, RO = 0.72, RI = 0.62;
   return (
-    <group position={[G.x, 0, G.z]} {...bind}>
-      <sprite ref={halo} position-y={Y0} scale={2.2} raycast={() => null}>
-        <spriteMaterial map={GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </sprite>
+    <group position={[G.x, 0, G.z]}>
+      <mesh position-y={1.0} material={UNSEEN} {...bind}><boxGeometry args={[1.5, 2, 1.5]} /></mesh>
       {/* the cross base with cloud feet, four bronze pillars to the horizon ring, a column under the meridian */}
       <group rotation-y={Math.PI / 4}>
         {[0, Math.PI / 2].map((r) => <Box key={r} s={[1.36, 0.07, 0.11]} m={M.bronzeDark} position-y={0.07} rotation-y={r} />)}
@@ -2622,7 +2599,7 @@ function Armillary() {
         <Rod a={[0, -RO, 0]} b={[0, RO, 0]} r={0.006} m={M.bronze} />
         {[-1, 1].map((s) => <mesh key={s} material={M.bronze} position-y={s * RO}><sphereGeometry args={[0.024, 10, 8]} /></mesh>)}
         {/* the rings that turn with the sky: equator, ecliptic, a colure; and the globe at the centre */}
-        <group ref={spin}>
+        <group ref={spin} userData={LIVE}>
           <mesh material={M.bronze} rotation-x={Math.PI / 2}><torusGeometry args={[RI, 0.011, 6, 96]} /></mesh>
           <mesh material={M.bronze} rotation-x={Math.PI / 2 + 0.409}><torusGeometry args={[RI - 0.02, 0.009, 6, 96]} /></mesh>
           <mesh material={M.bronze}><torusGeometry args={[RI + 0.02, 0.009, 6, 96]} /></mesh>
@@ -3641,15 +3618,15 @@ function TeaSet() {
 
 export default function Studio() {
   return (
-    <group>
+    <group userData={BAKE}>
       <Room />
       <Lanterns />
-      <Hall />
-      <PaintingTable />
+      <Piece focus="hall" at={[HX, 2.1, -11.5]} box={[5.4, 4, 0.6]}><Hall /></Piece>
+      <Piece focus="table" at={[T.x, 0.6, T.z]} box={[2.2, 1.2, 0.95]}><PaintingTable /></Piece>
       <CurioShelf />
       <Armillary />
-      <FoldingScreen />
-      <TeaSet />
+      <Piece focus="screen" at={[C.x, 1.02, C.z - 0.05]} box={[2.25, 2, 0.4]}><FoldingScreen /></Piece>
+      <Piece focus="tea" at={[TEA.x, 0.42, TEA.z]} box={[2.35, 0.84, 1.15]}><group userData={LIVE}><TeaSet /></group></Piece>
       <Bamboo position={[-1.0, 0, -10.9]} />
       {/* the back-left corner: a tall celadon vase of rolled paintings */}
       <group position={[-21.35, 0, -10.5]}>

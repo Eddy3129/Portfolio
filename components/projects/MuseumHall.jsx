@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import Action from "@/components/ui/Action";
 import { entityOf, shortName } from "@/components/centre/exhibits";
 
 const no = (i) => `No. ${String(i + 1).padStart(2, "0")}`;
@@ -48,8 +49,9 @@ export default function MuseumHall({ projects = [] }) {
         const k = photos.length;
         return setShown((shown + (e.key === "ArrowLeft" ? k - 1 : 1)) % k);
       }
-      if (e.key === "ArrowLeft") go(cur < 0 ? n - 1 : (cur - 1 + n) % n);
-      if (e.key === "ArrowRight") go(cur < 0 ? 0 : (cur + 1) % n);
+      if (cur < 0) return; // at large in the hall, the arrows are your feet
+      if (e.key === "ArrowLeft") go((cur - 1 + n) % n);
+      if (e.key === "ArrowRight") go((cur + 1) % n);
       if ((e.key === "i" || e.key === "I") && cur >= 0) toggleInspect();
     };
     addEventListener("keydown", key);
@@ -65,39 +67,29 @@ export default function MuseumHall({ projects = [] }) {
         <p className="hall-lede">Seven working models of things I have built. Walk up to one to read it and turn it in your hands.</p>
       </header>
 
-      <p className="hall-hint" data-hide={here ? "" : undefined} aria-hidden="true">
-        Click a work to walk up to it · ← → to browse
-      </p>
+      {!here && (
+        <nav className="hall-prompt" aria-label="The hall">
+          <Action hot="1" onAct={() => go(0)}>Tour the seven works</Action>
+        </nav>
+      )}
 
       {here && (
         <nav className="hall-bar" aria-label={`${no(at)}: ${here.title}`}>
-          <button className="hall-back" onClick={() => go(-1)}>← The hall</button>
+          <Action cap="Esc" onAct={() => go(-1)}>Step back</Action>
           <span className="hall-sep" aria-hidden="true" />
-          <button className="hall-arrow" onClick={() => go((at - 1 + items.length) % items.length)} aria-label="Previous work">‹</button>
+          <Action cap="←" onAct={() => go((at - 1 + items.length) % items.length)} aria-label="Previous work" />
           <span className="hall-now">
             <b>{no(at)}</b> {here.title.split(/[:\-–(]/)[0].trim()} <i>{year(here.date)}</i>
           </span>
-          <button className="hall-arrow" onClick={() => go((at + 1) % items.length)} aria-label="Next work">›</button>
+          <Action cap="→" onAct={() => go((at + 1) % items.length)} aria-label="Next work" />
           {(here.demo || here.github) && <span className="hall-sep" aria-hidden="true" />}
           {here.demo && <a className="hall-link" href={here.demo} target="_blank" rel="noopener noreferrer">Live ↗</a>}
           {here.github && <a className="hall-link" href={here.github} target="_blank" rel="noopener noreferrer">Source ↗</a>}
           {/* the board in the hall opens the details; this button is the same door for keyboards and screen readers */}
           <button className="sr-only" aria-expanded={details} aria-controls="hall-label" onClick={() => setDetails((d) => !d)}>Details and photos</button>
-          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit · scroll or pinch to zoom" : "Click the board for details"}</span>
+          <Action cap="I" onAct={toggleInspect} aria-pressed={inspect}>{inspect ? "Stop inspecting" : "Inspect"}</Action>
+          <span className="hall-tip" aria-hidden="true">{inspect ? "Drag to orbit, scroll to zoom" : "Click the board for details"}</span>
         </nav>
-      )}
-
-      {/* the magnifier: look closely at the work (orbit and zoom), or step back from it */}
-      {here && (
-        <button className="hall-lens" aria-pressed={inspect} onClick={toggleInspect} aria-label={inspect ? "Stop inspecting" : "Inspect the model up close"}>
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="20" cy="20" r="12.5" fill="none" stroke="currentColor" strokeWidth="3.2" />
-            <path d="M29.5 29.5 L40 40" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
-            <path d="M14 20 H26" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            {!inspect && <path d="M20 14 V26" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />}
-          </svg>
-          <span>{inspect ? "Step back" : "Inspect"}</span>
-        </button>
       )}
 
       {/* the work's wall label, set like a museum's: a tombstone block of facts, the interpretation, the plates */}

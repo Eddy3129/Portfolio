@@ -301,7 +301,7 @@ function Dumbbell({ x, z, ry = 0 }) {
   );
 }
 
-export default function VouchieVault({ running = true, speed = 1 }) {
+export default function VouchieVault({ running = true, speed = 1, asleep }) {
   const clock = useRef({ t: 0, pass: -1, key: "" });
   const coins = useRef([]), hand = useRef(), door = useRef(), dial = useRef(), bells = useRef(), body = useRef(), who = useRef();
   const creator = useRef([]), phone = useRef(), count = useRef(), screen = useRef(), gauge = useRef([]), ticks = useRef([]);
@@ -335,6 +335,7 @@ export default function VouchieVault({ running = true, speed = 1 }) {
   }, []);
 
   useFrame(({ camera }, dt) => {
+    if (asleep?.current) return; // a still copy stands in for it (lib/centre/bake.js)
     const c = clock.current;
     // the cutaway: a wall whose back is to the camera sinks to its dado, and rises again as the turntable turns on
     walls.current.forEach((w, i) => {

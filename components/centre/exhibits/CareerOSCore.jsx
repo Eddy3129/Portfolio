@@ -378,7 +378,7 @@ function Bridge({ x0, x1, deck }) {
   );
 }
 
-export default function CareerOSCore({ running = true, speed = 1 }) {
+export default function CareerOSCore({ running = true, speed = 1, asleep }) {
   const clock = useRef({ t: 0, lap: null, bub: null });
   const helix = useRef(), scan = useRef(), card = useRef(), lap = useRef(), bubs = useRef([]), jobby = useRef();
   const fills = useRef([]), fruit = useRef([]), tags = useRef([]), stones = useRef([]), pulses = useRef([[], []]);
@@ -387,6 +387,7 @@ export default function CareerOSCore({ running = true, speed = 1 }) {
   const tex = useMemo(() => makeTextures(), []);
 
   useFrame((_, dt) => {
+    if (asleep?.current) return; // a still copy stands in for it (lib/centre/bake.js)
     const c = clock.current;
     const step = Math.min(dt, 0.05) * (running ? 1 : 0.35) * speed;
     c.t += step;

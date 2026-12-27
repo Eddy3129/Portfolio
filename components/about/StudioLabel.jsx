@@ -9,7 +9,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { aboutData } from "./aboutData";
 import { setCentre, useCentre } from "@/lib/centre/store";
+import { STUDY_PIECES } from "@/lib/centre/world";
 import { SFX } from "@/lib/sfx";
+import Action from "@/components/ui/Action";
 
 const TABS = [
   ["story", "Story"],
@@ -46,18 +48,6 @@ export default function StudioLabel() {
     setCentre({ studio: "room" });
     return () => setCentre({ studio: "room" });
   }, []);
-  const pick = (k) => {
-    if (k === tab) return;
-    SFX.play("tick");
-    setCentre({ studio: k });
-  };
-  // Esc rolls the scroll back up
-  useEffect(() => {
-    if (tab === "room") return;
-    const key = (e) => e.key === "Escape" && pick("room");
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  });
   // on a desk-sized screen the story is read on the table; a phone is too narrow for the paper, so it keeps the
   // hanging scroll as a bottom sheet
   const [wide, setWide] = useState(true);
@@ -71,7 +61,36 @@ export default function StudioLabel() {
   const rect = useCentre((s) => s.screenRect);
   const scrollOpen = useCentre((s) => s.scrollOpen);
   const onDesk = tab === "story" && wide;
-  const open = tab !== "room" && !onDesk;
+  const at = STUDY_PIECES.findIndex((p) => p.k === tab), piece = STUDY_PIECES[at]; // up close to a piece of the room
+  const open = tab !== "room" && !onDesk && !piece;
+  const step = (d) => pick(STUDY_PIECES[(at + d + STUDY_PIECES.length) % STUDY_PIECES.length].k);
+  const [leaving, setLeaving] = useState(false);
+  const pick = (k) => {
+    if (k === tab || leaving) return;
+    SFX.play("tick");
+    // the ink fades off the desk scroll before it rolls up
+    if (onDesk && scrollOpen) setLeaving(true);
+    else setCentre({ studio: k });
+  };
+  useEffect(() => {
+    if (!leaving) return;
+    const id = setTimeout(() => {
+      setLeaving(false);
+      setCentre({ studio: "room" });
+    }, 220);
+    return () => clearTimeout(id);
+  }, [leaving]);
+  // Esc rolls the scroll back up
+  useEffect(() => {
+    if (tab === "room") return;
+    const key = (e) => {
+      if (e.key === "Escape") pick("room");
+      if (piece && e.key === "ArrowLeft") step(-1);
+      if (piece && e.key === "ArrowRight") step(1);
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  });
   const [opening, ...rest] = profile.bio.split(/\n\s*\n/);
 
   return (
@@ -80,7 +99,7 @@ export default function StudioLabel() {
       {/* the story, laid out on the unrolled hand scroll: the rig pins this box onto the paper's text field
           (CSS matrix3d) every frame; it reads from the left, as the scroll opened */}
       {onDesk && rect && scrollOpen && (
-        <div className="desk-quad" data-screen-quad style={{ width: rect.width, height: rect.height }}>
+        <div className="desk-quad" data-leaving={leaving || undefined} data-screen-quad style={{ width: rect.width, height: rect.height }}>
           {/* the wheel reads on: down moves rightward along the scroll, the way it unrolled */}
           <div className="desk-text" style={{ fontSize: Math.max(12, Math.min(19, rect.height / 21)) }} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
             <p className="desk-lede" style={{ "--i": 0 }}>{opening}</p>
@@ -90,21 +109,33 @@ export default function StudioLabel() {
       )}
       {onDesk && (
         <nav className="studio-bar" aria-label="The story">
-          <button className="studio-bar-read" onClick={() => pick("room")}>Roll it up</button>
-          <span className="hall-tip" aria-hidden="true">Scroll to read on · Esc to roll up</span>
+          <Action cap="Esc" main onAct={() => pick("room")}>Roll it up</Action>
+          <span className="hall-tip" aria-hidden="true">Scroll to read on</span>
         </nav>
       )}
       {/* in the room the study is explored by clicking it: the desk opens the story, the shelf the toolkit, the
           sphere the languages; a quiet hint says so, and real buttons stay for keyboards and screen readers */}
-      {!open && !onDesk && (
+      {piece && (
+        <nav className="hall-bar" aria-label={piece.name}>
+          <Action cap="Esc" onAct={() => pick("room")}>Step back</Action>
+          <span className="hall-sep" aria-hidden="true" />
+          <Action cap="←" onAct={() => step(-1)} aria-label="Previous piece" />
+          <span className="hall-now piece-now">
+            <span><span lang="zh-Hant">{piece.zh}</span> {piece.name}</span>
+            <small>{piece.line}</small>
+          </span>
+          <Action cap="→" onAct={() => step(1)} aria-label="Next piece" />
+          <span className="hall-tip" aria-hidden="true">Drag to look round</span>
+        </nav>
+      )}
+      {!open && !onDesk && !piece && (
         <>
           {/* the shelf and the sphere stand off to the sides, out of this view, so they're named here as quiet links */}
           <nav className="studio-hint" aria-label="The study">
-            <button className="sr-only" onClick={() => pick("story")}>Read my story</button>
-            <span aria-hidden="true">Click the desk to read my story</span>
-            <span className="studio-hint-sep" aria-hidden="true">·</span>
-            <button onClick={() => pick("tools")}>Toolkit</button>
-            <button onClick={() => pick("languages")}>Languages</button>
+            <Action hot="1" onAct={() => pick("story")}>Read my story</Action>
+            <Action hot="2" onAct={() => pick("tools")}>Toolkit</Action>
+            <Action hot="3" onAct={() => pick("languages")}>Languages</Action>
+            <Action hot="4" onAct={() => pick(STUDY_PIECES[0].k)}>Look around</Action>
           </nav>
         </>
       )}

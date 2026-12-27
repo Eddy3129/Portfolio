@@ -90,9 +90,9 @@ function Risers() {
   );
 }
 
-// IMAX: no curtains or proscenium; the screen runs wall to wall, framed by black masking and a low stage lip.
+// IMAX: no curtains or proscenium; the screen runs wall to wall, over a low stage lip (the speakers are behind it).
 function Masking() {
-  const sx = SCREEN.cx, bottom = SCREEN.cy - SCREEN.h / 2;
+  const bottom = SCREEN.cy - SCREEN.h / 2;
   return (
     <group>
       <mesh position={[(R.x0 + R.x1) / 2, WALL_H / 2, SCREEN.z - 0.06]}>
@@ -112,13 +112,6 @@ function Masking() {
         <mesh key={i} position={[R.x0 + 0.8 + i * ((R.x1 - R.x0 - 1.6) / 29), bottom - 0.5, SCREEN.z + 2.45]}>
           <sphereGeometry args={[0.03, 8, 8]} />
           <meshBasicMaterial color={[2.2, 1.6, 0.9]} toneMapped={false} />
-        </mesh>
-      ))}
-      {/* speaker stacks just outside the screen's edges */}
-      {[sx - SCREEN.w / 2 - 0.55, sx + SCREEN.w / 2 + 0.55].map((x) => (
-        <mesh key={x} position={[x, SCREEN.cy, SCREEN.z + 0.2]}>
-          <boxGeometry args={[0.7, SCREEN.h * 0.9, 0.4]} />
-          <meshStandardMaterial color="#080808" roughness={0.9} />
         </mesh>
       ))}
     </group>
@@ -273,6 +266,25 @@ function BackWall({ active }) {
   );
 }
 
+// The wall on the museum's side, dark cloth from floor to roof across the doorway too, so no light spills in on the
+// picture. Like the back wall it rises when you take your seat, and is gone from the lobby's view.
+function SideWall({ active }) {
+  const m = useRef();
+  useFrame((_, dt) => {
+    const k = m.current.userData;
+    k.v = (k.v ?? 0) + ((active ? 1 : 0) - (k.v ?? 0)) * (1 - Math.exp(-dt / 0.35));
+    m.current.scale.y = Math.max(0.001, k.v);
+    m.current.position.y = (WALL_H / 2) * m.current.scale.y;
+    m.current.visible = k.v > 0.002;
+  });
+  return (
+    <mesh ref={m} position={[R.x1 - 0.24, 0, (R.z0 + R.z1) / 2]}>
+      <boxGeometry args={[0.1, WALL_H, R.z1 - R.z0 - 0.4]} />
+      <meshStandardMaterial color="#1a0f10" roughness={1} />
+    </mesh>
+  );
+}
+
 export default function Cinema({ active }) {
   return (
     <group>
@@ -283,6 +295,7 @@ export default function Cinema({ active }) {
       <Audience />
       <WallPanels />
       <BackWall active={active} />
+      <SideWall active={active} />
       <Booth />
       <Projector3D position={PROJECTOR_AT} active={active} />
     </group>

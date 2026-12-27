@@ -1,32 +1,35 @@
 "use client";
 
-// The contact page is the front desk: the room is in the 3D world behind, and this is its HTML. At first a printed
-// label (the address, the links, and the invitation to sit down); seated, the letter form. The form is the source
-// of truth: every keystroke is mirrored to the store, and the typewriter's sheet, carriage and typebars follow it.
+// The contact page is the front desk: the room is in the 3D world behind, and this is its HTML. Standing, one
+// button under the typewriter. Seated, the visitor types straight onto the sheet in the machine:
+// the form's real fields lie unseen over the bar's steps, so keyboards, autofill and screen readers use them as ever,
+// and every keystroke is mirrored to the store, which the sheet, carriage and typebars follow. On a phone, or with no
+// 3D world, the same form shows as an ordinary sheet (all of that is CSS: .desk-form[data-paper]).
 // Posting keeps the Web3Forms submission (access key, hCaptcha, honeypot) exactly as before.
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
-import { setCentre, useCentre } from "@/lib/centre/store";
+import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
-import CopyEmail from "./CopyEmail";
+import Action from "@/components/ui/Action";
 
-const EMAIL = "eddylim095@protonmail.com";
-const LINKS = [
-  { name: "GitHub", href: "https://github.com/Eddy3129", handle: "Eddy3129" },
-  { name: "LinkedIn", href: "https://www.linkedin.com/in/eddy-limfy/", handle: "eddy-limfy" },
-];
 const ACCESS_KEY = "2547556b-b432-436a-abbb-5df814268c6c";
 const SITE_KEY = "50b2fe65-b00b-4b9e-ad62-3ba471098be2";
 const BLANK = { message: "", name: "", email: "" };
 
 export default function FrontDesk() {
   const mode = useCentre((s) => s.desk);
+  const world = useCentre((s) => s.world);
+  const arrived = useCentre((s) => s.arrived);
+  const near = useCentre((s) => s.aim?.id === "type");
   const [letter, setLetter] = useState(BLANK);
   const [field, setField] = useState("message");
+  const [at, setAt] = useState(0); // the caret, so the carriage stands where the next letter goes
   const [token, setToken] = useState(null);
+  const [asking, setAsking] = useState(false); // the captcha, asked for once the letter is ready to go
   const [error, setError] = useState("");
   const sitButton = useRef(null);
   const messageBox = useRef(null);
+  const form = useRef(null);
   const wasSeated = useRef(false);
 
   // arrive in the room; leaving the page stands the visitor up
@@ -36,8 +39,8 @@ export default function FrontDesk() {
   }, []);
   // the typewriter mirrors the form
   useEffect(() => {
-    setCentre({ letter: { ...letter, field } });
-  }, [letter, field]);
+    setCentre({ letter: { ...letter, field, at } });
+  }, [letter, field, at]);
   // seated: the cursor goes to the letter; standing up: back to the button that sat you down
   useEffect(() => {
     if (mode === "typing") messageBox.current?.focus({ preventScroll: true });
@@ -47,42 +50,49 @@ export default function FrontDesk() {
   // Esc stands up from the typewriter
   useEffect(() => {
     if (mode !== "typing") return;
-    const onKey = (e) => e.key === "Escape" && !e.defaultPrevented && setCentre({ desk: "lobby" });
+    const onKey = (e) => {
+      if (e.key === "Escape" && !e.defaultPrevented) setCentre({ desk: "lobby" });
+      else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.current?.requestSubmit();
+      // a click on the room takes the focus off the letter; typing goes back to it
+      else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement === document.body) document.getElementById(`letter-${getCentre().letter?.field ?? "message"}`)?.focus({ preventScroll: true });
+    };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [mode]);
 
   const sit = () => {
-    SFX.play("tick");
     setError("");
     setCentre({ desk: "typing" });
   };
   const standUp = () => {
-    SFX.play("tick");
     setCentre({ desk: "lobby" });
   };
-  const edit = (e) => setLetter((l) => ({ ...l, [e.target.name]: e.target.value }));
-  const fieldProps = (name) => ({ id: `letter-${name}`, name, value: letter[name], onChange: edit, onFocus: () => setField(name), required: true });
+  const edit = (e) => {
+    const { name, value, selectionStart } = e.target;
+    setLetter((l) => ({ ...l, [name]: value }));
+    setAt(selectionStart ?? value.length); // an email field has no selection to read
+  };
+  const fieldProps = (name) => ({ id: `letter-${name}`, name, value: letter[name], onChange: edit, onFocus: () => { setField(name); setAt(letter[name].length); }, onSelect: (e) => setAt(e.target.selectionStart ?? letter[name].length), required: true });
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
-    if (!token) {
-      setError("Please complete the captcha verification.");
-      return;
-    }
-    const object = Object.fromEntries(new FormData(e.currentTarget));
     // honeypot
-    if (object.botcheck) {
+    if (e.currentTarget.elements.botcheck.checked) {
       setError("Spam detected");
       return;
     }
     setError("");
+    if (token) send(token);
+    else setAsking(true); // the letter goes as soon as the captcha is ticked
+  };
+  const send = async (captcha) => {
+    setAsking(false);
     setCentre({ desk: "posting" });
     try {
       const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ access_key: ACCESS_KEY, ...object, "h-captcha-response": token }),
+        body: JSON.stringify({ access_key: ACCESS_KEY, ...letter, "h-captcha-response": captcha }),
       });
       const result = await response.json();
       if (!result.success) throw new Error(result.message || "Transmission Failed");
@@ -99,84 +109,71 @@ export default function FrontDesk() {
     SFX.play("tick");
     setLetter(BLANK);
     setField("message");
+    setAt(0);
     setToken(null);
     setCentre({ desk });
   };
 
+  const step = (name, label, input) => (
+    <div className="desk-step" data-on={field === name || undefined} data-done={letter[name].trim() ? "" : undefined}>
+      <label className="desk-field" htmlFor={`letter-${name}`}>{label}</label>
+      {input}
+    </div>
+  );
+
   return (
     <section className="desk" aria-label="The front desk: write Eddy a letter">
       {mode === "lobby" && (
-        <article className="hall-label desk-label">
-          <div className="hall-label-sheet">
-            <p className="hall-label-no">The Eddy Lim Centre · Front desk</p>
-            <h1 className="hall-label-title">Write me a letter</h1>
-            <p className="hall-label-sub">Sit at the typewriter; it goes straight to my inbox.</p>
-            <p className="hall-label-lede">I’m open to new roles, collaborative projects, and connecting with inspiring people. If you’re working on something interesting, write.</p>
-            <dl className="hall-label-facts">
-              <dt>Email</dt>
-              <dd><CopyEmail email={EMAIL} /></dd>
-              {LINKS.map((l) => (
-                <Fragment key={l.name}>
-                  <dt>{l.name}</dt>
-                  <dd><a href={l.href} target="_blank" rel="noopener noreferrer">{l.handle} ↗</a></dd>
-                </Fragment>
-              ))}
-            </dl>
-            <button ref={sitButton} type="button" className="desk-cta" onClick={sit}>
-              Sit at the typewriter <span aria-hidden="true">→</span>
-            </button>
-            <p className="hall-label-credit">Or click the typewriter on the table</p>
-          </div>
-        </article>
+        <>
+          <h1 className="sr-only">Write Eddy a letter</h1>
+          {/* on foot, the typewriter's own prompt says this whenever it is in reach (components/centre/Hud.jsx) */}
+          <Action ref={sitButton} hot="1" className="desk-type" data-near={near || !arrived || undefined} onAct={sit}>Type a letter</Action>
+        </>
       )}
 
       {mode === "typing" && (
-        <form className="hall-label desk-form" onSubmit={submit} aria-labelledby="desk-form-title">
-          <div className="hall-label-sheet">
-            <div className="desk-form-head">
-              <h1 id="desk-form-title" className="hall-label-no">At the typewriter</h1>
-              <button type="button" className="desk-stand" onClick={standUp}>Stand up <kbd>Esc</kbd></button>
-            </div>
-            <input type="checkbox" name="botcheck" className="hidden" style={{ display: "none" }} tabIndex={-1} aria-hidden="true" />
-            <label className="desk-field" htmlFor="letter-message">
-              <span>Your letter</span>
-              <span className="desk-salute" aria-hidden="true">Dear Eddy,</span>
-            </label>
-            <textarea ref={messageBox} rows={6} className="desk-input desk-message" maxLength={4000} placeholder="Hi Eddy, …" {...fieldProps("message")} />
-            <label className="desk-field" htmlFor="letter-name"><span>Signed</span></label>
-            <input type="text" className="desk-input" autoComplete="name" placeholder="Your name" {...fieldProps("name")} />
-            <label className="desk-field" htmlFor="letter-email"><span>Reply to</span></label>
-            <input type="email" className="desk-input" autoComplete="email" placeholder="you@example.com" {...fieldProps("email")} />
-            <div className="desk-captcha">
-              <HCaptcha sitekey={SITE_KEY} reCaptchaCompat={false} onVerify={setToken} onExpire={() => setToken(null)} />
-            </div>
-            {error && <p className="desk-error" role="alert">{error}</p>}
-            <button type="submit" className="desk-cta">Post the letter</button>
+        <form ref={form} className="desk-form" data-paper={world || undefined} data-seated={arrived || undefined} onSubmit={submit} aria-labelledby="desk-form-title">
+          <h1 id="desk-form-title" className="sr-only">Your letter, at the typewriter</h1>
+          <input type="checkbox" name="botcheck" style={{ display: "none" }} tabIndex={-1} aria-hidden="true" />
+          <div className="desk-steps">
+            {step("message", "Your letter", <textarea ref={messageBox} rows={5} className="desk-input desk-message" maxLength={4000} placeholder="Hi Eddy, …" {...fieldProps("message")} />)}
+            {step("name", "Signed", <input type="text" className="desk-input" autoComplete="name" placeholder="Your name" {...fieldProps("name")} />)}
+            {step("email", "Reply to", <input type="email" className="desk-input" autoComplete="email" placeholder="you@example.com" {...fieldProps("email")} />)}
           </div>
+          {(asking || error) && (
+            <div className="desk-check">
+              {error && <p className="desk-error" role="alert">{error}</p>}
+              {asking && (
+                <>
+                  <p>One check, then it goes in the post.</p>
+                  <HCaptcha sitekey={SITE_KEY} reCaptchaCompat={false} onVerify={(t) => { setToken(t); send(t); }} onExpire={() => setToken(null)} />
+                </>
+              )}
+            </div>
+          )}
+          <Action main type="submit" cap={/Mac|iP/.test(navigator.platform) ? "⌘ ↵" : "Ctrl ↵"}>Post the letter</Action>
+          <Action cap="Esc" onAct={standUp}>Stand up</Action>
         </form>
       )}
 
       {(mode === "posting" || mode === "posted") && (
-        <article className="hall-label desk-label desk-done" aria-live="polite">
-          <div className="hall-label-sheet">
-            <p className="hall-label-no">The Eddy Lim Centre · Post</p>
-            {mode === "posting" ? (
-              <>
-                <h1 className="hall-label-title">Posting…</h1>
-                <p className="hall-label-sub">Folding your letter into its envelope.</p>
-              </>
-            ) : (
-              <>
-                <h1 className="hall-label-title">Your letter is posted</h1>
-                <p className="hall-label-sub">Thank you, {letter.name || "friend"}. It’s in the post tray, and I’ll reply to {letter.email || "you"}.</p>
-                <div className="desk-done-actions">
-                  <button type="button" className="desk-cta" onClick={() => fresh("typing")}>Write another</button>
-                  <button type="button" className="desk-stand" onClick={() => fresh("lobby")}>Stand up</button>
-                </div>
-              </>
-            )}
-          </div>
-        </article>
+        <div className="desk-bar" aria-live="polite">
+          {mode === "posting" ? (
+            <div className="desk-bar-say">
+              <h1>Posting…</h1>
+              <p>Folding your letter into its envelope.</p>
+            </div>
+          ) : (
+            <>
+              <div className="desk-bar-say">
+                <h1>Your letter is posted</h1>
+                <p>Thank you, {letter.name || "friend"}. I’ll reply to {letter.email || "you"}.</p>
+              </div>
+              <Action main hot="e" onAct={() => fresh("typing")}>Write another</Action>
+              <Action hot="Escape" cap="Esc" onAct={() => fresh("lobby")}>Stand up</Action>
+            </>
+          )}
+        </div>
       )}
     </section>
   );

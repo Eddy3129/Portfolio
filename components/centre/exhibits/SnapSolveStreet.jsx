@@ -247,7 +247,7 @@ function Van({ side }) {
   );
 }
 
-export default function SnapSolveStreet({ running = true, speed = 1 }) {
+export default function SnapSolveStreet({ running = true, speed = 1, asleep }) {
   const clock = useRef({ t: 0, tx: 0, cells: -1, solved: null, text: "", d: 0, who: [] });
   const rep = useRef([]), voters = useRef([]), voterAt = useRef([]), crew = useRef([]), crewAt = useRef([]);
   const cam = useRef(), flash = useRef(), photo = useRef(), cards = useRef([]), cells = useRef([]), readout = useRef(), button = useRef();
@@ -300,6 +300,7 @@ export default function SnapSolveStreet({ running = true, speed = 1 }) {
   }), []);
 
   useFrame((_, dt) => {
+    if (asleep?.current) return; // a still copy stands in for it (lib/centre/bake.js)
     const c = clock.current;
     c.t += Math.min(dt, 0.05) * (running ? 1 : 0.35) * speed;
     if (c.t >= T.cycle) Object.assign(c, { t: c.t - T.cycle, tx: 0 });

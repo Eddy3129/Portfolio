@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import WorldBoundary from "./WorldBoundary";
+import Hud from "./Hud";
 
 const CentreCanvas = dynamic(() => import("./CentreCanvas"), { ssr: false });
 
@@ -44,8 +45,11 @@ export default function Centre({ projects = [] }) {
 
   if (!ok) return <div className="centre-fallback" aria-hidden="true" />;
   return (
+    <>
     <WorldBoundary>
       <CentreCanvas pathname={pathname} reduced={reduced} projects={projects} />
     </WorldBoundary>
+    <Hud pathname={pathname} />
+    </>
   );
 }

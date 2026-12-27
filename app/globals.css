@@ -245,12 +245,6 @@ canvas {
   animation: none;
 }
 
-/* Active nav underline glides between links */
-::view-transition-group(nav-indicator) {
-  animation-duration: 300ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
@@ -274,6 +268,7 @@ canvas {
   z-index: 0;
   will-change: transform;
 }
+.centre-dip { position: absolute; inset: 0; background: #050404; opacity: 0; pointer-events: none; }
 .world-error {
   position: fixed;
   left: 16px;
@@ -294,16 +289,56 @@ canvas {
   background: radial-gradient(ellipse at 50% 30%, #2a1f16, #060505 70%);
 }
 
-/* nav: room labels and the sound switch */
-.nav-room {
+/* nav: the building's plan, drawn as a strip: four rooms sharing walls, each with a doorway in its front wall. The
+   room you are in has its lamp lit; the one under the pointer glows through its door. */
+.plan { display: flex; }
+@media (max-width: 767px) { .plan { display: none; } }
+.plan-room {
+  --wall: rgba(201, 169, 106, 0.55);
+  position: relative;
   display: block;
-  font-size: 9.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  line-height: 1;
-  margin-bottom: 3px;
+  min-width: 128px;
+  padding: 9px 18px 11px;
+  color: var(--ink-2);
+  border: solid var(--wall);
+  border-width: 1.5px 1.5px 0 0;
+  transition: color 0.2s, background 0.25s;
 }
+.plan-room:first-child { border-left-width: 1.5px; }
+/* the front wall, in two pieces either side of the door */
+.plan-room::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--wall) calc(50% - 15px), transparent 0 calc(50% + 15px), var(--wall) 0);
+}
+/* the door leaf: shut across the opening, swung open when you point at the room or stand in it */
+.plan-room::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 15px);
+  bottom: 0;
+  width: 30px;
+  height: 1.5px;
+  background: #e9c98f;
+  transform-origin: 0 0;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.plan-room:hover::after,
+.plan-room[aria-current]::after { transform: rotate(58deg) scaleX(0.6); }
+.plan-room:hover { color: #fff; background: radial-gradient(ellipse at 50% 110%, rgba(255, 181, 71, 0.22), transparent 70%); }
+.plan-room[aria-current] { color: #fff; background: radial-gradient(ellipse at 50% 0%, rgba(255, 181, 71, 0.38), rgba(255, 181, 71, 0.08) 75%); }
+.plan-room:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+.plan-name { display: block; font: 400 20px/1.05 var(--font-display), Georgia, serif; }
+.plan-page { display: block; margin-top: 3px; font: 400 12px/1 var(--font-sans); color: var(--ink-2); }
+.plan-room[aria-current] .plan-page { color: var(--lamp-soft); }
+/* on a phone, the plan as it is built: cinema and museum behind, study and front desk on the street */
+.plan-phone { display: grid; grid-template-columns: 1fr 1fr; }
+.plan-phone .plan-room { padding: 24px 16px 28px; text-align: center; }
+.plan-phone .plan-room:nth-child(odd) { border-left-width: 1.5px; }
+.plan-phone .plan-name { font-size: 25px; }
+@media (prefers-reduced-motion: reduce) { .plan-room, .plan-room::after { transition: none; } }
 .nav-sound {
   font: 500 12px var(--font-mono);
   letter-spacing: 0.06em;
@@ -434,6 +469,9 @@ canvas {
   will-change: transform;
   visibility: hidden;
   container-type: inline-size;
+  /* the screen runs past the window: how much of its head is above the nav's foot, and of its foot below the controls */
+  --safe-top: max(0px, 80px - var(--top, 0px));
+  --safe-foot: max(0px, var(--top, 0px) + var(--tall, 0px) - 100svh + 108px);
 }
 .cin-screen {
   position: absolute;
@@ -487,22 +525,23 @@ canvas {
   transform: scale(1);
   transition: transform 9s linear;
 }
+.cin-shot-main[data-fills] { object-fit: cover; object-position: 50% 40%; }
 .cin-shot[data-on] .cin-shot-main {
   transform: scale(1.06); /* a slow push-in while the shot is up */
 }
 .cin-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(4, 3, 2, 0.78) 0%, rgba(4, 3, 2, 0.15) 30%, transparent 55%, rgba(4, 3, 2, 0.2) 70%, rgba(4, 3, 2, 0.82) 100%),
-    linear-gradient(90deg, rgba(4, 3, 2, 0.45) 0%, transparent 35%);
+  background: linear-gradient(180deg, transparent 58%, rgba(4, 3, 2, 0.8) 88%),
+    radial-gradient(ellipse 75% 70% at 8% 14%, rgba(4, 3, 2, 0.88) 0%, rgba(4, 3, 2, 0.6) 45%, transparent 100%);
 }
 /* rolling subtitles: two lines at most; the old one rises and fades as the new one comes up */
 .cin-subs {
   position: absolute;
   left: 50%;
-  bottom: 6cqw;
+  bottom: calc(var(--safe-foot) + 1.4cqw);
   transform: translateX(-50%);
-  width: min(62%, 44em);
+  width: min(66%, 60em);
   height: 7.2cqw;
   min-height: 72px;
 }
@@ -512,7 +551,7 @@ canvas {
   right: 0;
   bottom: 0;
   text-align: center;
-  font: 500 clamp(14px, 1.42cqw, 22px) / 1.45 var(--font-sans);
+  font: 500 clamp(14px, 1.7cqw, 32px) / 1.4 var(--font-sans);
   letter-spacing: 0.01em;
   color: #fbf6ec;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.6);
@@ -548,7 +587,7 @@ canvas {
 }
 .cin-dots {
   position: absolute;
-  bottom: 3.4cqw;
+  bottom: calc(var(--safe-foot) + 2cqw);
   left: 4.2cqw;
   display: flex;
   gap: 0.6cqw;
@@ -569,11 +608,20 @@ canvas {
 .cin-card {
   position: absolute;
   left: 4.2cqw;
-  top: 3.6cqw;
+  top: calc(var(--safe-top) + 3cqw);
   max-width: 52%;
   display: grid;
   justify-items: start;
   text-shadow: 0 1px 14px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.8s ease;
+}
+/* a small screen (a phone) carries the title and the subtitles only; the controls below it have the rest */
+@container (max-width: 640px) {
+  .cin-card { max-width: 80%; }
+  .cin-title { font-size: 26px; }
+  .cin-credit-faint, .cin-notes-link, .cin-tc, .cin-dots { display: none; }
+  .cin-subs { width: 90%; min-height: 58px; }
+  .cin-sub-prev { display: none; }
 }
 .cin-chapter {
   display: flex;
@@ -592,7 +640,7 @@ canvas {
 }
 .cin-title {
   margin-top: 1.1cqw;
-  font: 400 clamp(30px, 4.6cqw, 78px) / 0.98 var(--font-display), Georgia, serif;
+  font: 400 clamp(30px, 5.2cqw, 112px) / 0.98 var(--font-display), Georgia, serif;
   letter-spacing: -0.01em;
   color: #fbf7ef;
   text-wrap: balance;
@@ -617,7 +665,7 @@ canvas {
 .cin-notes-link {
   position: absolute;
   right: 4.2cqw;
-  bottom: 3.1cqw;
+  bottom: calc(var(--safe-foot) + 2cqw);
   font: 500 clamp(10px, 0.9cqw, 13px) var(--font-mono);
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -637,7 +685,7 @@ canvas {
 .cin-tc {
   position: absolute;
   right: 4.2cqw;
-  top: 3.6cqw;
+  top: calc(var(--safe-top) + 3cqw);
   font: 500 clamp(10px, 0.9cqw, 13px) var(--font-mono);
   letter-spacing: 0.3em;
   color: var(--ink-3);
@@ -649,18 +697,35 @@ canvas {
 .cin-controls {
   position: absolute;
   left: 50%;
-  bottom: 64px;
+  bottom: 40px;
   transform: translateX(-50%);
   width: min(1180px, calc(100vw - 48px));
   pointer-events: auto;
-  display: grid;
-  gap: 12px;
-  padding: 14px 16px;
+  padding: 10px 14px;
+  transition: opacity 0.5s ease;
   border-radius: 16px;
   background: rgba(8, 7, 6, 0.62);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
+/* a slim bar on the picture; the film strip unfolds from it under the pointer or the keyboard's focus */
+.strip-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.4s cubic-bezier(0.22, 1, 0.36, 1), margin 0.4s;
+  margin-top: 12px;
+}
+.strip-fold > .strip { min-height: 0; }
+@media (hover: hover) {
+  .cin-controls:not(:hover, :focus-within) .strip-fold { grid-template-rows: 0fr; margin-top: 0; }
+  .cin-controls:not(:hover, :focus-within) .strip { padding-block: 0; overflow: hidden; }
+  .cin[data-idle] .cin-controls:not(:hover, :has(:focus-visible)),
+  .cin[data-idle] .cin-more,
+  .cin[data-idle] .cin-card,
+  .cin[data-idle] .cin-notes-link,
+  .cin[data-idle] .cin-arrow:not(:focus-visible) { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .strip-fold { transition: none; } }
 .cin-look {
   margin-left: 12px;
   display: grid;
@@ -835,9 +900,10 @@ canvas {
 }
 .cin-more {
   position: absolute;
-  bottom: 18px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
+  transition: opacity 0.5s ease;
   pointer-events: auto;
   font: 500 12px var(--font-mono);
   letter-spacing: 0.14em;
@@ -1179,6 +1245,122 @@ canvas {
   .cin-arrow { opacity: 0.85; }
 }
 
+/* --- ACTION PROMPTS: a keycap and what it does, floating over the scene as a game shows them --- */
+.act {
+  --cap: #efe6d2;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  flex: none;
+  padding: 7px 12px 9px 7px;
+  font: 500 15px/1 var(--font-sans);
+  color: #f3ead9;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  border-radius: 8px;
+  transition: color 0.15s;
+}
+.act:not(:has(.act-label:not(:empty))) { padding: 7px 4px 9px; }
+.act-label:empty { display: none; }
+/* the cap: a moulded top on a darker skirt, which sinks when the key goes down */
+.act-key {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 9px;
+  font: 600 14px/1 var(--font-sans);
+  color: #221a12;
+  text-shadow: none;
+  background: linear-gradient(180deg, #fffaf0, var(--cap) 70%);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 4px 0 #9b8d74, 0 5px 0 #1a130d, 0 9px 14px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, background 0.2s;
+}
+.act:hover { color: #fff; }
+.act:hover .act-key { background: linear-gradient(180deg, #fff, #ffe3b0 75%); }
+.act:active .act-key,
+.act[data-down] .act-key { transform: translateY(4px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0 0 #9b8d74, 0 1px 0 #1a130d, 0 2px 5px rgba(0, 0, 0, 0.5); }
+.act:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+/* the main action: larger, its cap lit by the lamp, with a slow ring going out from it until it is used */
+.act-main { font-size: 18px; }
+.act-main .act-key { --cap: #f3b44c; min-width: 40px; height: 37px; font-size: 16px; background: linear-gradient(180deg, #ffe0a3, var(--cap) 75%); box-shadow: inset 0 0 0 1px rgba(255, 245, 220, 0.6), 0 4px 0 #a06a1c, 0 5px 0 #1a130d, 0 9px 16px rgba(0, 0, 0, 0.5); }
+.act-main:not(:hover, [data-down], .desk-form *) .act-key::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 40px;
+  height: 37px;
+  border-radius: 7px;
+  border: 2px solid #ffcf7d;
+  animation: act-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+@keyframes act-ring {
+  0% { transform: scale(1); opacity: 0.8; }
+  60%, 100% { transform: scale(1.65); opacity: 0; }
+}
+@media (hover: none) { .act:not(.act-main) .act-key { min-width: 30px; } }
+@media (prefers-reduced-motion: reduce) { .act-key { transition: none; } .act-main .act-key::before { animation: none; display: none; } }
+/* on foot: the dot you aim with, the prompt at the thing in reach, how to walk */
+body:has(.hud) { user-select: none; -webkit-user-select: none; }
+.hud { --cap: #efe6d2; position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.hud-dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); transition: transform 0.18s, background 0.18s; }
+.hud-dot[data-on] { transform: scale(2); background: #f3b44c; }
+.hud-prompt { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
+.hud-prompt .act { padding: 14px 34px 16px 26px; background: radial-gradient(closest-side, rgba(10, 6, 4, 0.86), rgba(10, 6, 4, 0.7) 65%, transparent); animation: prompt-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hud-prompt .act .act-key::before { left: 26px !important; top: 14px !important; }
+@keyframes prompt-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+.hud-how { position: absolute; left: 28px; bottom: 28px; display: grid; gap: 12px; font: 400 14px var(--font-sans); color: #f3ead9; text-shadow: 0 1px 6px #000, 0 0 2px #000; animation: cin-in 0.6s ease 1s both; }
+.hud-how .act-key { display: inline-grid; margin: 0 2px; min-width: 28px; height: 27px; font-size: 12.5px; }
+.hud-out { position: absolute; right: 24px; bottom: 24px; font: 400 13px var(--font-sans); color: #d9ccb6; text-shadow: 0 1px 5px #000; animation: hud-go 5s ease both; }
+.hud-out .act-key { display: inline-grid; min-width: 28px; height: 25px; font-size: 11.5px; margin-right: 6px; }
+@keyframes hud-go { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.hud-touch { display: none; }
+@media (hover: none) { .hud-how p:not(.hud-touch) { display: none; } .hud-touch { display: block; } .hud-how { left: 0; right: 0; bottom: 116px; text-align: center; } .hud[data-walked] .hud-how { display: none; } }
+@media (max-width: 1100px) and (hover: hover) { .hud-how { bottom: 104px; } }
+.desk-type[data-near] { visibility: hidden; }
+.hall-head { transition: opacity 0.6s; }
+body:has(.hud[data-walked]) .hall-head { opacity: 0; }
+/* with the mouse captured nothing on the page can be clicked, so it stands back and leaves the view */
+body:has(.hud[data-locked]) :is(.hall-prompt, .studio-hint, .hall-head, .desk-type) { opacity: 0; transition: opacity 0.4s; }
+body:has(.hud[data-locked]) nav[style] { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .hud-prompt .act { animation: none; } }
+/* prompts standing alone in a scene sit in a soft shadow instead of a box */
+.hall-prompt,
+.studio-hint,
+.desk-type { background: radial-gradient(closest-side, rgba(10, 6, 4, 0.86), rgba(10, 6, 4, 0.7) 65%, transparent); }
+.hall-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 52px;
+  pointer-events: auto;
+  animation: cin-in 0.5s ease 0.4s both;
+}
+
+.hall-prompt .hall-tip { font: 400 15px var(--font-sans); letter-spacing: 0; text-transform: none; color: #d9ccb6; }
+.hall-prompt { background-size: 100% 100%; padding-inline: 70px; }
+
+/* up close to a piece of the study: its name over a line about it */
+.piece-now { display: grid; gap: 3px; text-align: center; padding: 2px 6px; }
+.piece-now [lang] { color: #e9c98f; margin-right: 5px; }
+.piece-now small { font: 400 13px var(--font-sans); color: #c9bca8; }
+@media (max-width: 760px) {
+  .studio-hint { flex-wrap: wrap; justify-content: center; gap: 4px 8px; width: 100%; padding: 14px 12px; }
+  .studio .hall-bar { left: 10px; right: 10px; transform: none; border-radius: 16px; }
+  .studio .piece-now { flex: 1; }
+  .hall-bar .act-label { display: none; } /* the caps say enough; the name between them needs the room */
+  .hall-bar .act { padding-inline: 3px; }
+  .piece-now { white-space: normal; font-size: 17px; }
+}
+
 /* --- MUSEUM (projects): the works stand in the 3D hall; the page adds a heading and a slim bar --- */
 .hall {
   position: relative;
@@ -1198,8 +1380,7 @@ canvas {
   -webkit-backdrop-filter: blur(10px);
   transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.hall-head[data-hide],
-.hall-hint[data-hide] {
+.hall-head[data-hide] {
   opacity: 0;
   transform: translateY(-8px);
 }
@@ -1219,31 +1400,6 @@ canvas {
   font: 400 16px / 1.6 var(--font-sans);
   color: var(--ink-2);
 }
-.hall-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 40px;
-  transform: translateX(-50%);
-  font: 500 12px var(--font-mono);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgba(18, 16, 14, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: opacity 0.4s ease;
-  white-space: nowrap;
-}
-@media (max-width: 520px) {
-  .hall-hint {
-    white-space: normal;
-    text-align: center;
-    width: max-content;
-    max-width: calc(100vw - 40px);
-  }
-}
 .hall-bar {
   position: absolute;
   left: 50%;
@@ -1261,7 +1417,6 @@ canvas {
   white-space: nowrap;
   animation: cin-in 0.5s ease both;
 }
-.hall-back,
 .hall-link {
   font: 500 12.5px var(--font-mono);
   letter-spacing: 0.06em;
@@ -1270,7 +1425,6 @@ canvas {
   border-radius: 999px;
   transition: color 0.2s;
 }
-.hall-back:hover,
 .hall-link:hover {
   color: var(--lamp);
 }
@@ -1281,19 +1435,6 @@ canvas {
   width: 1px;
   height: 18px;
   background: rgba(255, 255, 255, 0.12);
-}
-.hall-arrow {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 213, 154, 0.3);
-  color: var(--ink);
-  font-size: 18px;
-  line-height: 1;
-}
-.hall-arrow:hover {
-  border-color: var(--lamp);
-  color: var(--lamp);
 }
 .hall-now {
   font: 400 19px var(--font-display), Georgia, serif;
@@ -1374,53 +1515,6 @@ canvas {
 }
 
 /* the magnifier beside the work: large, round, the way into looking closely */
-.hall-lens {
-  position: absolute;
-  right: clamp(20px, 6vw, 96px);
-  transition: right 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  bottom: 120px;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  pointer-events: auto;
-  color: #fbf7ef;
-  animation: cin-in 0.5s ease both;
-}
-.hall-lens svg {
-  width: 84px;
-  height: 84px;
-  padding: 16px;
-  border-radius: 999px;
-  background: rgba(8, 7, 6, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(233, 201, 143, 0.55);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s;
-}
-.hall-lens span {
-  font: 500 11px var(--font-mono);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(8, 7, 6, 0.6);
-}
-.hall-lens:hover svg,
-.hall-lens:focus-visible svg {
-  transform: scale(1.06);
-  border-color: var(--lamp);
-  color: var(--lamp);
-}
-.hall-lens[aria-pressed="true"] svg {
-  border-color: var(--lamp);
-  color: var(--lamp);
-}
-@media (max-width: 720px) {
-  .hall-lens { right: 16px; bottom: 96px; }
-  .hall-lens svg { width: 64px; height: 64px; padding: 12px; }
-}
 
 /* the wall label: a printed museum label on the right, warm paper and dark ink in a thin inset frame */
 .hall-label {
@@ -1436,7 +1530,6 @@ canvas {
   from { opacity: 0; transform: translateX(14px); }
   to { opacity: 1; transform: none; }
 }
-.hall:has(.hall-label) .hall-lens { right: calc(clamp(12px, 2.5vw, 32px) + min(460px, 40vw) + 24px); }
 .hall-label-sheet {
   height: 100%;
   overflow-y: auto;
@@ -1572,7 +1665,6 @@ canvas {
     height: 56svh;
   }
   .hall-label-sheet { padding: 26px 22px 22px; }
-  .hall:has(.hall-label) .hall-lens { display: none; }
 }
 
 /* --- STUDIO (about): the room is in the 3D world; the page is its printed label, set like the museum's --- */
@@ -1694,154 +1786,87 @@ canvas {
   height: 100svh;
   pointer-events: none;
 }
-.desk-label { width: min(440px, 38vw); }
-.desk-cta {
-  margin-top: 24px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 15px 20px;
-  font: 400 22px var(--font-display), Georgia, serif;
-  color: #f4efe6;
-  background: #6e2f2a;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(110, 47, 42, 0.28);
-  transition: background 0.2s, transform 0.2s;
-}
-.desk-cta:hover { background: #823a33; }
-.desk-cta:active { transform: translateY(1px); }
-.desk-cta span { transition: transform 0.2s; }
-.desk-cta:hover span { transform: translateX(4px); }
-.desk-cta:focus-visible,
-.desk-stand:focus-visible,
-.copy-email button:focus-visible {
-  outline: 2px solid #8a6a3a;
-  outline-offset: 3px;
-}
-.copy-email {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-}
-.copy-email button {
-  padding: 2px 9px;
-  font: 500 10.5px var(--font-mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #5a5048;
-  border: 1px solid rgba(43, 38, 34, 0.3);
-  border-radius: 999px;
-}
-.copy-email button:hover { color: #1d1916; border-color: #8a6a3a; }
+/* standing: the one button, under the typewriter (the shot's height is fixed, so a share of the view stays put) */
+.desk-type { position: absolute; left: 50%; top: 66%; width: auto; padding: 20px 56px 22px 48px; transform: translateX(-50%); pointer-events: auto; white-space: nowrap; animation: cin-in 0.5s ease 0.4s both; }
+.desk-type.act .act-key::before { left: 48px !important; top: 20px !important; }
 
-/* seated: the letter form, on the right; the typed letter itself is on the 3D sheet at the left */
-.desk-form { width: min(400px, 34vw); }
-.desk-form .hall-label-sheet { padding: 26px 30px 26px; }
-.desk-form-head {
+/* the front desk's bar, low and centred, so the room and the typewriter keep the view */
+.desk-bar,
+.desk-form {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 22px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 14px 12px 24px;
+  color: #f2e8d8;
+  background: rgba(20, 13, 9, 0.84);
+  border: 1px solid rgba(201, 169, 106, 0.3);
+  border-radius: 6px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto;
+  animation: cin-in 0.5s ease 0.5s both;
 }
-.desk-stand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  font: 500 11px var(--font-mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #2b2622;
-  border: 1px solid rgba(43, 38, 34, 0.3);
-  border-radius: 999px;
-}
-.desk-stand:hover { border-color: #8a6a3a; color: #8a6a3a; }
-.desk-stand kbd {
-  font: inherit;
-  font-size: 9.5px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(43, 38, 34, 0.08);
-}
-.desk-field {
-  margin-top: 18px;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font: 500 10.5px var(--font-mono);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #8a7f74;
-}
-.desk-salute {
-  font: 700 15px "Courier New", Courier, monospace;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #2b2622;
-}
+.desk-bar-say h1 { font: 400 24px/1.1 var(--font-display), Georgia, serif; white-space: nowrap; }
+.desk-bar-say p { margin-top: 3px; font: 400 13.5px/1.35 var(--font-sans); color: #c9bca8; }
+/* the letter's three fields */
+.desk-steps { display: flex; gap: 6px; }
+.desk-field { display: block; white-space: nowrap; font: 500 13px var(--font-sans); color: inherit; }
 .desk-input {
   display: block;
   width: 100%;
   margin-top: 6px;
   padding: 8px 10px;
-  font: 700 15px / 1.5 "Courier New", Courier, monospace;
+  font: 700 16px / 1.5 "Courier New", Courier, monospace;
   color: #1d1916;
   background: #fbf8f1;
   border: 1px solid rgba(43, 38, 34, 0.22);
   border-radius: 2px;
-  transition: border-color 0.2s, box-shadow 0.2s;
 }
-.desk-input::placeholder { color: #a59a8e; }
-.desk-input:focus {
-  outline: none;
-  border-color: #8a6a3a;
-  box-shadow: 0 0 0 3px rgba(138, 106, 58, 0.18);
+.desk-input::placeholder { color: #7d7266; }
+.desk-input:focus { outline: 2px solid #c9a96a; outline-offset: 1px; }
+.desk-message { resize: vertical; min-height: 96px; }
+.desk-check { padding: 14px; font: 400 14px/1.4 var(--font-sans); }
+.desk-check p { margin-bottom: 10px; }
+.desk-error { padding: 9px 12px; color: #7a2620; background: #f6e3de; border-radius: 3px; }
+
+/* without the 3D sheet to type on (no WebGL, or a phone): the fields as an ordinary form */
+.desk-form { flex-wrap: wrap; justify-content: space-between; width: min(560px, calc(100vw - 32px)); padding: 20px; }
+.desk-form .desk-steps { flex-direction: column; gap: 12px; width: 100%; }
+@media (min-width: 721px) {
+  /* with it: each field lies unseen over its own step, and what is typed appears on the paper */
+  .desk-form[data-paper] { flex-wrap: nowrap; width: auto; padding: 10px 10px 10px 12px; gap: 12px; animation: none; transition: opacity 0.35s ease; }
+  .desk-form[data-paper]:not([data-seated]) { opacity: 0; pointer-events: none; }
+  .desk-form[data-paper] .desk-steps { flex-direction: row; gap: 4px; width: auto; }
+  .desk-form[data-paper] .desk-step { position: relative; padding: 10px 16px; border-radius: 4px; color: #c9bca8; }
+  .desk-form[data-paper] .desk-step:hover { color: #fff; }
+  .desk-form[data-paper] .desk-step[data-on] { color: #fff; background: rgba(233, 201, 143, 0.16); box-shadow: inset 0 -2px #e9c98f; }
+  .desk-form[data-paper] .desk-step[data-done] .desk-field::after { content: " ✓"; color: #e9c98f; }
+  .desk-form[data-paper] .desk-input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; resize: none; cursor: pointer; }
+  .desk-form[data-paper] .desk-step:focus-within { outline: 2px solid rgba(233, 201, 143, 0.7); outline-offset: 1px; }
+  .desk-form[data-paper] .desk-check {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 12px);
+    transform: translateX(-50%);
+    background: #1b120c;
+    border: 1px solid rgba(201, 169, 106, 0.3);
+    border-radius: 6px;
+  }
 }
-.desk-message { resize: vertical; min-height: 120px; }
-.desk-captcha { margin-top: 18px; min-height: 78px; }
-.desk-error {
-  margin-top: 14px;
-  padding: 10px 12px;
-  font: 500 13px / 1.45 var(--font-sans);
-  color: #7a2620;
-  background: #f6e3de;
-  border-left: 3px solid #a8392f;
+@media (max-width: 1080px) {
+  .desk-bar { flex-wrap: wrap; justify-content: center; text-align: center; width: max-content; padding: 16px; gap: 14px 22px; }
 }
-.desk-done { animation-delay: 0.1s; }
-.desk-done-actions {
-  margin-top: 22px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.desk-done-actions .desk-cta { margin-top: 0; flex: 1; }
 @media (max-width: 720px) {
-  .desk-label { top: auto; left: 12px; right: 12px; bottom: 16px; width: auto; height: auto; max-height: 52svh; }
-  .desk-label .hall-label-sheet { height: auto; max-height: 52svh; }
-  .desk-label .hall-label-lede { display: none; }
-  /* seated on a phone: the paper rides at the top, the form is a bottom sheet the keyboard pushes up */
-  .desk-form {
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    height: 54svh;
-  }
-  .desk-form .hall-label-sheet {
-    padding: 18px 18px 22px;
-    border-radius: 14px 14px 0 0;
-  }
-  .desk-message { min-height: 96px; }
-  .desk-input { font-size: 16px; } /* 16px keeps iOS from zooming into the field */
-  .desk-done { height: auto; }
-  .desk-done .hall-label-sheet { height: auto; }
+  .desk-bar, .desk-form { left: 12px; right: 12px; bottom: 14px; width: auto; max-width: none; transform: none; }
+  .desk-form { max-height: 56svh; overflow-y: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .desk-cta, .desk-cta span { transition: none; }
+  .desk-type, .desk-bar, .desk-form, .desk-form[data-paper] { animation: none; }
 }
 
 /* --- the about page's label as a hanging scroll (立軸) --- */
@@ -2014,17 +2039,6 @@ canvas {
 }
 .studio-bar-who b { font: 400 19px var(--font-display), Georgia, serif; color: #fbf7ef; }
 .studio-bar-who i { font: italic 400 15px var(--font-display), Georgia, serif; color: var(--ink-2); margin-left: 6px; }
-.studio-bar-read {
-  font: 500 12.5px var(--font-mono);
-  letter-spacing: 0.08em;
-  color: #fbf0dc;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: #8e2a1f;
-  box-shadow: inset 0 0 0 1px rgba(255, 220, 180, 0.25);
-  transition: background 0.2s;
-}
-.studio-bar-read:hover { background: #a8352b; }
 /* the scroll unwinds once the desk scroll has opened */
 .scroll .scroll-body,
 .scroll .scroll-rod-bottom { animation-delay: 0.45s; }
@@ -2059,9 +2073,11 @@ canvas {
 }
 /* the ink comes up slowly once the paper has unrolled, a paragraph at a time, left to right */
 .desk-text p {
-  animation: desk-ink 1.6s ease both;
-  animation-delay: calc(0.25s + var(--i, 0) * 0.6s);
+  animation: desk-ink 0.9s ease both;
+  animation-delay: calc(var(--i, 0) * 0.16s);
 }
+.desk-quad { transition: opacity 0.2s ease; }
+.desk-quad[data-leaving] { opacity: 0; }
 /* opacity only: a filter or transform on a paragraph split across two columns leaves its second half stuck */
 @keyframes desk-ink { from { opacity: 0; } to { opacity: 1; } }
 .desk-text {
@@ -2088,19 +2104,9 @@ canvas {
 .studio-hint {
   position: absolute;
   left: 50%;
-  bottom: 36px;
+  bottom: 30px;
   transform: translateX(-50%);
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgba(20, 12, 8, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(201, 169, 106, 0.28);
-  font: 500 11.5px var(--font-mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  white-space: nowrap;
+  padding: 16px 52px;
   animation: cin-in 0.6s ease 0.6s both;
 }
 @media (max-width: 720px) {
@@ -2108,7 +2114,4 @@ canvas {
 }
 
 .studio-hint { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
-.studio-hint button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--lamp-soft, #e9c98f); }
-.studio-hint button:hover { color: var(--lamp); }
-.studio-hint-sep { opacity: 0.5; }
 @media (max-width: 720px) { .studio-hint { justify-content: center; flex-wrap: wrap; } }

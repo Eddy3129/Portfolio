@@ -1,18 +1,40 @@
 "use client";
 
-import { useState, useSyncExternalStore, ViewTransition } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ListIcon, XIcon } from "../PhosphorIcons";
+import { ROOMS } from "@/lib/centre/world";
+import { setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 
-// Each page is a room in the building; the label says which.
-const NAV_LINKS = [
-  { name: "Experience", room: "Cinema", href: "/experience", colorClass: "text-[var(--lamp)]" },
-  { name: "Projects", room: "Museum", href: "/projects", colorClass: "text-[var(--lamp)]" },
-  { name: "About", room: "Studio", href: "/about", colorClass: "text-[var(--lamp)]" },
-  { name: "Contact", room: "Front desk", href: "/contact", colorClass: "text-[var(--lamp)]" },
-];
+// Each page is a room in the building, in the order of its plan: back row, then the street side.
+const PLAN = ["cinema", "museum", "studio", "desk"].map((k) => ({ k, ...ROOMS[k] }));
+
+function Plan({ pathname, className, onGo }) {
+  const light = (k) => () => setCentre({ hoverRoom: k });
+  return (
+    <div className={className}>
+      {PLAN.map((r) => (
+        <Link
+          key={r.k}
+          href={r.route}
+          className="plan-room"
+          aria-current={pathname === r.route ? "page" : undefined}
+          onPointerEnter={light(r.k)}
+          onPointerLeave={light(null)}
+          onClick={() => {
+            setCentre({ hoverRoom: null });
+            onGo?.();
+          }}
+        >
+          <span className="plan-name">{r.name}</span>
+          <span className="plan-page">{r.page}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 const onSfx = (fn) => {
   document.addEventListener("sfx", fn);
@@ -38,21 +60,14 @@ export default function Navbar() {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const getNavStyle = () => "from-black/70 to-transparent border-white/5";
-
-  const getLinkStyle = (path, colorClass) => {
-    const isActive = pathname === path;
-    return isActive
-      ? `${colorClass} font-bold shadow-[0_0_10px_rgba(255,255,255,0.1)]`
-      : "hover:text-white transition-colors";
-  };
+  const getNavStyle = () => "from-black/90 to-black/45 border-white/5";
 
   const getLogoColor = () => "text-[var(--lamp)]";
 
   return (
     <nav
       style={{ viewTransitionName: "site-header" }}
-      className={`fixed w-full z-50 top-0 backdrop-blur-md border-b bg-linear-to-b transition-all duration-500 ${getNavStyle()}`}
+      className={`fixed w-full z-50 top-0 border-b bg-linear-to-b transition-all duration-500 ${getNavStyle()}`}
     >
       <div className="max-w-7xl mx-auto px-6">
         <div className="flex items-center justify-between h-20">
@@ -65,23 +80,7 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Menu */}
-          <div className="hidden md:flex space-x-8 font-mono text-sm text-gray-400">
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={link.name}
-                href={link.href}
-                className={`relative py-1 ${getLinkStyle(link.href, link.colorClass)}`}
-              >
-                <span className="nav-room">{link.room}</span>
-                {link.name}
-                {pathname === link.href && (
-                  <ViewTransition name="nav-indicator">
-                    <span className="absolute -bottom-1 left-0 h-px w-full bg-current" />
-                  </ViewTransition>
-                )}
-              </Link>
-            ))}
-          </div>
+          <Plan pathname={pathname} className="plan" />
 
           <div className="hidden md:block"><SoundToggle /></div>
 
@@ -100,19 +99,8 @@ export default function Navbar() {
       {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div className="md:hidden absolute top-20 left-0 w-full bg-black/95 border-b border-white/10 backdrop-blur-xl p-6 flex flex-col gap-6 shadow-2xl">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.name}
-              href={link.href}
-              className={`font-mono text-lg ${getLinkStyle(
-                link.href,
-                link.colorClass
-              )}`}
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              {link.name}
-            </Link>
-          ))}
+          <Plan pathname={pathname} className="plan-phone" onGo={() => setIsMobileMenuOpen(false)} />
+          <div><SoundToggle /></div>
         </div>
       )}
     </nav>

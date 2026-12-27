@@ -9,7 +9,10 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ROOMS, DESK } from "@/lib/centre/world";
-import { getCentre } from "@/lib/centre/store";
+import { getCentre, setCentre } from "@/lib/centre/store";
+import { SFX } from "@/lib/sfx";
+import { chairAt } from "@/lib/centre/sit";
+import { BAKE, LIVE } from "@/lib/centre/bake";
 import Typewriter from "./Typewriter";
 
 const R = ROOMS.desk;
@@ -23,7 +26,7 @@ const M = {
   walnut: S("#4e3322", 0.5),
   walnutDark: S("#3a261a", 0.55),
   oak: S("#a57a4f", 0.6),
-  marble: S("#e4ded2", 0.22),
+  marble: S("#d3ccbf", 0.48),
   wainscot: S("#4f6b63", 0.6),
   wainscotDark: S("#3f5751", 0.65),
   brass: S("#b8904f", 0.3, { metalness: 0.85 }),
@@ -38,6 +41,7 @@ const M = {
   soil: S("#3a2a1e", 1),
   leaf: S("#5d8a56", 0.7, { side: THREE.DoubleSide }),
   leaf2: S("#7aa268", 0.7, { side: THREE.DoubleSide }),
+  unseen: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }),
   shade: S("#1f5a3c", 0.15, { side: THREE.DoubleSide }),
   opal: new THREE.MeshStandardMaterial({ color: "#fff6e6", emissive: "#ffe2b0", emissiveIntensity: 1.6, roughness: 0.4 }),
   bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.5), toneMapped: false }),
@@ -319,6 +323,8 @@ function Reception() {
     // the clock keeps the visitor's own time, read once a second
     if ((tick.current += dt) < 1) return;
     tick.current = 0;
+    // it ticks, if you are in the room to hear it
+    if (getCentre().here === "desk" && SFX.ready) SFX.play("clock", { tock: new Date().getSeconds() % 2 === 1 });
     const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
     if (hands.current[0]) hands.current[0].rotation.z = -(h / 12) * Math.PI * 2;
     if (hands.current[1]) hands.current[1].rotation.z = -(m / 60) * Math.PI * 2;
@@ -423,8 +429,8 @@ function Reception() {
           <circleGeometry args={[0.27, 40]} />
           <meshStandardMaterial map={tex.clock} roughness={0.5} />
         </mesh>
-        <group ref={(el) => el && (hands.current[0] = el)} position-z={0.036}><Box s={[0.016, 0.15, 0.004]} m={M.ink} position-y={0.06} /></group>
-        <group ref={(el) => el && (hands.current[1] = el)} position-z={0.04}><Box s={[0.01, 0.22, 0.004]} m={M.ink} position-y={0.09} /></group>
+        <group userData={LIVE} ref={(el) => el && (hands.current[0] = el)} position-z={0.036}><Box s={[0.016, 0.15, 0.004]} m={M.ink} position-y={0.06} /></group>
+        <group userData={LIVE} ref={(el) => el && (hands.current[1] = el)} position-z={0.04}><Box s={[0.01, 0.22, 0.004]} m={M.ink} position-y={0.09} /></group>
         <mesh material={M.brass} position-z={0.044} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.012, 0.012, 0.01, 12]} /></mesh>
       </group>
     </group>
@@ -432,7 +438,7 @@ function Reception() {
 }
 
 // the visitors' writing table: turned legs, a leather top, a drawer; the lamp, envelopes and a pen; the chair
-function WritingTable() {
+function WritingTable({ active }) {
   const W = 1.6, Dp = 0.82, H = TB.top;
   const m = [MC.x - TB.x, MC.z - TB.z];
   return (
@@ -466,8 +472,7 @@ function WritingTable() {
         <mesh material={M.brass} position-x={0.07} rotation-z={-Math.PI / 2}><coneGeometry args={[0.005, 0.02, 10]} /></mesh>
         <Box s={[0.04, 0.002, 0.003]} m={M.brass} position={[-0.035, 0.006, 0]} />
       </group>
-      {/* the bentwood chair, pulled up to the typewriter */}
-      <group position={[m[0], 0, Dp / 2 + 0.26]}>
+      <Chair x={m[0]} z={Dp / 2 + 0.26} active={active}>
         <Cyl r={0.21} h={0.04} m={M.walnut} position-y={0.46} seg={28} />
         <mesh material={M.walnutDark} position-y={0.43} rotation-x={Math.PI / 2}><torusGeometry args={[0.17, 0.012, 8, 28]} /></mesh>
         {[0, 1, 2, 3].map((k) => {
@@ -477,7 +482,42 @@ function WritingTable() {
         <mesh material={M.walnut} position={[0, 0.78, 0.17]} rotation={[0.08, 0, 0]}><torusGeometry args={[0.18, 0.013, 8, 28, Math.PI]} /></mesh>
         {[-1, 1].map((s) => <Cyl key={s} r={0.013} h={0.32} m={M.walnut} position={[s * 0.18, 0.62, 0.175]} />)}
         {[-0.07, 0, 0.07].map((x) => <Cyl key={x} r={0.007} h={0.3} m={M.walnut} position={[x, 0.63, 0.18]} />)}
-      </group>
+      </Chair>
+    </group>
+  );
+}
+
+// The bentwood chair, drawn up to the typewriter. It is the way in: under the pointer it shifts out a little; clicked,
+// it is drawn back and the visitor sits. Its part in that is played out with the eyes' (lib/centre/sit.js).
+function Chair({ x, z, active, children }) {
+  const g = useRef(), hot = useRef(0), shift = useRef(0);
+  useFrame((_, dt) => {
+    shift.current += (hot.current * 0.09 - shift.current) * (1 - Math.exp(-Math.min(dt, 0.05) / 0.12));
+    g.current.position.set(x + chairAt.x, 0, z + chairAt.z + shift.current);
+    g.current.rotation.y = chairAt.yaw;
+  });
+  const hover = (on) => {
+    if (!active) return;
+    hot.current = on && getCentre().desk === "lobby" ? 1 : 0;
+    document.body.style.cursor = hot.current ? "pointer" : "";
+  };
+  return (
+    <group
+      ref={g}
+      userData={LIVE}
+      position={[x, 0, z]}
+      onPointerOver={() => hover(true)}
+      onPointerOut={() => hover(false)}
+      onClick={(e) => {
+        if (!active || getCentre().desk !== "lobby") return;
+        e.stopPropagation();
+        hover(false);
+        setCentre({ desk: "typing" });
+      }}
+    >
+      {children}
+      {/* a generous, unseen target round the thin bentwood */}
+      <mesh position={[0, 0.5, 0.05]} material={M.unseen}><boxGeometry args={[0.5, 1, 0.5]} /></mesh>
     </group>
   );
 }
@@ -485,9 +525,11 @@ function WritingTable() {
 export default function Desk({ active = false, reduced = false }) {
   return (
     <group>
-      <Room />
-      <Reception />
-      <WritingTable />
+      <group userData={BAKE}>
+        <Room />
+        <Reception />
+        <WritingTable active={active} />
+      </group>
       <Typewriter active={active} reduced={reduced} />
     </group>
   );

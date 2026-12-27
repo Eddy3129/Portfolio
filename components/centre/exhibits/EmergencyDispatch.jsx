@@ -294,7 +294,7 @@ function Ambulance({ refFn, roof, side, crew, chosen }) {
   );
 }
 
-export default function EmergencyDispatch({ running = true, speed = 1 }) {
+export default function EmergencyDispatch({ running = true, speed = 1, asleep }) {
   const clock = useRef({ t: 0, eta: "", lastCrumb: -1, crumb: 0 });
   const amb = useRef([]), crews = useRef([]), rings = useRef([]), crumbs = useRef([]), cars = useRef([]), dots = useRef([]);
   const pin = useRef(), ring = useRef(), bars = useRef([]), routes = useRef([[], []]), ops = useRef([]), screen = useRef(), board = useRef();
@@ -355,6 +355,7 @@ export default function EmergencyDispatch({ running = true, speed = 1 }) {
   }, []);
 
   useFrame((_, dt) => {
+    if (asleep?.current) return; // a still copy stands in for it (lib/centre/bake.js)
     const c = clock.current;
     const step = Math.min(dt, 0.05) * (running ? 1 : 0.35) * speed;
     c.t += step;

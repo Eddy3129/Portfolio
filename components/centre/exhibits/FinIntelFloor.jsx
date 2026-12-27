@@ -371,7 +371,7 @@ function Screen({ x, color, screenRef, tex, children }) {
   );
 }
 
-export default function FinIntelFloor({ running = true, speed = 1 }) {
+export default function FinIntelFloor({ running = true, speed = 1, asleep }) {
   const clock = useRef({ t: 0, keys: [] });
   const arm = useRef([]), doc = useRef(), hopper = useRef(), rollers = useRef([]), press = useRef(), chunks = useRef([]);
   const leds = useRef([]), drawer = useRef(), ragDocs = useRef([]), heads = useRef([]), arms = useRef([]), supHead = useRef();
@@ -450,6 +450,7 @@ export default function FinIntelFloor({ running = true, speed = 1 }) {
   const railGeo = useMemo(() => new THREE.TubeGeometry(rail, 60, 0.0035, 8, false), [rail]);
 
   useFrame(({ camera }, dt) => {
+    if (asleep?.current) return; // a still copy stands in for it (lib/centre/bake.js)
     const c = clock.current;
     const step = Math.min(dt, 0.05) * (running ? 1 : 0.35) * speed;
     c.t += step;
