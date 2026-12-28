@@ -2069,9 +2069,11 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 @keyframes ride-settle { 0% { translate: 0; } 30% { translate: 0 0.35%; } 65% { translate: 0 -0.15%; } 100% { translate: 0; } }
 .ride-cab, .ride-doors { inset: 0; }
 [data-ride] .ride-cab { background: url("/lift/cab.webp") 0 0 / 100% 100%; }
-.ride-doors i { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
-.ride-doors i + i { clip-path: inset(0 0 0 50%); }
-[data-ride] .ride-doors i { background: url("/lift/doors.webp") 0 0 / 100% 100%; }
+/* each leaf is only as large as it is, cut from the one picture: a masked layer the size of the window is slow to slide in Firefox */
+.ride-doors i { position: absolute; inset: 0 50% 0 38%; }
+.ride-doors i + i { inset: 0 38% 0 50%; }
+[data-ride] .ride-doors i { background: url("/lift/doors.webp") 43.182% 0 / 833.333% 100%; }
+[data-ride] .ride-doors i + i { background-position: 56.818% 0; }
 [data-stop] .ride-stage { animation: ride-in 1.1s ease backwards, ride-settle 0.5s ease-out 2.1s; }
 /* the landings going by behind the glass: one to set off, then one after another for as long as it takes, and one to
    stop at. The pace carries over from each to the next. The light on the cab keeps time with them */
@@ -2099,9 +2101,13 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .ride-hold[data-down] .act-label::after { transform: none; transition: transform 0.8s linear; }
 /* out: the doors run back into the walls, there is a moment to see the hall, and you step through (timings as in Ride.jsx) */
 [data-ride="open"] .ride { background: none; pointer-events: none; }
-[data-ride="open"] .ride-shaft { opacity: 0; transition: opacity 0.5s 0.45s; }
-[data-ride="open"] .ride-doors i { transform: translateX(-11.6%); transition: transform 1.7s cubic-bezier(0.5, 0, 0.2, 1) 0.4s; }
-[data-ride="open"] .ride-doors i + i { transform: translateX(11.6%); }
+[data-ride="open"] .ride-shaft { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; } /* gone before the doors move: five windows tall, it slows them in Firefox */
+[data-ride="open"] .ride-doors i { transform: translateX(-96.7%); transition: transform 1.7s cubic-bezier(0.5, 0, 0.2, 1) 0.4s; }
+[data-ride="open"] .ride-doors i + i { transform: translateX(96.7%); }
+/* what has done its part is taken away, so that the step out moves the cab alone */
+[data-ride="open"] .ride-glow { animation: ride-glow-off 0.35s linear forwards; }
+@keyframes ride-glow-off { from { opacity: 0.8; } to { opacity: 0; visibility: hidden; } }
+[data-ride="open"] .ride-doors { visibility: hidden; transition: visibility 0s 2.2s; }
 [data-ride="open"] .ride-stage { transform: scale(2.7); transform-origin: 50% 58%; opacity: 0; transition: transform 1.9s cubic-bezier(0.55, 0, 0.5, 1) 2.7s, opacity 0.7s linear 3.9s; }
 [data-ride="open"] .ride-foot { opacity: 0; }
 [data-ride="skip"] .ride { opacity: 0; pointer-events: none; transition: opacity 0.45s; }
