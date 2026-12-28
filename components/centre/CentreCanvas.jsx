@@ -54,10 +54,11 @@ function walkTo(from, to, ground, extra) {
   const path = new THREE.CatmullRomCurve3(pts, false, "centripetal"), len = path.getLength(), a = from.t.clone().sub(from.p);
   return { path, len, to, yaw: yawOf(a), pitch: pitchOf(a), t: 0, dur: THREE.MathUtils.clamp(0.5 + len / 3.1, 1.1, 4), a: 0.26, b: 0.32, turn: 0.42, fov: [from.fov, to.fov], ...extra };
 }
-// Another room, chosen from the plan: the view goes dark at once, and comes up on the last two steps into it.
-function enterRoom(from, to) {
-  const start = to.p.clone().addScaledVector(flat(to.t.clone().sub(to.p)), -1), end = { ...to };
-  return { ...walkTo({ p: from.p, t: from.t, fov: from.fov }, { p: from.p.clone().addScaledVector(flat(from.t.clone().sub(from.p)), 0.12), t: from.t, fov: from.fov }, null, { dur: 0.24, fade: 1, eye: from.t.clone().addScaledVector(from.t.clone().sub(from.p), 20) }), to, next: { ...walkTo({ p: start, t: start.clone().add(to.t).sub(to.p), fov: to.fov }, end, null, { dur: 0.95, a: 0, b: 0.6, fade: -1 }), to } };
+// Another room, chosen from the plan: the view goes dark at once, and comes up on the last two steps into it (or from
+// `back` metres off: at reception you walk up to the counter).
+function enterRoom(from, to, back = 1) {
+  const start = to.p.clone().addScaledVector(flat(to.t.clone().sub(to.p)), -back), end = { ...to };
+  return { ...walkTo({ p: from.p, t: from.t, fov: from.fov }, { p: from.p.clone().addScaledVector(flat(from.t.clone().sub(from.p)), 0.12), t: from.t, fov: from.fov }, null, { dur: 0.24, fade: 1, eye: from.t.clone().addScaledVector(from.t.clone().sub(from.p), 20) }), to, next: { ...walkTo({ p: start, t: start.clone().add(to.t).sub(to.p), fov: to.fov }, end, null, { dur: back > 1 ? 2.7 : 0.95, a: 0, b: 0.6, fade: -1 }), to } };
 }
 // Sitting at the typewriter, or getting up from it: one worked-out sequence (lib/centre/sit.js), run forward or back.
 // It begins from its own spot behind the chair; whatever the eyes are off it at the start eases away in the first moments.
@@ -91,6 +92,7 @@ function quadMatrix(w, h, [p0, p1, p2, p3]) {
 
 // where you stand after getting up from the typewriter, or rolling up the scroll seen from above
 const STAND = { typing: [DESK.chair.x, DESK.chair.z + BEHIND], story: [STUDIO.desk.x, STUDIO.desk.z + 1.3] };
+const UP_TO = 4.4; // how far off the walk to the reception counter begins
 // what the visitor is attending to in a room: the camera is carried only when this changes
 const focusOf = (room, s) => (room === "museum" ? `${s.exhibit}|${s.inspect}` : room === "studio" ? s.studio : room === "desk" ? s.desk : "");
 
@@ -180,6 +182,19 @@ function CameraRig({ pathname, reduced, ground }) {
         return;
       }
     }
+    if (first.current && !reduced && room === "desk" && desk === "lobby") {
+      // straight to this page: the same walk up to the counter
+      first.current = false;
+      const start = { p: to.p.clone().addScaledVector(flat(to.t.clone().sub(to.p)), -UP_TO), fov: to.fov };
+      start.t = start.p.clone().add(to.t).sub(to.p);
+      camera.position.copy(start.p);
+      camera.lookAt(start.t);
+      camera.fov = to.fov;
+      camera.updateProjectionMatrix();
+      flight.current = walkTo(start, to, null, { dur: 2.9, a: 0.2, b: 0.55 });
+      setCentre({ arrived: false });
+      return;
+    }
     if (first.current || reduced) {
       first.current = false;
       camera.position.copy(to.p);
@@ -204,7 +219,7 @@ function CameraRig({ pathname, reduced, ground }) {
     const view = (s) => ({ p: v3(s.position), t: v3(s.target), fov: s.fov });
     if (room !== "desk" || (!sitting && desk === "lobby")) Object.assign(chairAt, { x: 0, z: 0, yaw: 0 });
     const aerial = wasIn === null || room === null; // the lobby looks down on the building from outside
-    if (!aerial && !sameRoom) flight.current = enterRoom(from, to);
+    if (!aerial && !sameRoom) flight.current = enterRoom(from, to, room === "desk" && desk === "lobby" ? UP_TO : 1);
     else if (rising) flight.current = seatLeg(from, view(shotFor(pathname, aspect, exhibit, inspect, studio, "typing")), to, true);
     else if (sitting) {
       // first to the spot behind the chair, if you are not at it already

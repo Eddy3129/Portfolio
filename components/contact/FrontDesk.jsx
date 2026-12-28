@@ -1,7 +1,7 @@
 "use client";
 
-// The contact page is the front desk: the room is in the 3D world behind, and this is its HTML. Standing, one
-// button under the typewriter. Seated, the visitor types straight onto the sheet in the machine:
+// The contact page is reception: the room is in the 3D world behind, and this is its HTML. You are
+// walked up to the counter, and greeted. Seated, the visitor types straight onto the sheet in the machine:
 // the form's real fields lie unseen over the bar's steps, so keyboards, autofill and screen readers use them as ever,
 // and every keystroke is mirrored to the store, which the sheet, carriage and typebars follow. On a phone, or with no
 // 3D world, the same form shows as an ordinary sheet (all of that is CSS: .desk-form[data-paper]).
@@ -19,6 +19,8 @@ const BLANK = { message: "", name: "", email: "" };
 
 // from each part of the letter, the next, and how it is asked for
 const NEXT = { message: ["name", "Sign it"], name: ["email", "Add your email"], email: ["message", "Back to the letter"] };
+
+let greeted = false;
 
 export default function FrontDesk() {
   const mode = useCentre((s) => s.desk);
@@ -41,6 +43,17 @@ export default function FrontDesk() {
     setCentre({ desk: "lobby" });
     return () => setCentre({ desk: "lobby", letter: null });
   }, []);
+  // walked up to the counter, you are spoken to: once a visit
+  useEffect(() => {
+    if (!arrived || mode !== "lobby" || greeted) return;
+    const id = setTimeout(() => {
+      const s = getCentre();
+      if (s.aim?.id !== "reception" || s.talk || s.tour) return;
+      greeted = true;
+      hail("reception")();
+    }, 700);
+    return () => clearTimeout(id);
+  }, [arrived, mode]);
   // the typewriter mirrors the form
   useEffect(() => {
     setCentre({ letter: { ...letter, field, at } });
@@ -127,12 +140,12 @@ export default function FrontDesk() {
   );
 
   return (
-    <section className="desk" aria-label="The front desk: write Eddy a letter">
+    <section className="desk" aria-label="Reception: write Eddy a letter">
       {mode === "lobby" && (
         <>
           <h1 className="sr-only">Write Eddy a letter</h1>
           {/* on foot, the typewriter's own prompt says this whenever it is in reach (components/centre/Hud.jsx) */}
-          <nav className="desk-line" data-near={near || undefined} data-off={!arrived || undefined} aria-label="The front desk">
+          <nav className="desk-line" data-near={near || undefined} data-off={!arrived || undefined} aria-label="Reception">
             <Action ref={sitButton} hot="f" onAct={sit}>Type a letter</Action>
             <Action hot="t" onAct={hail("reception")}>Talk to reception</Action>
           </nav>

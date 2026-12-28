@@ -6,7 +6,10 @@ import Action from "@/components/ui/Action";
 import { TALK } from "@/lib/centre/crowd";
 import { act, placeOf } from "@/lib/centre/tour";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
+import { textKey } from "@/lib/centre/cues";
+import { getSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
+import voices from "@/public/voices/manifest.json";
 
 export default function Talk() {
   const talk = useCentre((s) => s.talk), tour = useCentre((s) => s.tour);
@@ -25,21 +28,40 @@ function Tour({ tour }) {
 }
 function Line({ talk }) {
   const { name } = TALK[talk.who], ask = talk.ask ?? TALK[talk.who].ask ?? [], line = talk.line, chosen = talk.act;
+  const clip = SFX.on ? voices.lines[textKey(`${talk.who}|${line}`)] : null;
   const [n, setN] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? line.length : 0));
-  const done = n >= line.length;
-  // a letter at a time, a small voice with it
+  const [spoken, setSpoken] = useState(!clip), [typed, setTyped] = useState(!clip); // typed: no recording, or it could not be played
+  const done = n >= line.length && spoken;
   useEffect(() => {
-    if (done) {
-      const s = getCentre().talk;
-      if (s?.live) setCentre({ talk: { ...s, live: false } });
-      return;
-    }
+    if (!done) return;
+    const s = getCentre().talk;
+    if (s?.live) setCentre({ talk: { ...s, live: false } });
+  }, [done]);
+  // recorded, the words come in with the voice
+  useEffect(() => {
+    if (!clip) return;
+    const a = new Audio(clip.src), stop = () => { setSpoken(true); setN(line.length); };
+    let raf;
+    const follow = () => {
+      a.volume = getSettings().volume / 100;
+      a.muted = !SFX.on;
+      setN((was) => Math.max(was, Math.min(line.length, Math.ceil((a.currentTime / (clip.length * 0.94)) * line.length))));
+      raf = requestAnimationFrame(follow);
+    };
+    a.onended = stop;
+    a.onerror = () => { setTyped(true); setSpoken(true); };
+    a.play().then(follow, (e) => { if (e.name !== "AbortError") { setTyped(true); setSpoken(true); } });
+    return () => { cancelAnimationFrame(raf); a.onended = a.onerror = null; a.pause(); };
+  }, [clip, line]);
+  // otherwise a letter at a time, a small voice with it
+  useEffect(() => {
+    if (!typed || n >= line.length) return;
     const id = setTimeout(() => {
       if (n % 3 === 0 && /\w/.test(line[n])) SFX.play("speak", { who: talk.who });
       setN(n + 1);
     }, /[.,?]/.test(line[n - 1]) ? 190 : 26);
     return () => clearTimeout(id);
-  }, [n, done, line, talk.who]);
+  }, [n, typed, line, talk.who]);
   // an answer is heard out, and then you are taken there
   useEffect(() => {
     if (!done || !chosen) return;

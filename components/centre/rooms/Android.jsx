@@ -185,7 +185,7 @@ const A = v(), B = v(), C = v(), P = v(), T = new THREE.Matrix4(), hand = new TH
 
 // How it stands: `hip` [x, y, z]; the trunk's `lean` (forward), `twist` and `sway`; the head's `look` [yaw, pitch, tilt]
 // over the shoulders; `eyes`, 1 open to 0 shut; `hands` [left, right], each { at, turn: [pitch, yaw, roll] (roll: 0 palm down, -s a quarter turn palm in, on to palm up), tip (a tilt
-// in the picture's plane), curl: 0 flat to 1 a fist }; `feet` [{ x, z, y, yaw, lift }], or `wheel` { tilt, spin: [left, right] }
+// in the picture's plane), curl: 0 flat to 1 a fist }; `feet` [{ x, z, y, yaw, lift }] (or, for `lift`, a strider's `pitch` and `rise`), or `wheel` { tilt, spin: [left, right] }
 export const rest = () => ({
   hip: [0, STAND, 0], lean: 0, twist: 0, sway: 0, look: [0, 0, 0], eyes: 1,
   hands: SIDES.map((s) => ({ at: [s * 0.25, 0.83, -0.06], turn: [-1.3, 0, -s * 1.25], tip: 0, curl: 0.45 })),
@@ -198,7 +198,7 @@ export function pose({ at, rig }, q) {
     // the column tips over the axle, and carries the hips with it
     at.base.compose(A.set(0, WHEEL.r, 0), Q.setFromEuler(E.set(-q.wheel.tilt, 0, 0)), ONE);
     SIDES.forEach((s, i) => at[`wheel${s}`].compose(A.set(s * WHEEL.x, WHEEL.r, 0), Q.setFromEuler(E.set(q.wheel.spin[i], 0, 0)), ONE));
-  } else for (const n of q.feet) hy = min(hy, n.y + ANKLE + 0.05 * n.lift + Math.sqrt(max(0.1, (LEG - 0.004) ** 2 - (n.x - hx) ** 2 - (n.z - hz) ** 2)));
+  } else for (const n of q.feet) hy = min(hy, n.y + ANKLE + (n.rise ?? 0.05 * n.lift) + Math.sqrt(max(0.1, (LEG - 0.004) ** 2 - (n.x - hx) ** 2 - (n.z - hz) ** 2)));
   at.pelvis.compose(A.set(hx, hy, hz), Q.setFromEuler(E.set(-q.lean * 0.3, q.twist * 0.35, q.sway * 0.5)), ONE);
   if (q.wheel) at.pelvis.copy(at.base).multiply(T.compose(A.set(0, COLUMN, 0), Q.setFromEuler(E.set(-q.lean * 0.3, q.twist * 0.35, q.sway * 0.5)), ONE));
   at.torso.compose(A.set(0, WAIST, 0).applyMatrix4(at.pelvis), Q.setFromEuler(E.set(-q.lean, q.twist, q.sway)), ONE);
@@ -226,12 +226,12 @@ export function pose({ at, rig }, q) {
     if (q.wheel) return;
     const n = q.feet[side], fx = -sin(n.yaw), fz = -cos(n.yaw);
     A.set(s * 0.095, 0, 0).applyMatrix4(at.pelvis);
-    B.set(n.x, n.y + ANKLE + 0.055 * n.lift, n.z);
+    B.set(n.x, n.y + ANKLE + (n.rise ?? 0.055 * n.lift), n.z);
     P.set(s * 0.07 + fx, 0.25, fz); // the knees go the way the feet do
     const knee = C.copy(bend(A, B, P, HALF));
     linkAt(at[`thigh${s}`], A, knee, P, SHORT);
     linkAt(at[`shin${s}`], knee, B, P, SHORT);
-    at[`foot${s}`].compose(B, Q.setFromEuler(E.set(-0.3 * n.lift, n.yaw, 0)), ONE);
+    at[`foot${s}`].compose(B, Q.setFromEuler(E.set(n.pitch ?? -0.3 * n.lift, n.yaw, 0)), ONE);
   });
 }
 

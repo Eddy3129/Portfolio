@@ -1,5 +1,5 @@
 // Pasted into the console of the dev site (or evaluated by a browser driver), once the building has settled: returns
-// everything standing in the study and the front desk as one triangle soup, and the lamps, for scripts/bake-floors.py
+// everything standing in the study and reception as one triangle soup, and the lamps (not the robots, who move), for scripts/bake-floors.py
 (() => {
   const scene = window.__scene, pos = [], lamps = [];
   const V = scene.position.constructor, v = new V(), M = scene.matrixWorld.constructor, m = new M(), im = new M();
@@ -25,7 +25,7 @@
       v.setFromMatrixPosition(o.matrixWorld);
       if (v.z > box.z0 && v.y < 4.6) lamps.push({ at: v.toArray(), power: o.intensity, reach: o.distance, color: o.color.toArray() });
     }
-    if (!o.isMesh || !shown(o) || o.material.transparent || o.material.alphaTest || o.material.isMeshBasicMaterial || o.material.visible === false) return;
+    if (!o.isMesh || o.isSkinnedMesh || !shown(o) || o.material.transparent || o.material.alphaTest || o.material.isMeshBasicMaterial || o.material.visible === false) return;
     if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, im); push(o.geometry, m.multiplyMatrices(o.matrixWorld, im)); }
     else push(o.geometry, o.matrixWorld);
   });

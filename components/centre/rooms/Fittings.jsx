@@ -242,13 +242,13 @@ const SCANS = [
 ];
 let decoded = null;
 const fetchScan = (name) => ((decoded ??= new Map()).has(name) || decoded.set(name, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/scans/${name}.glb`)), decoded.get(name));
-function Scans({ active }) {
+export function Scans({ active, list = SCANS }) {
   const host = useRef(), asked = useRef(false), gl = useThree((s) => s.gl);
   useEffect(() => {
     if (!active || asked.current) return;
     asked.current = true;
     const at = host.current;
-    SCANS.forEach(async ([name, pos, ry, scale]) => {
+    list.forEach(async ([name, pos, ry, scale]) => {
       const { scene } = await fetchScan(name).catch(() => ({})); // the hall is whole without them
       if (!scene) return;
       const o = scene.clone(), size = new THREE.Box3().setFromObject(o);
@@ -267,7 +267,7 @@ function Scans({ active }) {
       });
       at.add(holder);
     });
-  }, [active, gl]);
+  }, [active, gl, list]);
   return <group ref={host} userData={LIVE} />;
 }
 

@@ -249,7 +249,7 @@ export default function Enclosure({ pathname }) {
       <mesh material={tex.velvet} position={[-12.25, 1.5, S.z0 - 0.12]}><planeGeometry args={[3.4, 3]} /></mesh>
       <OnAir glass={tex.onAir} glow={tex.glow} position={[-12.25, 4.0, S.z0 + 0.235]} />
 
-      {/* the front desk: a coffered plaster ceiling; plaster over green panelling to the east and the street */}
+      {/* reception: a coffered plaster ceiling; plaster over green panelling to the east and the street */}
       <Span a={[D.x0, TOP, D.z0]} b={[D.x1, TOP + 0.08, D.z1]} m={M.ceiling} />
       {coffers.map((x) => <Span key={x} a={[x - 0.14, TOP - 0.12, D.z0 + 0.2]} b={[x + 0.14, TOP, D.z1 - 0.2]} m={M.coffer} />)}
       {[-9.4, -4, 1.4].map((z) => <Span key={z} a={[D.x0 + 0.2, TOP - 0.12, z - 0.14]} b={[D.x1 - 0.2, TOP, z + 0.14]} m={M.coffer} />)}

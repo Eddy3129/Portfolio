@@ -1,6 +1,6 @@
 "use client";
 
-// The halves of the street rooms a visitor only reaches on foot. The front desk's waiting lounge: two buttoned leather
+// The halves of the street rooms a visitor only reaches on foot. Reception's waiting lounge: two buttoned leather
 // sofas across a low table, on a rug, under a standing lamp. The study's far side: a daybed (羅漢床) on the street
 // wall, a weiqi table with its drum stools (the game on it is Weiqi.jsx), and cases of thread-bound books.
 import { useMemo } from "react";

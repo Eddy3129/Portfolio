@@ -69,6 +69,7 @@ export default function Settings() {
             <h3>Sound</h3>
             <Toggle label="Sound" checked={sound} onChange={(on) => SFX.setOn(on)} />
             <Slider label="Volume" k="volume" min={0} max={100} value={s.volume} disabled={!sound} />
+            <p className="set-credit">Voices by <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">elevenlabs.io</a></p>
           </section>
           <section aria-label="Movement">
             <h3>Movement</h3>

@@ -1,4 +1,4 @@
-"""Bakes the light on the study's and front desk's floors, under the furniture as it stands:
+"""Bakes the light on the study's and reception's floors, under the furniture as it stands:
 blender -b -P bake-floors.py -- <dump.json from dump-room.js> <out dir> [samples]
 then: python3 encode-light.py --level <out dir> ../public/light study desk"""
 import bpy, json, sys, time

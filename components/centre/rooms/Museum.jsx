@@ -324,7 +324,7 @@ function WallTitle() {
 export default function Museum({ active, inside, projects = [] }) {
   const board = useMemo(() => concrete(), []);
   const lamps = useRef();
-  // Lit only where the hall can be seen: in it, from the front desk through the doorway, and from the lobby above.
+  // Lit only where the hall can be seen: in it, from reception through the doorway, and from the lobby above.
   // Always mounted, only dimmed: adding or removing a lamp makes three.js recompile every shader in the building
   useFrame(({ camera }) => {
     const { x, y } = camera.position, seen = y > 8.5 || x > -0.5;

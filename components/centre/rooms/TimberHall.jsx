@@ -326,7 +326,7 @@ export default function TimberHall() {
       ))}
       {STREET.slice(1, -1).map(([x, z]) => <mesh key={x} geometry={BRACKET} material={M.lacquer} position={[x, UNDER, z]} rotation-y={Math.PI / 2} />)}
 
-      {/* lattice leaves, papered: the length of the wall to the front desk, either side of the shelves, along the street */}
+      {/* lattice leaves, papered: the length of the wall to reception, either side of the shelves, along the street */}
       <Leaves a={-11.2} b={-4.15} wall={X1} side={1} face={-1} t={t} />
       <Leaves a={-0.35} b={3.3} wall={X1} side={1} face={-1} t={t} />
       <Leaves a={-11.2} b={-6.25} wall={X0} side={1} face={1} t={t} />

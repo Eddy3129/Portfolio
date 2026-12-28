@@ -1,6 +1,6 @@
 "use client";
 
-// The people of the front desk, all robots. The receptionist stands at the counter: writes in the ledger while nobody
+// The people of reception, all robots. The receptionist stands at the counter: writes in the ledger while nobody
 // needs anything, looks up and waves when you come in, follows you with the eyes, and points the way when asked. A
 // guest reads the paper in the lounge. What they say is in lib/centre/crowd.js, and is shown by components/centre/Talk.jsx.
 import { useMemo, useRef } from "react";

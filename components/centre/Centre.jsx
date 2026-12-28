@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import WorldBoundary from "./WorldBoundary";
 import Hud from "./Hud";
 import { ROOM_OF_ROUTE } from "@/lib/centre/world";
+import { setCentre } from "@/lib/centre/store";
 import { useSettings } from "@/lib/settings";
 
 const CentreCanvas = dynamic(() => import("./CentreCanvas"), { ssr: false });
@@ -44,6 +45,8 @@ export default function Centre({ projects = [] }) {
     window.addEventListener("centre:navigate", go);
     return () => window.removeEventListener("centre:navigate", go);
   }, [router]);
+
+  useEffect(() => setCentre({ coming: ok }), [ok]);
 
   if (!ok) return <div className="centre-fallback" aria-hidden="true" />;
   return (

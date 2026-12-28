@@ -1,6 +1,6 @@
 "use client";
 
-// The front desk's typewriter: a 1930s standard machine built from its real parts. Round glass-topped keys on four
+// Reception's typewriter: a 1930s standard machine built from its real parts. Round glass-topped keys on four
 // stepped rows, each on its own key lever; the typebars fanned in their basket round the segment, every one free to
 // swing up and strike the print point; the two-colour ribbon between its spools, through the vibrator; the carriage
 // on its rail with the platen, knobs, paper table, paper bail, scale and the return lever; the margin bell.
@@ -167,7 +167,7 @@ function drawSheet(g, lay, letter) {
   g.fillStyle = "#8a6a3a";
   g.font = `500 12px ${mono}`;
   g.letterSpacing = "4px";
-  g.fillText("FRONT DESK  ·  CORRESPONDENCE", SW / 2, 128);
+  g.fillText("RECEPTION  ·  CORRESPONDENCE", SW / 2, 128);
   g.letterSpacing = "0px";
   g.fillRect(ML, 146, SW - 2 * ML, 2);
   g.fillRect(ML, 152, SW - 2 * ML, 0.8);

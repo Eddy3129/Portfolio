@@ -27,8 +27,8 @@ const tc = (s) => {
   return [Math.floor(f / 86400) % 24, Math.floor(f / 1440) % 60, Math.floor(f / 24) % 60, f % 24].map((n) => String(n).padStart(2, "0")).join(":");
 };
 // Subtitle timing. Silent, each line holds long enough to read (about 22 characters a second) and its words
-// type out over the first part of the hold. Narrated, the lines follow the recorded voice exactly (Kokoro,
-// pre-rendered per line; see public/narration/manifest.json), and the words come in at the speaker's pace.
+// type out over the first part of the hold. Narrated, the lines follow the recorded voice exactly (recorded
+// by scripts/voice.mjs; see public/narration/manifest.json), and the words come in at the speaker's pace.
 const READ = 22, MIN_CUE = 1.6, MAX_CUE = 5; // characters a second; a line's shortest and longest hold
 const TYPE = 0.55; // silent: words type out over this share of a line's hold
 function timingOf(exp, narrated) {
@@ -59,6 +59,8 @@ function wordsAt(cue, t, voiced) {
   }
   return Math.min(words.length, shown);
 }
+
+const BREATH = 700; // milliseconds between the leader running out, or a reel coming up, and the first word
 
 // narration on/off, remembered across visits
 const NARRATION = "narration";
@@ -186,7 +188,10 @@ export default function Cinema({ experiences = [] }) {
   const timings = useMemo(() => reel.map((e) => timingOf(e, narrated)), [reel, narrated]);
   const lengths = useMemo(() => timings.map((t) => t.length), [timings]);
   const starts = useMemo(() => lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0)), [lengths]);
-  const rect = useCentre((s) => s.screenRect), arrived = useCentre((s) => s.arrived), world = useCentre((s) => s.world);
+  const rect = useCentre((s) => s.screenRect), world = useCentre((s) => s.world);
+  // in the seat, the countdown over. Not merely "arrived": while the building is still going up, or you have just come
+  // in from another room, there is a countdown yet to come
+  const arrived = useCentre((s) => s.arrived), seated = useCentre((s) => s.coming === false || (s.world && s.arrived && s.here === "cinema"));
   const lamp = useCentre((s) => s.lamp);
   const lookBack = useCentre((s) => s.look === "back");
   const [scene, setScene] = useState(reel.length - 1); // open on the present
@@ -271,15 +276,17 @@ export default function Cinema({ experiences = [] }) {
   useEffect(() => {
     setCentre({ playing, lamp: 1 });
     // the film waits for you to sit down
-    if (world && !arrived) {
+    if (!seated) {
       progress.current = 0;
-      voice.current?.pause();
+      if (voice.current) { voice.current.pause(); voice.current.currentTime = 0; }
       return;
     }
     if (!playing) { voice.current?.pause(); return; }
     // progress lives in a ref and is written straight to the DOM: no React render per frame
     let last = performance.now(), raf;
+    const from = progress.current ? 0 : last + BREATH;
     const tick = (now) => {
+      if (now < from) { last = now; raf = requestAnimationFrame(tick); return; }
       const a = voice.current;
       if (a && scene === shown) {
         // the voice is the clock while it speaks; the reel follows it
@@ -296,7 +303,7 @@ export default function Cinema({ experiences = [] }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, scene, shown, go, lengths, starts, world, arrived]);
+  }, [playing, scene, shown, go, lengths, starts, seated]);
 
   // the projector's sound runs while you're in the cinema
   useEffect(() => {
