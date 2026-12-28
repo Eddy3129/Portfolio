@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 import { ListIcon, SpeakerHighIcon, SpeakerSlashIcon, XIcon } from "../PhosphorIcons";
 import { ROOMS } from "@/lib/centre/world";
 import { setCentre } from "@/lib/centre/store";
@@ -61,7 +61,7 @@ function Version({ pathname }) {
 }
 
 export default function Navbar() {
-  const pathname = usePathname();
+  const pathname = usePath();
   const [open, setOpen] = useState(false);
   return (
     <nav className="nav" aria-label="Rooms">

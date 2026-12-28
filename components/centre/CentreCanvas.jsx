@@ -26,12 +26,14 @@ import { readGround } from "@/lib/centre/ground";
 import { bakeScene, isAway } from "@/lib/centre/bake";
 import { castOnce, letGo } from "@/lib/centre/lit";
 import Guide from "./rooms/Guide";
+import Lift from "./rooms/Lift";
 import Scrim from "./Scrim";
 import Stroller from "./rooms/Stroller";
 import { inSight, isDrawn, show, showAll } from "@/lib/centre/sight";
 import { AIR, openRoom, roomLit } from "@/lib/centre/worn";
 import { AGAIN, CUES as SEAT_CUES, enter, entry, LENGTH as ENTRANCE, STEPS } from "@/lib/centre/entrance";
 import { BEHIND, chairAt, CUES, LENGTH, pose, SEATED } from "@/lib/centre/sit";
+import { angle, EYE_AT, out } from "@/lib/centre/lift";
 import { atLarge, EYE, feet, FOV, useOnFoot } from "@/lib/centre/useOnFoot";
 import { hang, shortName } from "@/lib/centre/briefs";
 
@@ -98,7 +100,7 @@ function quadMatrix(w, h, [p0, p1, p2, p3]) {
 // where you stand after getting up from the typewriter, or rolling up the scroll seen from above
 const STAND = { typing: [DESK.chair.x, DESK.chair.z + BEHIND], story: [STUDIO.desk.x, STUDIO.desk.z + 1.3] };
 const UP_TO = 4.4; // how far off the walk to the reception counter begins
-const LIFT = { x: 9.5, z: 3.1, via: new THREE.Vector3(9.95, EYE, -0.6) }; // where the lift lets you out, the length of the hall from the counter, and the way past the round table
+const CLEAR = 0.4; // the share of the walk from the lift after which you are well out of it
 // what the visitor is attending to in a room: the camera is carried only when this changes
 const focusOf = (room, s) => (room === "museum" ? `${s.exhibit}|${s.inspect}` : room === "studio" ? s.studio : room === "desk" ? s.desk : "");
 
@@ -201,8 +203,10 @@ function CameraRig({ pathname, reduced, ground }) {
       flight.current = near;
       const html = document.documentElement;
       if (html.dataset.ride === "") {
-        // by the lift: from the far end of the hall, once its doors have opened and shown it; skipped, from close by
-        const p = new THREE.Vector3(LIFT.x, EYE, LIFT.z), far = walkTo({ p, t: to.t, fov: to.fov }, to, null, { via: LIFT.via, dur: 6, a: 0.18, b: 0.3, held: true });
+        // by the lift: from inside it, at the far end of the hall, once its doors have opened (lib/centre/lift.js), straight
+        // out and up the carpet to the counter; skipped, from close by
+        const p = v3([EYE_AT.x, EYE_AT.y, EYE_AT.z]), on = out(6), past = out(3.9);
+        const far = walkTo({ p, t: new THREE.Vector3(on.x, EYE_AT.y, on.z), fov: angle(aspect) }, to, null, { via: new THREE.Vector3(past.x, 1.6, past.z), dur: 6.6, a: 0.22, b: 0.3, held: true, lift: true });
         flight.current = far;
         addEventListener("centre:out", () => {
           far.held = false;
@@ -355,7 +359,7 @@ function CameraRig({ pathname, reduced, ground }) {
     const camera = state.camera;
     // on foot in the room, keys pressed while being shown round it take over at once (but not in the dark of a cut)
     const large = atLarge(ROOM_OF_ROUTE[pathname], getCentre());
-    if (flight.current && large && !flight.current.fade && !flight.current.next && ground.current && feet.pressing() && flight.current.t > 0.15 && roomAt(camera.position.x, camera.position.z) === ROOM_OF_ROUTE[pathname] && camera.position.y < 3) {
+    if (flight.current && large && !flight.current.fade && !flight.current.next && ground.current && feet.pressing() && flight.current.t > (flight.current.lift ? CLEAR : 0.15) && roomAt(camera.position.x, camera.position.z) === ROOM_OF_ROUTE[pathname] && camera.position.y < 3) {
       const [x, z] = ground.current.near(camera.position.x, camera.position.z);
       if (Math.hypot(x - camera.position.x, z - camera.position.z) < 0.3) {
         flight.current = null;
@@ -599,12 +603,12 @@ function SettleIn({ ground }) {
       some.forEach((o, i) => { [o.layers.mask, o.frustumCulled] = was[i]; });
       hidden.forEach((o) => (o.visible = false));
       const took = performance.now() - t0;
-      const most = rush() ? 30 : 6; // ms at a time
+      const most = rush() ? 14 : 6; // ms at a time
       batch = Math.round(Math.min(most * 10, Math.max(2, batch * (took > most ? 0.5 : took < most / 2 ? 1.5 : 1))));
       if (process.env.NODE_ENV === "development") (window.__warm ??= []).push(took);
       if (cold.length) {
         setCentre({ loaded: 0.65 + 0.34 * (1 - cold.length / all) });
-        return setTimeout(() => idle(warm), rush() ? 0 : 12);
+        return setTimeout(() => idle(warm), rush() ? 4 : 12); // the lift has to be drawn in between
       }
       rt.dispose();
       if (rush()) frames(0.004);
@@ -734,7 +738,7 @@ const PANELS = (
   </Environment>
 );
 // the parts that are rooms, for sight.js; the others are drawn wherever you are
-const OF = Object.fromEntries(["shell", "enclosure", "furnish", "cinema", "museum", "studio", "desk"].map((k) => [k, k in ROOMS ? { room: k } : {}]));
+const OF = Object.fromEntries(["shell", "lift", "enclosure", "furnish", "cinema", "museum", "studio", "desk"].map((k) => [k, k in ROOMS ? { room: k } : {}]));
 const PIXELS = 2.7e6; // the most a frame is drawn at
 
 export default function CentreCanvas({ pathname, reduced, projects = [] }) {
@@ -767,7 +771,8 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   // down from there. It starts watching once the building has loaded, so the load itself doesn't count against it
   const [quality, setQuality] = useState(1), [watching, setWatching] = useState(false);
   // how many of the parts are up, the room the visitor came for first; `live` once it can all be drawn
-  const [order] = useState(() => ["shell", ROOM_OF_ROUTE[pathname] ?? "museum", "enclosure", "furnish", "museum", "desk", "studio", "cinema"].filter((k, i, a) => a.indexOf(k) === i));
+  const [riding] = useState(() => document.documentElement.dataset.ride === "");
+  const [order] = useState(() => ["shell", ...(riding ? ["lift"] : []), ROOM_OF_ROUTE[pathname] ?? "museum", "enclosure", "furnish", "museum", "desk", "studio", "cinema"].filter((k, i, a) => a.indexOf(k) === i));
   const [built, setBuilt] = useState(1), [live, setLive] = useState(false);
   const next = useCallback(() => setBuilt((n) => n + 1), []), ready = useCallback(() => setLive(true), []);
   const open = useCentre(isOpen) && live, room = ROOM_OF_ROUTE[pathname];
@@ -793,6 +798,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   const close = useCentre((s) => s.desk !== "lobby" && s.arrived); // at the typewriter, things meet on a smaller scale
   const parts = {
     shell: <Shell pathname={pathname} />,
+    lift: <Lift />,
     enclosure: <Enclosure pathname={pathname} />,
     furnish: <Furnish />,
     cinema: <Cinema active={room === "cinema"} />,

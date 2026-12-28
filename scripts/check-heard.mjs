@@ -11,7 +11,7 @@ assert.equal(heard(D, "desk", "cinema", -5, -20), null);
 assert.equal(choose("desk", 11.4, -7, none).key, "desk");
 assert.equal(choose("studio", -15, -5, none).key, "studio");
 assert.equal(choose("museum", 18, -16, none).key, "museum");
-assert.equal(choose("cinema", -11, -17, none).key, "cinema");
+assert.equal(choose("cinema", -11, -17, none), null);
 assert.equal(choose(null, 30, 26, none).key, "desk");
 assert.equal(choose(null, 30, 26, ["desk"]), null);
 assert.equal(choose("museum", 18, -16, ["museum", "desk"]), null);

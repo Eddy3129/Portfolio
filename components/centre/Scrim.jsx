@@ -31,7 +31,8 @@ export default function Scrim({ on }) {
     const t = to.current, u = effect.uniforms;
     if ((t.since += dt) > 0.12) {
       t.since = 0;
-      const of = (el) => { const r = el?.getBoundingClientRect(); return r?.height && on && !scrollY ? [r.height / innerHeight, +getComputedStyle(el).opacity] : null; };
+      const riding = document.documentElement.hasAttribute("data-ride"); // no words yet: still in the lift
+      const of = (el) => { const r = el?.getBoundingClientRect(); return r?.height && on && !riding && !scrollY ? [r.height / innerHeight, +getComputedStyle(el).opacity] : null; };
       const head = of(document.querySelector(".nav")), lobby = on && !scrollY && innerWidth > 900 && document.querySelector(".lobby");
       const foot = lobby ? [0.32, 1] : [...document.querySelectorAll(FOOT)].map(of).reduce((a, b) => (b && b[0] * b[1] > (a ? a[0] * a[1] : 0) ? b : a), null); // the tallest that shows
       // one that has gone fades where it was

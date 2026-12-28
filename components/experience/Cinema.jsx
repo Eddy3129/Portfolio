@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Image from "next/image";
 import { setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
-import { film } from "@/lib/centre/music";
 import { wayOf } from "@/lib/keys";
 import Action from "@/components/ui/Action";
 import { getSettings } from "@/lib/settings";
@@ -63,14 +62,14 @@ function wordsAt(cue, t, voiced) {
 
 const BREATH = 700; // milliseconds between the leader running out, or a reel coming up, and the first word
 
-// narration on/off, remembered across visits
+// narration, on unless the visitor turns it off; remembered across visits
 const NARRATION = "narration";
 const onStorage = (fn) => {
   addEventListener("storage", fn);
   addEventListener("narration", fn);
   return () => { removeEventListener("storage", fn); removeEventListener("narration", fn); };
 };
-const readNarration = () => localStorage.getItem(NARRATION) === "on";
+const readNarration = () => localStorage.getItem(NARRATION) !== "off";
 const writeNarration = (on) => { localStorage.setItem(NARRATION, on ? "on" : "off"); dispatchEvent(new Event("narration")); };
 
 // The footage: a landscape photo fills the whole screen; an upright one stands full height in front of a blurred,
@@ -185,7 +184,7 @@ export default function Cinema({ experiences = [] }) {
   // the reel runs in the order life happened
   const reel = useMemo(() => [...experiences].sort((a, b) => new Date(a.startDate) - new Date(b.startDate)), [experiences]);
   // each scene runs as long as its subtitles take to read (or the narrator takes to say them)
-  const narrated = useSyncExternalStore(onStorage, readNarration, () => false);
+  const narrated = useSyncExternalStore(onStorage, readNarration, () => true);
   const timings = useMemo(() => reel.map((e) => timingOf(e, narrated)), [reel, narrated]);
   const lengths = useMemo(() => timings.map((t) => t.length), [timings]);
   const starts = useMemo(() => lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0)), [lengths]);
@@ -276,7 +275,6 @@ export default function Cinema({ experiences = [] }) {
   // auto-advance like a running reel
   useEffect(() => {
     setCentre({ playing, lamp: 1 });
-    Object.assign(film, { on: playing && seated, voice: false }); // the score runs with the reel
     // the film waits for you to sit down
     if (!seated) {
       progress.current = 0;
@@ -294,7 +292,6 @@ export default function Cinema({ experiences = [] }) {
         // the voice is the clock while it speaks; the reel follows it
         a.muted = !SFX.on; // the site's sound switch silences the narrator too
         if (a.paused && !a.ended) a.play().catch(() => {});
-        film.voice = SFX.on && !a.paused && !a.ended;
         const spoken = (a.ended ? a.duration : a.currentTime) / lengths[scene];
         progress.current = a.ended ? progress.current + (now - last) / 1000 / lengths[scene] : Math.max(progress.current, spoken);
       } else progress.current += (now - last) / 1000 / lengths[scene];
@@ -320,7 +317,6 @@ export default function Cinema({ experiences = [] }) {
       document.removeEventListener("sfx", toggled);
       motor.current?.stop(0.3);
       motor.current = null;
-      film.on = film.voice = false;
       setCentre({ playing: true, lamp: 1, look: "screen" });
     };
   }, []);

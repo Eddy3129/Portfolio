@@ -1,13 +1,15 @@
 "use client";
 
 // The way in, and the loading screen: a lift, going up for as long as the building is being got ready behind its doors,
-// which open on reception. The dial over them is how far along that is.
+// which open on reception. The dial over them is how far along that is. Once it has stopped, the cab standing in the hall
+// (components/centre/rooms/Lift.jsx) takes over from the picture, and its doors open.
 // It stands in the layout, since the page changes from the lobby to reception while it is under way. The cab
 // and the doors are pictures (scripts/render-lift.py) and everything that moves is moved by CSS on the compositor, so it
 // runs smoothly however busy the page is. Whether there is a ride is settled before anything is painted (lib/centre/
 // boards.js): html[data-ride] shows it, "open" opens the doors, and without the attribute it isn't there.
 import { useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import Action from "@/components/ui/Action";
 import { rideMusic } from "@/lib/centre/music";
@@ -18,13 +20,13 @@ const HOLD = 800; // how long Space, or a finger on the button, is held to skip 
 const LONGEST = 18000; // and nobody is kept in it longer than this
 
 export default function Ride() {
-  const root = useRef(null), leave = useRef(null), hold = useRef(null), [quiet, setQuiet] = useState(false), [held, setHeld] = useState(false), router = useRouter();
-  const [here, setHere] = useState(usePathname() === "/"); // only a visit that begins in the lobby can begin with a ride
+  const root = useRef(null), leave = useRef(null), hold = useRef(null), [held, setHeld] = useState(false), router = useRouter();
+  const [here, setHere] = useState(usePath() === "/"); // only a visit that begins in the lobby can begin with a ride
   useEffect(() => {
     const html = document.documentElement;
     if (!html.hasAttribute("data-ride") || html.dataset.ride === "open") return;
     const born = performance.now(), ride = root.current, shaft = ride.querySelector(".ride-shaft i"), timers = [], page = document.querySelectorAll("main, .nav");
-    let open = false, sent = false, still = false, holding = 0, hum = null;
+    let open = false, sent = false, still = false, ready = 0, holding = 0, hum = null;
     page.forEach((e) => { e.inert = true; }); // nothing behind the doors can be reached
     rideMusic(true);
     hold.current = (on) => {
@@ -56,7 +58,7 @@ export default function Ride() {
       hum?.stop(0.3);
       if (SFX.ready && !skipped) { SFX.play("ding"); timers.push(setTimeout(() => SFX.play("doors"), 350)); }
       html.dataset.ride = skipped ? "skip" : "open";
-      timers.push(setTimeout(out, skipped ? 0 : 2700), setTimeout(() => rideMusic(false), skipped ? 0 : 1200), setTimeout(gone, skipped ? 500 : 4700));
+      timers.push(setTimeout(out, skipped ? 0 : 1900), setTimeout(() => rideMusic(false), skipped ? 0 : 1200), setTimeout(gone, skipped ? 500 : 3900));
     };
     const send = () => { if (!sent && !document.querySelector(".world-error, .centre-fallback")) { sent = true; router.replace("/contact"); } };
     leave.current = () => { send(); setCentre({ rush: false }); doors(true); };
@@ -72,12 +74,12 @@ export default function Ride() {
     const watch = setInterval(() => {
       const loaded = getCentre().loaded;
       ride.style.setProperty("--up", loaded);
-      setQuiet(SFX.on && !SFX.ready);
       if (SFX.ready && !still) hum ??= SFX.loop("lift", { gain: 0.05 });
       else if (hum) hum.gain(0.0001, 0.3);
       if (document.querySelector(".world-error, .centre-fallback") || performance.now() - born > LONGEST) return leave.current();
       send();
-      if (still && document.querySelector(".centre-canvas[data-live]")) doors(false);
+      if (document.querySelector(".centre-canvas[data-live]")) ready ||= performance.now();
+      if (still && ready && performance.now() - ready > 800) doors(false); // the hall has come up behind the picture (.centre-canvas)
     }, 100);
     return () => {
       clearInterval(watch);
@@ -99,15 +101,14 @@ export default function Ride() {
     <section ref={root} className="ride" aria-label="Arriving">
       <div className="ride-stage" aria-hidden="true">
         <div className="ride-shaft"><i /></div>
-        <div className="ride-doors"><i /><i /></div>
+        <div className="ride-doors" />
         <div className="ride-cab" />
         <div className="ride-glow" />
         <div className="ride-needle" />
       </div>
       <div className="ride-foot">
-        <p className="ride-line"><span>Welcome to the Eddy Lim Centre.</span><span>From a messy problem to AI in production.</span></p>
+        <p className="ride-line">Welcome to the Eddy Lim Centre.</p>
         <div className="ride-acts">
-          {quiet && <Action cap="Click" onAct={() => {}}>Turn on the music</Action>}
           {/* a click with no pointer behind it is Enter, or a screen reader: that skips at once */}
           <Action
             cap="Space"

@@ -2,7 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 import WorldBoundary from "./WorldBoundary";
 import Hud from "./Hud";
 import Vinyl from "./Vinyl";
@@ -46,7 +47,7 @@ function Wait() {
 
 // The persistent building behind every page. Pages render their HTML on top; the route picks the camera shot.
 export default function Centre({ projects = [] }) {
-  const route = usePathname();
+  const route = usePath();
   const router = useRouter();
   const ok = useSyncExternalStore(noop, canRender, () => false);
   const calm = useSettings().calm, reduced = useSyncExternalStore(onMotionChange, prefersReduced, () => false) || calm;
@@ -71,7 +72,7 @@ export default function Centre({ projects = [] }) {
     </WorldBoundary>
     {ROOM_OF_ROUTE[pathname] && <Wait />}
     <Hud pathname={pathname} />
-    <Vinyl />
+    {ROOM_OF_ROUTE[pathname] !== "cinema" && <Vinyl />} {/* no music over the narrator (lib/centre/music.js) */}
     </>
   );
 }

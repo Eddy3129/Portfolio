@@ -2069,46 +2069,33 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 @keyframes ride-settle { 0% { translate: 0; } 30% { translate: 0 0.35%; } 65% { translate: 0 -0.15%; } 100% { translate: 0; } }
 .ride-cab, .ride-doors { inset: 0; }
 [data-ride] .ride-cab { background: url("/lift/cab.webp") 0 0 / 100% 100%; }
-/* each leaf is only as large as it is, cut from the one picture: a masked layer the size of the window is slow to slide in Firefox */
-.ride-doors i { position: absolute; inset: 0 50% 0 38%; }
-.ride-doors i + i { inset: 0 38% 0 50%; }
-[data-ride] .ride-doors i { background: url("/lift/doors.webp") 43.182% 0 / 833.333% 100%; }
-[data-ride] .ride-doors i + i { background-position: 56.818% 0; }
+[data-ride] .ride-doors { background: url("/lift/doors.webp") 0 0 / 100% 100%; }
 [data-stop] .ride-stage { animation: ride-in 1.1s ease backwards, ride-settle 0.5s ease-out 2.1s; }
 /* the landings going by behind the glass: one to set off, then one after another for as long as it takes, and one to
-   stop at. The pace carries over from each to the next. The light on the cab keeps time with them */
-.ride-shaft { left: 38%; right: 38%; top: 21%; bottom: 0; overflow: hidden; background: #0b0908; }
-.ride-shaft i { position: absolute; inset: auto 0 0; height: 500%; background: repeating-linear-gradient(0deg, #1b130b 0 1%, #d49a52 1.4%, #f3cd8c 7%, #b77a3a 13%, #3a2413 15.4%, #070605 16.4% 20%); animation: ride-up 2.2s cubic-bezier(0.5, 0, 0.75, 0.5) both, ride-up 1.1s linear 2.2s infinite; }
+   stop at. The pace carries over from each to the next. The light on the cab keeps time with them. Nothing here is much
+   taller than the window: what is, Firefox moves with the page, which stands still for seconds while it loads */
+.ride-shaft { left: 41%; right: 41%; top: 33%; bottom: 35%; overflow: hidden; background: #0b0908; }
+.ride-shaft i { position: absolute; inset: auto 0 0; height: 200%; background: repeating-linear-gradient(0deg, #1b130b 0 2.5%, #d49a52 3.5%, #f3cd8c 17.5%, #b77a3a 32.5%, #3a2413 38.5%, #070605 41% 50%); animation: ride-up 2.2s cubic-bezier(0.5, 0, 0.75, 0.5) both, ride-up 1.1s linear 2.2s infinite; }
 [data-stop] .ride-shaft i { animation: ride-stop 2.2s cubic-bezier(0.25, 0.5, 0.5, 1) both; }
-@keyframes ride-up { from { transform: none; } to { transform: translateY(20%); } }
-@keyframes ride-stop { from { transform: none; } to { transform: translateY(20%); } }
+@keyframes ride-up { from { transform: none; } to { transform: translateY(50%); } }
+@keyframes ride-stop { from { transform: none; } to { transform: translateY(50%); } }
 /* their light on the cab */
-.ride-glow { inset: 0; background: radial-gradient(42% 60% at 50% 58%, rgba(255, 190, 110, 0.3), transparent 70%); mix-blend-mode: screen; animation: ride-glow 2.2s cubic-bezier(0.5, 0, 0.75, 0.5) both, ride-glow 1.1s linear 2.2s infinite; }
+.ride-glow { inset: 18% 24% 0; background: radial-gradient(closest-side, rgba(255, 184, 100, 0.2), transparent); animation: ride-glow 2.2s cubic-bezier(0.5, 0, 0.75, 0.5) both, ride-glow 1.1s linear 2.2s infinite; }
 [data-stop] .ride-glow { animation: ride-glow-stop 2.2s cubic-bezier(0.25, 0.5, 0.5, 1) both; }
 @keyframes ride-glow { 0%, 100% { opacity: 0.8; } 45%, 60% { opacity: 0.1; } }
 @keyframes ride-glow-stop { 0%, 100% { opacity: 0.8; } 45%, 60% { opacity: 0.1; } }
 /* the dial's needle: G at the left, 4 at the right */
 .ride-needle { left: 50%; top: 7.8%; width: 0.16%; height: 8.9%; margin-left: -0.08%; border-radius: 40% 40% 0 0; background: linear-gradient(90deg, #6b1512, #a8261f 45%, #4d0d0b); transform-origin: 50% 100%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); transform: rotate(calc(-79deg + 158deg * var(--up, 0))); transition: transform 0.7s ease-out; }
 .ride-foot { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; padding: 90px var(--edge) clamp(20px, 3.4vh, 36px); background: linear-gradient(0deg, rgba(5, 4, 4, 0.88), transparent); transition: opacity 0.4s; }
-.ride-line { display: grid; font: 400 clamp(22px, 2.1vw, 32px) / 1.2 var(--font-display), Georgia, serif; color: var(--ink); text-wrap: balance; }
-.ride-line span { grid-area: 1 / 1; animation: ride-say 2.5s ease 0.7s both; }
-.ride-line span + span { animation: cin-in 0.8s ease 3.4s both; }
-@keyframes ride-say { 0%, 100% { opacity: 0; } 25%, 80% { opacity: 1; } }
+.ride-line { font: 400 clamp(22px, 2.1vw, 32px) / 1.2 var(--font-display), Georgia, serif; color: var(--ink); text-wrap: balance; animation: cin-in 0.8s ease 0.7s both; }
 .ride-acts { display: flex; gap: 6px; margin-left: auto; }
 /* held down, the line under it fills, and then you are out (HOLD in Ride.jsx) */
 .ride-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ride-hold:not([data-down]) .act-label::after { transform: scaleX(0); }
 .ride-hold[data-down] .act-label::after { transform: none; transition: transform 0.8s linear; }
-/* out: the doors run back into the walls, there is a moment to see the hall, and you step through (timings as in Ride.jsx) */
+/* out: the cab in the hall has taken its place, and its doors open (components/centre/rooms/Lift.jsx) */
 [data-ride="open"] .ride { background: none; pointer-events: none; }
-[data-ride="open"] .ride-shaft { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; } /* gone before the doors move: five windows tall, it slows them in Firefox */
-[data-ride="open"] .ride-doors i { transform: translateX(-96.7%); transition: transform 1.7s cubic-bezier(0.5, 0, 0.2, 1) 0.4s; }
-[data-ride="open"] .ride-doors i + i { transform: translateX(96.7%); }
-/* what has done its part is taken away, so that the step out moves the cab alone */
-[data-ride="open"] .ride-glow { animation: ride-glow-off 0.35s linear forwards; }
-@keyframes ride-glow-off { from { opacity: 0.8; } to { opacity: 0; visibility: hidden; } }
-[data-ride="open"] .ride-doors { visibility: hidden; transition: visibility 0s 2.2s; }
-[data-ride="open"] .ride-stage { transform: scale(2.7); transform-origin: 50% 58%; opacity: 0; transition: transform 1.9s cubic-bezier(0.55, 0, 0.5, 1) 2.7s, opacity 0.7s linear 3.9s; }
+[data-ride="open"] .ride-stage { opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
 [data-ride="open"] .ride-foot { opacity: 0; }
 [data-ride="skip"] .ride { opacity: 0; pointer-events: none; transition: opacity 0.45s; }
 /* the page's own words wait for the doors */

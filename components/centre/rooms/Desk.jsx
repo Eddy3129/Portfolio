@@ -3,7 +3,7 @@
 // Reception (contact): a terrazzo hall with a green wainscot. Across the back the counter, walnut and fluted under dark
 // green marble, before a wall of walnut slats with the house's name on it in lit brass. To its right the writing
 // corner: the letter rack, and before it the visitors' table with the typewriter (Typewriter.jsx), a banker's lamp,
-// envelopes, a pen and the post tray where a finished letter is dropped. A round table with a plant stands in the hall.
+// envelopes, a pen and the post tray where a finished letter is dropped. A round table with a plant stands by the windows.
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -12,6 +12,7 @@ import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { chairAt } from "@/lib/centre/sit";
 import { BAKE, LIVE } from "@/lib/centre/bake";
+import { Carpet } from "./Furnish";
 import { CASTS, lit, picture, finish } from "@/lib/centre/lit";
 import Staff from "./Staff";
 import Typewriter from "./Typewriter";
@@ -79,31 +80,35 @@ function plaster() {
     }
   }, [6, 2]);
 }
-// a hall carpet: a dark green field in a small diaper, a border between gold lines. `long`: its length over its width
-function rug(long = 1) {
-  return paint(1024, Math.round(1024 * long), (g, w, h) => {
-    g.fillStyle = "#17261f";
+const TABLE = { x: 3.2, z: 1.5 }; // the round one
+// a hall carpet: a dark green field in a small diaper, a border between gold lines. `long`: its length over its width.
+// `half`: only one end is painted, and the other is its reflection: half the memory, for a long one
+function rug(long = 1, half = false) {
+  const tall = Math.round(1024 * long), t = paint(1024, half ? tall / 2 : tall, (g, w) => {
+    const h = tall;
+    g.fillStyle = "#1d3329";
     g.fillRect(0, 0, w, h);
     const line = (d, t, c) => { g.strokeStyle = c; g.lineWidth = t; g.strokeRect(d, d, w - 2 * d, h - 2 * d); };
     line(30, 7, "#a8853f");
     line(46, 2, "#a8853f");
-    line(76, 40, "#22392f");
+    line(76, 40, "#2b4a3b");
     line(106, 2, "#a8853f");
     line(119, 6, "#a8853f");
     g.save();
     g.beginPath();
     g.rect(130, 130, w - 260, h - 260);
     g.clip();
-    g.strokeStyle = "rgba(168,133,63,0.2)";
+    g.strokeStyle = "rgba(178,142,70,0.34)";
     g.lineWidth = 1.6;
     for (let d = -h; d < w + h; d += 44) { g.beginPath(); g.moveTo(d, 0); g.lineTo(d + h, h); g.moveTo(d, 0); g.lineTo(d - h, h); g.stroke(); }
-    g.fillStyle = "rgba(190,152,78,0.5)";
+    g.fillStyle = "rgba(198,160,86,0.72)";
     for (let y = 0; y < h; y += 44) for (let x = 0; x < w; x += 44) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.arc(x + 22, y + 22, 2.6, 0, 7); g.fill(); }
     g.restore();
-    // the pile: every tuft a little lighter or darker
-    for (let i = 0; i < 26000; i++) { g.fillStyle = rand(i) > 0.5 ? "rgba(255,240,205,0.035)" : "rgba(0,0,0,0.07)"; g.fillRect(rand(i + 1) * w, rand(i + 2) * h, 3, 2); }
   });
+  if (half) { t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.y = 2; t.offset.y = -1; }
+  return t;
 }
+const RUNNER = 3080 / 1024; // the hall carpet's: its middle falls on a row of the diaper, so the two halves meet unseen
 // dark green marble, veined white
 function verde() {
   return paint(2048, 512, (g, w, h) => {
@@ -236,7 +241,7 @@ const Cyl = ({ r, r2, h, m, seg = 20, ...p }) => (
 
 function Room() {
   const floor = useRef();
-  const tex = useMemo(() => ({ floor: lit({ map: picture("/textures/terrazzo-color.webp", { repeat: [(RX - WX) / 1.8, (FZ - WZ) / 1.8] }), color: "#d3cfc9", roughness: 0.6, exposure: 0.62, glints: true, lightMap: picture("/light/desk.webp") }), plaster: plaster(), rug: rug(1.18), hall: rug(1.24), round: rug(1) }), []);
+  const tex = useMemo(() => ({ floor: lit({ map: picture("/textures/terrazzo-color.webp", { repeat: [(RX - WX) / 1.8, (FZ - WZ) / 1.8] }), color: "#d3cfc9", roughness: 0.6, exposure: 0.62, glints: true, lightMap: picture("/light/desk.webp") }), plaster: plaster(), rug: rug(1.18), hall: rug(RUNNER, true), round: rug(1) }), []);
   const glow = useMemo(() => new THREE.Color("#ffb547"), []);
   useFrame((_, dt) => {
     const m = floor.current.material, on = getCentre().hoverRoom === "desk" ? 1 : 0;
@@ -275,16 +280,10 @@ function Room() {
       {[6.03, 9.47].map((x) => <Box key={x} s={[0.06, top, 0.42]} m={M.walnut} position={[x, top / 2, R.z0]} />)}
       {[-3.97, -0.53].map((z) => <Box key={z} s={[0.42, top, 0.06]} m={M.walnut} position={[R.x0, top / 2, z]} />)}
       {/* the rug under the writing table */}
-      <mesh position={[TB.x, 0.03, TB.z + 0.5]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[2.6, 2.6 * 1.18]} />
-        <meshStandardMaterial map={tex.rug} roughness={1} />
-      </mesh>
-      {/* the carpet you come up to the counter on, and the round table in the middle of the hall */}
-      <mesh position={[C.x, 0.03, -5.35]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[3.7, 3.7 * 1.24]} />
-        <meshStandardMaterial map={tex.hall} roughness={1} />
-      </mesh>
-      <RoundTable x={C.x} z={-0.4} />
+      <Carpet map={tex.rug} w={2.6} d={2.6 * 1.18} back="#14211b" position={[TB.x, 0, TB.z + 0.5]} />
+      {/* the carpet from the street doors, where the lift lets you out, up to the counter, and the round table, by the windows, clear of the way in */}
+      <Carpet map={tex.hall} w={3.7} d={3.7 * RUNNER} back="#14211b" position={[C.x, 0, -7.64 + 1.85 * RUNNER]} />
+      <RoundTable x={TABLE.x} z={TABLE.z} />
       {/* three opal globes on rods over the counter, and the room's light */}
       {[-2, 0, 2].map((dx) => (
         <group key={dx} position={[C.x + dx, 0, C.z]}>
@@ -629,7 +628,7 @@ function Chair({ x, z, active, children }) {
   );
 }
 
-const PLANTS = [["plant2", [C.x, 0.77, -0.4], 0.6, 0.85], ["plant1", [RX - 0.75, 0.03, WZ + 0.75], 0.4, 1.15], ["plant1", [WX + 0.75, 0.03, WZ + 0.75], 2.2, 1.15]];
+const PLANTS = [["plant2", [TABLE.x, 0.77, TABLE.z], 0.6, 0.85], ["plant1", [RX - 0.75, 0.03, WZ + 0.75], 0.4, 1.15], ["plant1", [WX + 0.75, 0.03, WZ + 0.75], 2.2, 1.15]];
 export default function Desk({ active = false, reduced = false }) {
   return (
     <group>

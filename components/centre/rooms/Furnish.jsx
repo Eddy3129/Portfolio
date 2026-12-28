@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { silkTexture } from "./Studio";
 import WeiqiBoard from "./Weiqi";
 import { STUDIO } from "@/lib/centre/world";
+import { carpet } from "@/lib/centre/carpet";
 import { BAKE } from "@/lib/centre/bake";
 import { CASTS, finish } from "@/lib/centre/lit";
 import { block, timber, turnedGrain } from "@/lib/centre/timber";
@@ -77,22 +78,21 @@ function rug(field, line, mark, motif) {
     g.strokeRect(i, i, 1024 - 2 * i, 700 - 2 * i);
   }
   motif(g, mark);
-  // the pile: a fine unevenness
-  for (let i = 0; i < 9000; i++) {
-    g.fillStyle = rand(i) > 0.5 ? "rgba(255,240,215,0.05)" : "rgba(0,0,0,0.07)";
-    g.fillRect(rand(i + 1) * 1024, rand(i + 2) * 700, 2, 4);
-  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return finish(t);
 }
-const Rug = ({ map, w, d, ...p }) => (
-  <mesh rotation-x={-Math.PI / 2} {...p}>
-    <planeGeometry args={[w, d]} />
-    <meshStandardMaterial map={map} roughness={1} />
-  </mesh>
-);
+// laid on the floor: the pile on a backing you can see the edge of. `back`: the colour of its binding
+export function Carpet({ map, w, d, back, ...p }) {
+  const wool = useMemo(() => carpet(map, w, d), [map, w, d]);
+  return (
+    <group {...p}>
+      <mesh material={wool} position-y={0.042} rotation-x={-Math.PI / 2}><planeGeometry args={[w, d]} /></mesh>
+      <mesh position-y={0.032}><boxGeometry args={[w + 0.012, 0.018, d + 0.012]} /><meshStandardMaterial color={back} roughness={1} /></mesh>
+    </group>
+  );
+}
 
 // a Chesterfield: rolled arms and back, a row of buttons in the back, two seat cushions, turned feet
 function Sofa(p) {
@@ -131,7 +131,7 @@ function Lounge() {
   }), []);
   return (
     <group position={[17.6, 0, -1.4]}>
-      <Rug map={map} w={4.6} d={3.3} position-y={0.032} />
+      <Carpet map={map} w={4.6} d={3.3} back="#22332c" />
       <Sofa position={[0, 0, -1.25]} />
       <Sofa position={[0, 0, 1.25]} rotation-y={Math.PI} />
       {/* the low table: a walnut frame, a glass top, the day's reading */}
@@ -294,7 +294,7 @@ function StudyFar() {
   }), []);
   return (
     <group>
-      <Rug map={map} w={4.8} d={3.3} position={[-10.4, 0.032, 0.5]} />
+      <Carpet map={map} w={4.8} d={3.3} back="#3f1512" position={[-10.4, 0, 0.5]} />
       <Weiqi position={[WEIQI.x, 0, WEIQI.z]} rotation-y={WEIQI.ry} />
       <Daybed position={[-16.6, 0, 3.05]} rotation-y={Math.PI} />
       <Bookcase seed={1} position={[-5.6, 0, 3.45]} rotation-y={Math.PI} />
