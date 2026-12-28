@@ -6,6 +6,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { finish } from "@/lib/centre/lit";
 import { ROOMS } from "@/lib/centre/world";
 import TimberHall from "./TimberHall";
 import { BAKE } from "@/lib/centre/bake";
@@ -66,7 +67,7 @@ function signTexture() {
   g.fillText("CINEMA", 525, 106);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return finish(t);
 }
 
 // the studio light over the way to the cinema: ribbed red glass lit by two tubes behind it, the words cut out of a black
@@ -122,7 +123,7 @@ function onAirTexture() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  return finish(t);
 }
 // its light on the wall round it: a painted glow, not a lamp
 function glowTexture() {
@@ -212,7 +213,7 @@ function posterTexture([k, head, ground, ink]) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  return finish(t);
 }
 
 export default function Enclosure({ pathname }) {

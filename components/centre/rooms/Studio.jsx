@@ -20,7 +20,7 @@ import Armillary from "./Armillary";
 import { Radio } from "./Players";
 import { SFX } from "@/lib/sfx";
 import { BAKE, LIVE } from "@/lib/centre/bake";
-import { CASTS, lit, picture } from "@/lib/centre/lit";
+import { CASTS, lit, picture, finish } from "@/lib/centre/lit";
 import { flow, spray, stand, steamMaterial, streamGeometry, streamMaterial, surfaceMaterial } from "@/lib/centre/liquid";
 import { reflects, worn } from "@/lib/centre/worn";
 import { block, grain, timber, turnedGrain } from "@/lib/centre/timber";
@@ -214,7 +214,7 @@ function paint(w, h, draw, repeat) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(...repeat);
   }
-  return t;
+  return finish(t);
 }
 const loadImg = (src) =>
   new Promise((res) => {

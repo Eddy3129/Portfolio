@@ -12,7 +12,7 @@ import { getCentre, setCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { chairAt } from "@/lib/centre/sit";
 import { BAKE, LIVE } from "@/lib/centre/bake";
-import { CASTS, lit, picture } from "@/lib/centre/lit";
+import { CASTS, lit, picture, finish } from "@/lib/centre/lit";
 import Staff from "./Staff";
 import Typewriter from "./Typewriter";
 import { Scans } from "./Fittings";
@@ -65,7 +65,7 @@ function paint(w, h, draw, repeat) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(...repeat);
   }
-  return t;
+  return finish(t);
 }
 const display = () => getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "Georgia, serif";
 

@@ -15,7 +15,7 @@ import InfoBoard from "../exhibits/InfoBoard";
 import Gallery, { MIRRORED } from "./Gallery";
 import Fittings from "./Fittings";
 import { reflects } from "@/lib/centre/worn";
-import { clearGlass, load } from "@/lib/centre/lit";
+import { clearGlass, load, finish } from "@/lib/centre/lit";
 import { OFF } from "@/lib/centre/debug";
 import { BAKE, isAway, LIVE, SNAPSHOT, wake } from "@/lib/centre/bake";
 
@@ -57,7 +57,7 @@ function textTexture(draw, w, h) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  return finish(t);
 }
 
 // The Kimbell's three materials, painted once into tiling canvases: travertine (warm, banded), oak parquet in
@@ -71,7 +71,7 @@ function noiseCanvas(w, h, paint) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
-  return t;
+  return finish(t);
 }
 const rand = (k) => {
   const x = Math.sin(k * 127.1) * 43758.5453;

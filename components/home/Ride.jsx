@@ -56,7 +56,7 @@ export default function Ride() {
       hum?.stop(0.3);
       if (SFX.ready && !skipped) { SFX.play("ding"); timers.push(setTimeout(() => SFX.play("doors"), 350)); }
       html.dataset.ride = skipped ? "skip" : "open";
-      timers.push(setTimeout(out, skipped ? 0 : 900), setTimeout(() => rideMusic(false), skipped ? 0 : 1200), setTimeout(gone, skipped ? 500 : 3300));
+      timers.push(setTimeout(out, skipped ? 0 : 2700), setTimeout(() => rideMusic(false), skipped ? 0 : 1200), setTimeout(gone, skipped ? 500 : 4700));
     };
     const send = () => { if (!sent && !document.querySelector(".world-error, .centre-fallback")) { sent = true; router.replace("/contact"); } };
     leave.current = () => { send(); setCentre({ rush: false }); doors(true); };

@@ -8,6 +8,7 @@ import { shortName } from "@/lib/centre/briefs";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { finish } from "@/lib/centre/lit";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -38,7 +39,7 @@ function paint(w, h, draw) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  return finish(t);
 }
 const rnd = (k) => { const x = Math.sin(k * 71.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
 const put = (g, x, y, z) => g.toNonIndexed().translate(x, y, z);
@@ -265,6 +266,7 @@ export function Scans({ list = SCANS }) {
         m.layers.enable(1);
         reflects(m.material, 0.7);
         if (m.material.map) gl.initTexture(m.material.map);
+        for (const t of Object.values(m.material)) if (t?.isTexture && !t.isRenderTargetTexture) finish(t);
       });
       at.add(holder);
     });

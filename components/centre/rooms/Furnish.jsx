@@ -10,7 +10,7 @@ import { silkTexture } from "./Studio";
 import WeiqiBoard from "./Weiqi";
 import { STUDIO } from "@/lib/centre/world";
 import { BAKE } from "@/lib/centre/bake";
-import { CASTS } from "@/lib/centre/lit";
+import { CASTS, finish } from "@/lib/centre/lit";
 import { block, timber, turnedGrain } from "@/lib/centre/timber";
 
 const WEIQI = STUDIO.weiqi;
@@ -85,7 +85,7 @@ function rug(field, line, mark, motif) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  return finish(t);
 }
 const Rug = ({ map, w, d, ...p }) => (
   <mesh rotation-x={-Math.PI / 2} {...p}>

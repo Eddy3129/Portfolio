@@ -24,7 +24,7 @@ import Enclosure from "./rooms/Enclosure";
 import Furnish from "./rooms/Furnish";
 import { readGround } from "@/lib/centre/ground";
 import { bakeScene, isAway } from "@/lib/centre/bake";
-import { castOnce } from "@/lib/centre/lit";
+import { castOnce, letGo } from "@/lib/centre/lit";
 import Guide from "./rooms/Guide";
 import Scrim from "./Scrim";
 import Stroller from "./rooms/Stroller";
@@ -55,6 +55,7 @@ function walkTo(from, to, ground, extra) {
     // that point is a quadratic curve's control; the path here passes through its middle instead
     pts.splice(1, 0, new THREE.Vector3((from.p.x + 2 * x + to.p.x) / 4, (from.p.y + to.p.y) / 2, (from.p.z + 2 * z + to.p.z) / 4));
   }
+  if (extra?.via) pts.splice(1, 0, extra.via);
   const path = new THREE.CatmullRomCurve3(pts, false, "centripetal"), len = path.getLength(), a = from.t.clone().sub(from.p);
   return { path, len, to, yaw: yawOf(a), pitch: pitchOf(a), t: 0, dur: THREE.MathUtils.clamp(0.5 + len / 3.1, 1.1, 4), a: 0.26, b: 0.32, turn: 0.42, fov: [from.fov, to.fov], ...extra };
 }
@@ -97,6 +98,7 @@ function quadMatrix(w, h, [p0, p1, p2, p3]) {
 // where you stand after getting up from the typewriter, or rolling up the scroll seen from above
 const STAND = { typing: [DESK.chair.x, DESK.chair.z + BEHIND], story: [STUDIO.desk.x, STUDIO.desk.z + 1.3] };
 const UP_TO = 4.4; // how far off the walk to the reception counter begins
+const LIFT = { x: 9.5, z: 3.1, via: new THREE.Vector3(9.95, EYE, -0.6) }; // where the lift lets you out, the length of the hall from the counter, and the way past the round table
 // what the visitor is attending to in a room: the camera is carried only when this changes
 const focusOf = (room, s) => (room === "museum" ? `${s.exhibit}|${s.inspect}` : room === "studio" ? s.studio : room === "desk" ? s.desk : "");
 
@@ -195,11 +197,17 @@ function CameraRig({ pathname, reduced, ground }) {
       camera.lookAt(start.t);
       camera.fov = to.fov;
       camera.updateProjectionMatrix();
-      const walk = flight.current = walkTo(start, to, null, { dur: 2.9, a: 0.2, b: 0.55 });
-      if (document.documentElement.dataset.ride === "") {
-        // by the lift: not before its doors open
-        walk.held = true;
-        addEventListener("centre:out", () => { walk.held = false; }, { once: true });
+      const near = walkTo(start, to, null, { dur: 2.9, a: 0.2, b: 0.55 });
+      flight.current = near;
+      const html = document.documentElement;
+      if (html.dataset.ride === "") {
+        // by the lift: from the far end of the hall, once its doors have opened and shown it; skipped, from close by
+        const p = new THREE.Vector3(LIFT.x, EYE, LIFT.z), far = walkTo({ p, t: to.t, fov: to.fov }, to, null, { via: LIFT.via, dur: 6, a: 0.18, b: 0.3, held: true });
+        flight.current = far;
+        addEventListener("centre:out", () => {
+          far.held = false;
+          if (html.dataset.ride === "skip" && flight.current === far) flight.current = near;
+        }, { once: true });
       }
       setCentre({ arrived: false });
       return;
@@ -600,6 +608,7 @@ function SettleIn({ ground }) {
       }
       rt.dispose();
       if (rush()) frames(0.004);
+      letGo(gl);
       setCentre({ loaded: 1 });
     };
     const begin = () => {
@@ -798,6 +807,8 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
         shadows="percentage"
         onCreated={({ gl, events, setEvents }) => {
           gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; // asking waits for the GPU, shader by shader
+          // a graphics card that has dropped everything can't be given it again (letGo, castOnce): begin afresh
+          gl.domElement.addEventListener("webglcontextrestored", () => location.reload());
           gl.transmissionResolutionScale = 0.5; // what a stream of tea refracts needn't be sharp
           // the scene listens to the whole page, so what is done to the page's own controls would reach what stands behind
           // them too: left without a ray, it finds nothing there

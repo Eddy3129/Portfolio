@@ -7,6 +7,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { finish } from "@/lib/centre/lit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LIVE } from "@/lib/centre/bake";
 import { getCentre } from "@/lib/centre/store";
@@ -26,7 +27,7 @@ function paint(w, h, draw, repeat) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
-  return t;
+  return finish(t);
 }
 // old bronze: brown where hands have been, green where they have not
 const bronzeMap = () => paint(512, 512, (g, w) => {

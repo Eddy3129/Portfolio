@@ -6,6 +6,7 @@
 // The wood is all plain geometry; pattern is painted once into canvases and shared.
 import { useMemo } from "react";
 import * as THREE from "three";
+import { finish } from "@/lib/centre/lit";
 import { ROOMS } from "@/lib/centre/world";
 import { BAKE } from "@/lib/centre/bake";
 import { reflects } from "@/lib/centre/worn";
@@ -32,7 +33,7 @@ function paint(w, h, draw, repeat) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(...repeat);
   }
-  return t;
+  return finish(t);
 }
 
 // ---- pattern ----
