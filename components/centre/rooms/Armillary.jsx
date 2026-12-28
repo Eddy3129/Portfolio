@@ -3,18 +3,19 @@
 // The armillary sphere (渾儀), after the Ming bronze of 1439 at the old observatory in Beijing. Four dragons coil up
 // their posts and carry the horizon ring; a column of clouds stands under the meridian; inside, on the polar axis, the
 // rings of the equator and the ecliptic turn with the sky, and within them the double ring that holds the sighting tube
-// (窺管). The horizon is inlaid with the twenty-four directions and the names of the languages spoken in this house.
+// (窺管). The horizon is inlaid with the twenty-four directions.
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { finish } from "@/lib/centre/lit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LIVE } from "@/lib/centre/bake";
+import Dipper from "./Dipper";
 import { getCentre } from "@/lib/centre/store";
 import { block } from "@/lib/centre/timber";
 import { reflects } from "@/lib/centre/worn";
 
-const KAI = '"Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", "Songti TC", "Songti SC", serif';
+const KAI = '"Kaiti TC", "Kaiti SC", "House Kai", "STKaiti", "KaiTi", "Songti TC", "Songti SC", serif';
 const { sin, cos, PI, max, min, pow } = Math;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (k) => { const x = sin(k * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };
 const join = (...g) => mergeGeometries(g.flat().map((q) => { const n = q.index ? q.toNonIndexed() : q; for (const a of Object.keys(n.attributes)) if (!["position", "normal", "uv"].includes(a)) n.deleteAttribute(a); return n; }));
@@ -157,7 +158,7 @@ function clouds() {
   return join(...g);
 }
 // the face of a ring, engraved: `inner` is its inside edge over its outside
-const DIRECTIONS = [..."子癸丑艮寅甲卯乙辰巽巳丙午丁未坤申庚酉辛戌乾亥壬"], TONGUES = ["華語", "粵語", "英語", "馬來語"];
+const DIRECTIONS = [..."子癸丑艮寅甲卯乙辰巽巳丙午丁未坤申庚酉辛戌乾亥壬"];
 function engraved(px, inner, words) {
   return paint(px, px, (g, w) => {
     const c = w / 2, R = c, W = R * (1 - inner);
@@ -173,15 +174,13 @@ function engraved(px, inner, words) {
     g.textBaseline = "middle";
     const word = (t, a, r, size, col) => { g.save(); g.translate(c + cos(a) * r, c + sin(a) * r); g.rotate(a - PI / 2); g.font = `700 ${size}px ${KAI}`; g.fillStyle = "rgba(20,12,4,0.75)"; g.fillText(t, size * 0.03, size * 0.05); g.fillStyle = col; g.fillText(t, 0, 0); g.restore(); };
     DIRECTIONS.forEach((d, i) => word(d, PI / 2 + ((i - 12) / 24) * 2 * PI, R - W * 0.265, W * 0.34, "#d8a857"));
-    // read from in front (the near side of the ring is the foot of the picture), clear of where the meridian goes through
-    TONGUES.forEach((t, i) => word(t, PI / 2 + [0.88, 0.44, 0, -0.84][i], inner * R + W * 0.19, W * 0.29, "#ffd98a"));
   });
 }
 
 const POLE = (PI / 180) * (90 - 39.9), NORTH = 0.42; // the axis set for Beijing, its north a little to one side
 const Y0 = 1.15, HORIZON = 0.83, WIDE = 0.17;
 export default function Armillary({ x, z }) {
-  const sky = useRef(), sight = useRef(), tube = useRef();
+  const sky = useRef(), sight = useRef(), tube = useRef(), spin = useRef(0), seen = useRef(false);
   const m = useMemo(() => {
     const map = bronzeMap(), std = (o, env) => reflects(new THREE.MeshStandardMaterial({ metalness: 0.82, roughness: 0.4, ...o }), env);
     return {
@@ -215,7 +214,11 @@ export default function Armillary({ x, z }) {
   useFrame(({ clock }, dt) => {
     if (getCentre().here !== "studio" && getCentre().here) return;
     const t = clock.elapsedTime, d = min(dt, 0.05);
-    sky.current.rotation.y += d * 0.07;
+    // someone has come up to it: the heavens are spun, and settle
+    const at = getCentre().studio === "sphere";
+    spin.current = at ? (seen.current ? spin.current * Math.exp(-d / 0.9) : 3.2) : 0;
+    seen.current = at;
+    sky.current.rotation.y += d * (0.07 + spin.current);
     const k = Math.floor(t / 9), u = min(1, (t % 9) / 3.2), e = u * u * (3 - 2 * u), a = (n) => (rnd(n) - 0.5) * 2.4;
     sight.current.rotation.y = a(k) + (a(k + 1) - a(k)) * e + 0.6;
     tube.current.rotation.z = (a(k + 40) + (a(k + 41) - a(k + 40)) * e) * 0.42 + 0.35;
@@ -235,6 +238,7 @@ export default function Armillary({ x, z }) {
           </group>
         ))}
       </group>
+      <Dipper y={Y0} />
       <mesh geometry={g.clouds} material={m.bronze} />
       <mesh geometry={g.horizon} material={m.bronze} position-y={Y0} />
       <mesh geometry={g.lip} material={m.gilt} position-y={Y0} />

@@ -124,7 +124,7 @@ const FRAME = mat(PAL.slate, 0.6);
 const WARM = mat(PAL.terracotta), COOL = mat("#7d9aa3");
 
 // ---- painted surfaces ----
-const MONO = (px, w = 700) => `${w} ${px}px ui-monospace, Menlo, monospace`;
+const MONO = (px, w = 700) => `${w} ${px}px ui-monospace, Menlo, 'JetBrains Mono', monospace`;
 function canvasTex(w, h, paint) {
   const c = document.createElement("canvas");
   c.width = w;

@@ -83,7 +83,7 @@ export default function MuseumHall({ projects = [] }) {
 
       {!here && (
         <nav className="hall-prompt" aria-label="The hall">
-          <Action hot="f" onAct={() => go(0)}>Tour the seven works</Action>
+          <Action hot="f" className="plate" onAct={() => go(0)}>Tour the seven works</Action>
         </nav>
       )}
 

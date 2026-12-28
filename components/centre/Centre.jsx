@@ -11,7 +11,14 @@ import { ROOM_OF_ROUTE } from "@/lib/centre/world";
 import { setCentre, useCentre } from "@/lib/centre/store";
 import { useSettings } from "@/lib/settings";
 
-const CentreCanvas = dynamic(() => import("./CentreCanvas"), { ssr: false });
+// Signs, boards and labels are painted once, so the faces they are set in must be here first: a face that came late would
+// leave them in the browser's own for good. Fetched along with the building; a very slow one is not waited for
+const faces = () => {
+  const css = getComputedStyle(document.documentElement), of = (n) => css.getPropertyValue(`--font-${n}`).trim();
+  const all = [`400 20px ${of("display")}`, `italic 400 20px ${of("display")}`, `400 20px ${of("ui")}`, `400 20px ${of("sans")}`, `400 20px ${of("mono")}`, '400 20px "House Kai"', '600 20px "House Song"'];
+  return Promise.race([Promise.allSettled(all.map((f) => document.fonts.load(f))), new Promise((ok) => setTimeout(ok, 6000))]);
+};
+const CentreCanvas = dynamic(() => Promise.all([import("./CentreCanvas"), faces()]).then(([m]) => m), { ssr: false });
 
 function webglOK() {
   try {

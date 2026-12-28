@@ -249,7 +249,7 @@ const BRACKET = (() => {
   s.holes.push(hole);
   return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 }).translate(0, 0, -0.03);
 })();
-const BEAM_X = [-16.5, -11, -5.5], ROW = -1.75, UNDER = 4.0; // the cross beams; the row of standing posts; the beams' underside
+const BEAM_X = [-16.5, -11, -5.5], ROW = -3.2, UNDER = 4.0; // the cross beams; the row of standing posts; the beams' underside
 // the posts: along the back wall, along the street wall, and a row standing in the room
 const BACK = [X0 + 0.2, -14.32, -10.18, -7.62, -2.78, X1 - 0.2].map((x) => [x, Z0 + 0.12]), STREET = [X0 + 0.2, ...BEAM_X, X1 - 0.2].map((x) => [x, Z1 - 0.12]), INNER = BEAM_X.map((x) => [x, ROW]);
 
@@ -329,9 +329,8 @@ export default function TimberHall() {
 
       {/* lattice leaves, papered: the length of the wall to reception, either side of the shelves, along the street */}
       <Leaves a={-11.2} b={-4.15} wall={X1} side={1} face={-1} t={t} />
-      <Leaves a={-0.35} b={3.3} wall={X1} side={1} face={-1} t={t} />
       <Leaves a={-11.2} b={-6.25} wall={X0} side={1} face={1} t={t} />
-      <Leaves a={-2.1} b={3.3} wall={X0} side={1} face={1} t={t} />
+      <Leaves a={-2.3} b={0.1} wall={X0} side={1} face={1} t={t} />
       <Leaves a={-16.2} b={-13.4} wall={Z1} face={-1} t={t} />
       <Leaves a={-10.7} b={-6.9} wall={Z1} face={-1} t={t} />
 

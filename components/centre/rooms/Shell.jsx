@@ -10,6 +10,7 @@ import { BAKE, LIVE } from "@/lib/centre/bake";
 
 const T = 0.35; // wall thickness
 const PART_H = 4.6; // partitions between rooms, cut so the overview sees in
+const Z1 = ROOMS.desk.z1; // the street side
 const LOW = 1.1; // the street-side walls, cut to a sill
 
 const FLOOR = {
@@ -43,19 +44,11 @@ function Wall({ from, to, h, y0 = 0, color = "#1d1b1a" }) {
 }
 
 function Floor({ room, k }) {
-  const mat = useRef();
-  const glow = useMemo(() => new THREE.Color("#ffb547"), []);
-  useFrame((_, dt) => {
-    const on = getCentre().hoverRoom === k ? 1 : 0;
-    const m = mat.current;
-    m.userData.v = (m.userData.v ?? 0) + (on - (m.userData.v ?? 0)) * (1 - Math.exp(-dt / 0.18));
-    m.emissive.copy(glow).multiplyScalar(0.14 * m.userData.v);
-  });
   const w = room.x1 - room.x0, d = room.z1 - room.z0;
   return (
-    <mesh userData={LIVE} position={[(room.x0 + room.x1) / 2, 0.02, (room.z0 + room.z1) / 2]} rotation-x={-Math.PI / 2}>
+    <mesh position={[(room.x0 + room.x1) / 2, 0.02, (room.z0 + room.z1) / 2]} rotation-x={-Math.PI / 2}>
       <planeGeometry args={[w - T, d - T]} />
-      <meshStandardMaterial ref={mat} {...FLOOR[k]} emissive="#000" />
+      <meshStandardMaterial {...FLOOR[k]} />
     </mesh>
   );
 }
@@ -96,22 +89,22 @@ export default function Shell({ pathname }) {
   return (
     <group userData={BAKE}>
       {/* plinth the building stands on */}
-      <mesh position={[0, -0.45, -15]}>
-        <boxGeometry args={[46, 0.9, 40]} />
+      <mesh position={[0, -0.45, (Z1 - 34) / 2]}>
+        <boxGeometry args={[46, 0.9, Z1 + 36]} />
         <meshStandardMaterial color="#121110" roughness={0.9} />
       </mesh>
-      <mesh position={[0, -0.02, -15]}>
-        <boxGeometry args={[46.4, 0.06, 40.4]} />
+      <mesh position={[0, -0.02, (Z1 - 34) / 2]}>
+        <boxGeometry args={[46.4, 0.06, Z1 + 36.4]} />
         <meshStandardMaterial color="#8c7350" metalness={0.7} roughness={0.4} />
       </mesh>
       {Object.entries(ROOMS).map(([k, r]) => <Floor key={k} k={k} room={r} />)}
       {/* full-height back and left walls */}
       <Wall from={[-22, -34]} to={[22, -34]} h={WALL_H} color="#191716" />
-      <Wall from={[-22, -34]} to={[-22, 4]} h={WALL_H} color="#1b1918" />
+      <Wall from={[-22, -34]} to={[-22, Z1]} h={WALL_H} color="#1b1918" />
       {/* street-side sills */}
-      <Wall from={[22, -34]} to={[22, 4]} h={LOW} />
-      <Wall from={[-22, 4]} to={[6, 4]} h={LOW} />
-      <Wall from={[12, 4]} to={[22, 4]} h={LOW} />
+      <Wall from={[22, -34]} to={[22, Z1]} h={LOW} />
+      <Wall from={[-22, Z1]} to={[6, Z1]} h={LOW} />
+      <Wall from={[12, Z1]} to={[22, Z1]} h={LOW} />
       {/* partitions with doorways */}
       <Wall from={[0, -34]} to={[0, -22]} h={PART_H} />
       <Wall from={[0, -18.5]} to={[0, -12]} h={PART_H} />
@@ -119,7 +112,7 @@ export default function Shell({ pathname }) {
       <Wall from={[-10.5, -12]} to={[6, -12]} h={PART_H} />
       <Wall from={[9.5, -12]} to={[22, -12]} h={PART_H} />
       <Wall from={[0, -12]} to={[0, -4]} h={PART_H} />
-      <Wall from={[0, -0.5]} to={[0, 4]} h={PART_H} />
+      <Wall from={[0, -0.5]} to={[0, Z1]} h={PART_H} />
       <Hotspots enabled={pathname === "/"} />
     </group>
   );

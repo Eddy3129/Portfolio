@@ -185,7 +185,7 @@ function Plinth({ x, z, ry, index, project, active, alone }) {
       textTexture((g, w, h) => {
         const css = getComputedStyle(document.documentElement);
         const display = css.getPropertyValue("--font-display").trim() || "Georgia, serif";
-        const mono = css.getPropertyValue("--font-mono").trim() || "ui-monospace, Menlo, monospace";
+        const mono = css.getPropertyValue("--font-mono").trim() || "ui-monospace, Menlo, 'JetBrains Mono', monospace";
         g.textAlign = "center";
         g.textBaseline = "middle";
         const name = shortName(project?.title), entity = entityOf(project?.title);
@@ -307,7 +307,7 @@ function WallTitle() {
         g.font = `400 150px ${display}`;
         g.fillText("The Collection", w / 2, h * 0.42);
         g.fillStyle = "rgba(61,47,32,0.7)";
-        g.font = "500 34px ui-monospace, Menlo, monospace";
+        g.font = "500 34px ui-monospace, Menlo, 'JetBrains Mono', monospace";
         const sub = "PROJECTS · 2024 — 2026 · SEVEN WORKING MODELS";
         g.fillText(sub.split("").join(" "), w / 2, h * 0.8);
       }, 2048, 320),

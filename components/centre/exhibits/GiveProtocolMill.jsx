@@ -49,7 +49,7 @@ const WALK = [[0.1, 0.11], [0.07, 0.26], [-0.02, 0.44]]; // the path from the mi
 const WALK_LEN = Math.hypot(0.03, 0.15) + Math.hypot(0.09, 0.18);
 const WN = new THREE.Vector3(), WP = new THREE.Vector3(), WD = new THREE.Vector3(); // scratch
 const UP = new THREE.Vector3(0, 1, 0);
-const FONT = (px) => `700 ${px}px ui-monospace, Menlo, monospace`;
+const FONT = (px) => `700 ${px}px ui-monospace, Menlo, 'JetBrains Mono', monospace`;
 
 // ---- materials ----
 const EMERALD = brand("#00c885", 0.2);

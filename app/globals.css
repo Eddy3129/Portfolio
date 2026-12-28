@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Chinese for machines without the Mac's faces: only the site's own characters (scripts/subset-fonts.py) */
+@font-face { font-family: "House Kai"; src: url("./fonts/house-kai.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "House Song"; src: url("./fonts/house-song.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
 @theme {
   --color-neon-green: #00ff9d;
   --color-neon-blue: #00f3ff;
@@ -207,13 +211,13 @@ canvas {
 }
 .centre-canvas[data-live] { opacity: 1; }
 /* until the room can be shown, say so and how far along it is rather than leave a black page */
-.world-wait { position: fixed; inset: 50% 0 auto; text-align: center; font: 400 24px/1 var(--font-display), Georgia, serif; color: var(--ink-2); pointer-events: none; animation: cin-in 0.6s ease 0.4s both; }
+.world-wait { position: fixed; inset: 50% 0 auto; text-align: center; font: 400 24px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: var(--ink-2); pointer-events: none; animation: cin-in 0.6s ease 0.4s both; }
 .world-wait > i { display: block; width: 180px; height: 1px; margin: 20px auto 0; background: rgba(240, 228, 206, 0.18); }
 .world-wait > i > i { display: block; height: 100%; background: var(--lamp); transform-origin: 0 50%; transition: transform 0.4s ease-out; }
 body:has(:is(.centre-canvas[data-live], .world-error)) .world-wait { display: none; }
 /* these stand on a dark drawn into the picture itself (components/centre/Scrim.jsx) */
 body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .talk, .tour, .hall-prompt, .hall-bar, .studio-hint, .studio-bar, .desk-line) { background: none; }
-@media (min-width: 901px) { body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) .lobby::before { display: none; } }
+body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) .lobby::before { display: none; }
 .centre-dip { position: absolute; inset: 0; background: #050404; opacity: 0; visibility: hidden; pointer-events: none; }
 .world-error {
   position: fixed;
@@ -240,7 +244,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 :root { --edge: clamp(20px, 5vw, 72px); --foot: 28px; }
 .nav { position: fixed; inset: 0 0 auto; z-index: 50; background: linear-gradient(rgba(6, 5, 5, 0.88), rgba(6, 5, 5, 0.62) 60%, transparent); transition: opacity 0.4s; }
 .nav-in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 84px; padding: 0 var(--edge) 6px; }
-.nav-logo { justify-self: start; font: 400 28px/1 var(--font-display), Georgia, serif; color: var(--ink); }
+.nav-logo { justify-self: start; font: 400 28px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: var(--ink); }
 .nav-logo span { color: var(--lamp); }
 .nav-end { justify-self: end; display: flex; gap: 4px; margin-right: -11px; }
 .nav-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--ink); transition: background 0.2s, color 0.2s; }
@@ -248,7 +252,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 :is(.nav-icon, .nav-logo, .plan-room):focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .plan { display: flex; gap: clamp(4px, 1.4vw, 20px); }
 .plan-room { position: relative; display: block; padding: 9px 14px 11px; text-align: center; color: #d8d0c3; transition: color 0.2s; }
-.plan-name { display: block; font: 400 21px/1.05 var(--font-display), Georgia, serif; white-space: nowrap; }
+.plan-name { display: block; font: 400 21px/1.05 var(--font-display), Georgia, "Songti SC", "House Song", serif; white-space: nowrap; }
 .plan-page { display: block; margin-top: 4px; font: 400 13px/1 var(--font-ui), sans-serif; color: var(--ink-2); }
 .plan-room::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; border-radius: 2px; background: var(--lamp); transform: scaleX(0); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 .plan-room:hover { color: #fff; }
@@ -257,7 +261,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 .plan-room[aria-current]::after { transform: none; }
 .plan-room[aria-current] .plan-page { color: var(--lamp-soft); }
 /* the two versions of the site, side by side on one rail: the lamp is on the one you are in */
-.ver { position: relative; display: flex; align-items: center; margin-right: 10px; font: 400 18px/1 var(--font-display), Georgia, serif; white-space: nowrap; }
+.ver { position: relative; display: flex; align-items: center; margin-right: 10px; font: 400 18px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; white-space: nowrap; }
 .ver > * { position: relative; padding: 14px 11px; color: #bdb4a6; transition: color 0.2s; }
 .ver > a:hover { color: #fff; }
 .ver > a:focus-visible { outline: 2px solid var(--lamp); outline-offset: -2px; border-radius: 4px; }
@@ -272,10 +276,14 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
   .plan, .nav-end .ver { display: none; }
   .nav-in { grid-template-columns: 1fr auto; }
   .nav-menu { display: grid; }
-  .nav-drop { display: block; margin: 0 12px; padding: 8px; border-radius: 16px; background: rgba(14, 11, 9, 0.97); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+  .nav-drop { display: block; margin: 0 12px; padding: 8px; border-radius: 16px; background: #0e0b09; border: 1px solid rgba(217, 179, 108, 0.28); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
   .plan-phone { display: grid; }
-  .nav-drop .ver { margin: 8px 4px 4px; }
-  .nav-drop .ver > * { flex: 1; text-align: center; font-size: 21px; }
+  .nav-foot { display: flex; align-items: center; justify-content: space-between; margin: 8px 14px 0; padding: 8px 0 4px; border-top: 1px solid rgba(240, 228, 206, 0.14); }
+  .nav-foot > span { font: 400 15px/1 var(--font-ui), sans-serif; color: var(--ink-2); }
+  .nav-foot .ver { margin: 0 -12px 0 0; }
+  .nav-foot .ver > * { padding: 14px 12px; font-size: 20px; }
+  .nav-foot .ver > *::after { left: 12px; right: 12px; }
+  .nav-foot .ver > a::after { content: none; }
   .plan-phone .plan-room { display: flex; justify-content: space-between; align-items: baseline; padding: 15px 14px; text-align: left; }
   .plan-phone .plan-name { font-size: 26px; }
   .plan-phone .plan-page { font-size: 15px; }
@@ -290,7 +298,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 .set::backdrop { background: rgba(0, 0, 0, 0.12); }
 .set-in { padding: 14px 20px 18px; font: 400 15px/1.35 var(--font-ui), sans-serif; }
 .set-head { display: flex; justify-content: space-between; align-items: center; margin-right: -10px; }
-.set-head h2 { font: 400 28px/1 var(--font-display), Georgia, serif; }
+.set-head h2 { font: 400 28px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; }
 .set section { padding: 14px 0 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .set-head + section { border-top: 0; padding-top: 6px; }
 .set h3 { margin-bottom: 6px; font: 500 13px/1.3 var(--font-ui), sans-serif; color: var(--lamp-soft); }
@@ -325,96 +333,28 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 /* --- LOBBY (home) --- */
 .lobby {
   position: relative;
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  padding: 128px var(--edge) clamp(24px, 4vh, 48px);
-  pointer-events: none; /* the building behind takes the pointer; text and doors opt back in */
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0 var(--edge) clamp(32px, 6vh, 64px);
+  pointer-events: none; /* the building behind takes the pointer; the way in opts back in */
 }
 .lobby::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(6, 5, 5, 0.86) 0%, rgba(6, 5, 5, 0.55) 30%, transparent 58%),
-    linear-gradient(0deg, rgba(6, 5, 5, 0.9) 0%, transparent 32%);
-  pointer-events: none;
+  background: linear-gradient(0deg, rgba(6, 5, 5, 0.92) 0%, rgba(6, 5, 5, 0.6) 20%, transparent 42%);
 }
-.lobby > * {
-  position: relative;
-  animation: cin-in 0.45s ease backwards;
-}
-.lobby-intro {
-  max-width: 34rem;
-  pointer-events: auto;
-}
-.lobby-kicker {
-  font: 500 14px var(--font-sans);
-  color: var(--lamp);
-  margin-bottom: 18px;
-}
-.lobby-name {
-  font: 400 clamp(60px, 8.4vw, 122px) / 0.92 var(--font-display), Georgia, serif;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-}
-.lobby-role {
-  text-wrap: balance;
-  margin-top: 16px;
-  font: 500 clamp(18px, 1.7vw, 24px) / 1.3 var(--font-sans);
-  color: var(--ink-2);
-}
-.lobby-role span { display: block; }
-.lobby-lede {
-  margin-top: 22px;
-  font: 400 clamp(15px, 1.15vw, 17px) / 1.65 var(--font-sans);
-  color: var(--ink-2);
-  max-width: 30rem;
-}
-.lobby-acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
-.lobby-act {
-  padding: 12px 20px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 4px;
-  font: 400 22px/1.1 var(--font-display), Georgia, serif;
-  color: var(--ink);
-  background: rgba(14, 12, 11, 0.6);
-  transition: background 0.2s, border-color 0.2s;
-}
-.lobby-act:hover { border-color: var(--lamp); }
-.lobby-act-main { background: var(--lamp); border-color: var(--lamp); color: #1a1006; }
-.lobby-act-main:hover { background: var(--lamp-soft); }
-.lobby-act:focus-visible,
-.lobby-all:focus-visible { outline: 2px solid var(--lamp-soft); outline-offset: 3px; }
-.lobby-works {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 32px;
-  pointer-events: auto;
-}
-.lobby-work {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 20px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
-  background: rgba(14, 12, 11, 0.88);
-  transition: border-color 0.25s, background 0.25s;
-}
-.lobby-work:hover,
-.lobby-work:focus-visible { border-color: var(--lamp); background: rgba(30, 23, 15, 0.94); outline: none; }
-.lobby-work-name { font: 400 30px/1.1 var(--font-display), Georgia, serif; color: #fbf7ef; }
-.lobby-work-line { font: 400 15px/1.5 var(--font-sans); color: #cfc7ba; }
-.lobby-work-result { margin-top: auto; padding-top: 8px; font: 500 15px/1.4 var(--font-sans); color: var(--lamp-soft); }
-.lobby-all { grid-column: 1 / -1; justify-self: start; padding: 6px 2px; font: 400 21px/1.2 var(--font-display), Georgia, serif; color: var(--ink); text-decoration: underline; text-decoration-color: rgba(255, 181, 71, 0.6); text-underline-offset: 5px; }
-@media (max-width: 900px) {
-  .lobby { padding-top: 108px; }
-  /* one column over the whole building: the text needs the dark behind all of it */
-  .lobby::before { background: linear-gradient(180deg, rgba(6, 5, 5, 0.72), rgba(6, 5, 5, 0.86) 30%, rgba(6, 5, 5, 0.9)); }
-  .lobby-works { grid-template-columns: 1fr; }
-  .lobby-act { flex: 1; text-align: center; }
-}
+@media (min-width: 901px) { .lobby::before { display: none; } } /* there the words stand clear of the building */
+.lobby > * { position: relative; animation: cin-in 0.6s ease backwards; }
+.lobby-name { font: 400 clamp(60px, 7vw, 112px) / 1 var(--font-display), Georgia, "Songti SC", "House Song", serif; letter-spacing: -0.015em; color: var(--ink); }
+.lobby-role { display: grid; margin: 10px 0 26px; font: italic 400 clamp(22px, 1.8vw, 28px) / 1.25 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: #d9cdb8; text-wrap: balance; }
+.lobby-role span { grid-area: 1 / 1; transition: opacity 0.45s; }
+.lobby-role span + span:not([data-on]), .lobby-role[data-room] span:first-child { opacity: 0; }
+.lobby-role span + span { color: var(--lamp-soft); }
+.lobby .plate { pointer-events: auto; }
 
 /* --- CINEMA (experience): the page is projected onto the 3D screen --- */
 .cin {
@@ -496,7 +436,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
   background: linear-gradient(180deg, transparent 58%, rgba(4, 3, 2, 0.8) 88%),
     radial-gradient(ellipse 75% 70% at 8% 14%, rgba(4, 3, 2, 0.88) 0%, rgba(4, 3, 2, 0.6) 45%, transparent 100%);
 }
-/* rolling subtitles: two lines at most; the old one rises and fades as the new one comes up */
+/* subtitles: one line of the story at a time, over two rows at most */
 .cin-subs {
   position: absolute;
   left: 50%;
@@ -522,6 +462,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
   animation: cin-roll-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .cin-word {
+  white-space: nowrap; /* "Runner-Up" stays whole */
   opacity: 0;
   filter: blur(3px);
   transition: opacity 0.16s ease, filter 0.16s ease;
@@ -530,20 +471,12 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
   opacity: 1;
   filter: none;
 }
-.cin-sub-prev {
-  animation: cin-roll-out 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
 @keyframes cin-roll-in {
-  from { opacity: 0; transform: translateY(70%); }
+  from { opacity: 0; transform: translateY(0.35em); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes cin-roll-out {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0.28; transform: translateY(-105%); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .cin-sub-now, .cin-sub-prev { animation: none; }
-  .cin-sub-prev { display: none; }
+  .cin-sub-now { animation: none; }
   .cin-word { opacity: 1; filter: none; transition: none; }
 }
 .cin-dots {
@@ -580,9 +513,8 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 @container (max-width: 640px) {
   .cin-card { max-width: 80%; }
   .cin-title { font-size: 26px; }
-  .cin-credit-faint, .cin-notes-link, .cin-tc, .cin-dots { display: none; }
-  .cin-subs { width: 90%; min-height: 58px; }
-  .cin-sub-prev { display: none; }
+  .cin-credit-faint, .cin-tc, .cin-dots { display: none; }
+  .cin-subs { left: 4cqw; right: 68px; width: auto; min-height: 58px; transform: none; }
 }
 .cin-chapter {
   display: flex;
@@ -599,7 +531,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 }
 .cin-title {
   margin-top: 1.1cqw;
-  font: 400 clamp(30px, 5.2cqw, 112px) / 0.98 var(--font-display), Georgia, serif;
+  font: 400 clamp(30px, 5.2cqw, 112px) / 0.98 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   letter-spacing: -0.01em;
   color: #fbf7ef;
   text-wrap: balance;
@@ -619,23 +551,22 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
   color: var(--lamp);
   opacity: 0.7;
 }
-.cin-notes-link {
-  position: absolute;
-  right: 4.2cqw;
-  bottom: calc(var(--safe-foot) + 2cqw);
-  font: 500 clamp(13px, 1.15cqw, 18px) var(--font-ui), sans-serif;
-  color: var(--ink);
-  padding-bottom: 0.35em;
-  border-bottom: 1px solid rgba(255, 181, 71, 0.55);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
-  transition: color 0.2s, border-color 0.2s, letter-spacing 0.3s;
-}
-.cin-notes-link:hover,
-.cin-notes-link:focus-visible {
-  color: var(--lamp);
-  border-color: var(--lamp);
-  outline: none;
-}
+/* a brass medallion with an open programme on it: its page lifts, and a lamp comes on behind, when you point at it */
+.cin-notes-link { position: absolute; right: 3.4cqw; bottom: calc(var(--safe-foot) + 1.6cqw); display: grid; justify-items: center; gap: 0.5cqw; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8); }
+.cin-seal { position: relative; display: grid; place-items: center; width: clamp(72px, 7.4cqw, 128px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 38% 28%, #3a2a16, #130d07 70%); border: 2px solid #c79a4b; box-shadow: inset 0 0 0 4px #140e08, inset 0 0 0 5px rgba(217, 173, 96, 0.7), 0 6px 22px rgba(0, 0, 0, 0.55); overflow: hidden; }
+.cin-seal::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 70%, #d98d26, #7a4710 60%, #3a210a); opacity: 0; transition: opacity 0.25s; }
+.cin-seal svg { position: relative; width: 62%; fill: none; stroke: #ffd998; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.cin-leaf { fill: rgba(30, 20, 10, 0.55); transform-origin: 32px 32px; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); transform: scaleX(0.72); }
+.cin-seal-name { font: 400 clamp(20px, 1.75cqw, 30px) / 1 var(--font-display), Georgia, "Songti SC", "House Song", serif; }
+.cin-notes-link:is(:hover, :focus-visible) .cin-seal::before { opacity: 1; }
+.cin-notes-link:is(:hover, :focus-visible) .cin-leaf { transform: scaleX(0.2); }
+.cin-notes-link:is(:hover, :focus-visible) { color: #fff6e2; outline: none; }
+.cin-notes-link:is(:hover, :focus-visible) svg { stroke: #fff3d6; }
+.cin-notes-link:focus-visible .cin-seal { outline: 2px solid var(--lamp); outline-offset: 4px; }
+.cin-notes-link:active .cin-seal { scale: 0.96; }
+@container (max-width: 640px) { .cin-seal { width: 50px; } .cin-seal::before { inset: 4px; } .cin-seal-name { display: none; } }
+@media (hover: none) { .cin-notes-link .act-key { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cin-leaf, .cin-seal::before { transition: none; } }
 .cin-tc {
   position: absolute;
   right: 4.2cqw;
@@ -828,7 +759,7 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
   color: var(--lamp);
 }
 .strip-title {
-  font: 400 15px / 1.15 var(--font-display), Georgia, serif;
+  font: 400 15px / 1.15 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #fbf7ef;
   white-space: nowrap;
   overflow: hidden;
@@ -1196,12 +1127,12 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 /* --- ACTIONS: what you can do, set as the nav is: the words in the serif, a line of lamplight under the pointer. The key
    that does it stands before it, small, in a hairline; a number is only a number, as in a list of contents --- */
 .act { position: relative; display: inline-flex; align-items: center; gap: 10px; flex: none; min-height: 44px; padding: 4px 14px; color: var(--ink); white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); transition: color 0.2s; }
-.act-label { position: relative; font: 400 21px/1.2 var(--font-display), Georgia, serif; }
+.act-label { position: relative; font: 400 21px/1.2 var(--font-display), Georgia, "Songti SC", "House Song", serif; }
 .act-label:empty { display: none; }
 .act-label::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 1px; background: var(--lamp); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 .act:hover .act-label::after, .act[aria-pressed="true"] .act-label::after, .act[aria-expanded="true"] .act-label::after { transform: none; }
-.act-key { display: grid; place-items: center; min-width: 23px; height: 23px; padding: 0 6px; font: 500 12px/1 var(--font-ui), sans-serif; color: #e6ddcd; text-shadow: none; border: 1px solid rgba(240, 228, 206, 0.42); border-radius: 4px; background: rgba(10, 8, 6, 0.35); transition: color 0.2s, border-color 0.2s, background 0.12s; }
-.act-key[data-num] { min-width: 0; padding: 0; border: 0; background: none; font: 400 16px/1 var(--font-display), Georgia, serif; color: var(--lamp); }
+.act-key { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 9px; font: 500 16px/1 var(--font-ui), sans-serif; color: #e6ddcd; text-shadow: none; border: 1px solid rgba(240, 228, 206, 0.42); border-radius: 6px; background: rgba(10, 8, 6, 0.5); transition: color 0.2s, border-color 0.2s, background 0.12s; }
+.act-key[data-num] { min-width: 0; height: 24px; padding: 0; border: 0; background: none; font: 400 16px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: var(--lamp); }
 .act:hover .act-key { border-color: var(--lamp); color: #fff; }
 .act:active .act-key:not([data-num]), .act[data-down] .act-key:not([data-num]) { background: var(--lamp); border-color: var(--lamp); color: #1a1006; }
 .act:focus-visible { outline: 1px solid var(--lamp); outline-offset: 0; border-radius: 4px; }
@@ -1218,16 +1149,27 @@ body:has(.hud) { user-select: none; -webkit-user-select: none; }
 .hud-prompt .act { padding: 6px 20px 9px 16px; border-radius: 6px; background: radial-gradient(closest-side, rgba(8, 6, 4, 0.78), rgba(8, 6, 4, 0.6) 60%, rgba(8, 6, 4, 0.25)); animation: prompt-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .hud-prompt .act-label { font-size: 24px; }
 @keyframes prompt-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
-.hud-how { position: absolute; left: var(--edge); bottom: calc(var(--foot) + 4px); display: grid; gap: 12px; font: 400 14px var(--font-ui), sans-serif; color: #f3ead9; text-shadow: 0 1px 6px #000, 0 0 2px #000; animation: cin-in 0.6s ease 1s both; }
+.hud-how { position: absolute; left: var(--edge); bottom: calc(var(--foot) + 4px); display: grid; gap: 12px; font: 400 18px var(--font-ui), sans-serif; color: #f3ead9; text-shadow: 0 1px 6px #000, 0 0 2px #000; animation: cin-in 0.6s ease 1s both; }
 .hud-how .act-key { display: inline-grid; }
 .hud-free { position: absolute; right: calc(var(--edge) - 14px); bottom: calc(var(--foot) - 12px); pointer-events: auto; }
-.hud-free .act-label { font-size: 18px; }
+.hud-free .act-label { font-size: 23px; }
 @media (pointer: coarse) { .hud-free { display: none; } }
+/* for fingers: menus away, a stick to walk with (components/centre/Stroll.jsx) */
+.stroll { display: none; }
+@media (pointer: coarse) {
+  .stroll { display: block; }
+  .stroll-key { position: absolute; right: var(--edge); top: 38%; display: grid; justify-items: center; gap: 5px; font: 400 17px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: var(--ink); text-shadow: 0 1px 6px #000, 0 0 2px #000; pointer-events: auto; }
+  .stroll-key svg { width: 52px; height: 52px; padding: 13px; border-radius: 50%; fill: none; stroke: #f1d9a4; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; background: radial-gradient(circle at 50% 35%, #2a1d0e, #0d0906); box-shadow: inset 0 0 0 1.5px #b08a48, inset 0 0 0 4px #0d0906, inset 0 0 0 5px rgba(176, 138, 72, 0.4), 0 6px 18px rgba(0, 0, 0, 0.5); }
+  .stroll-key:active svg { background: #6b3d0c; }
+  .stick { position: absolute; left: calc(var(--edge) + 6px); bottom: calc(26px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 124px; height: 124px; border-radius: 50%; background: radial-gradient(circle, rgba(12, 9, 6, 0.3), rgba(12, 9, 6, 0.62)); box-shadow: inset 0 0 0 1.5px rgba(217, 179, 108, 0.55); touch-action: none; pointer-events: auto; -webkit-touch-callout: none; animation: cin-in 0.3s ease both; }
+  .stick i { width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #e8c98a, #8a6630 60%, #4a3416); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55); }
+  body:has(.hud[data-stroll]) :is(.hall-prompt, .hall-head, .studio-hint, .desk-line, .hud-how) { display: none; }
+}
 /* how to look round: the head that shows it, what to do, and how nearly you have it */
 .look { position: absolute; right: var(--edge); bottom: var(--foot); display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 4px; padding: 0 0 2px; color: #f3ead9; text-shadow: 0 1px 10px #000, 0 0 3px rgba(0, 0, 0, 0.6); animation: cin-in 0.6s ease 1.2s both; transition: opacity 0.5s 0.9s; }
 .look[data-done] { opacity: 0; }
 .look-face { width: 104px; height: 104px; background: url("/hud/head.webp") 50% 50% / 1700% 300%; }
-.look b { display: block; font: 400 24px/1.1 var(--font-display), Georgia, serif; }
+.look b { display: block; font: 400 24px/1.1 var(--font-display), Georgia, "Songti SC", "House Song", serif; }
 .look p span { display: block; max-width: 170px; margin-top: 5px; font: 400 14px/1.35 var(--font-ui), sans-serif; color: #d9ccb6; }
 .look > i { position: absolute; left: 108px; right: 0; bottom: 14px; height: 1px; background: rgba(255, 255, 255, 0.16); }
 .look > i > i { display: block; height: 100%; background: var(--lamp); transform: scaleX(0); transform-origin: 0 0; }
@@ -1243,7 +1185,7 @@ body:has(.hud) { user-select: none; -webkit-user-select: none; }
 @keyframes fade-in { from { opacity: 0; } }
 /* WASD as it lies on the keyboard */
 .hud-how p { display: flex; align-items: center; gap: 10px; }
-.hud-wasd { display: grid; grid-template-columns: repeat(3, auto); gap: 3px; margin-right: 2px; }
+.hud-wasd { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; margin-right: 4px; }
 .hud-wasd .act-key { margin: 0; }
 .hud-wasd .act-key:first-child { grid-column: 2; }
 .hud-wasd .act-key:nth-child(2) { grid-column: 1; }
@@ -1251,20 +1193,36 @@ body:has(.hud) { user-select: none; -webkit-user-select: none; }
 .hud-how .hud-touch, .hud-touch { display: none; }
 @media (hover: none) { .hud-how p:not(.hud-touch) { display: none; } .hud-how .hud-touch { display: block; } .hud-how { left: 0; right: 0; bottom: 116px; text-align: center; } .hud[data-walked] .hud-how { display: none; } }
 @media (max-width: 1180px) and (hover: hover) { .hud-how { bottom: 108px; } }
+/* over the study's row of four there is no room beside it */
+@media (max-width: 1700px) and (hover: hover) { body:has(.studio-hint) .hud-how { bottom: 108px; } }
 .desk-line[data-near] > :first-child { display: none; }
 .desk-line[data-off] { visibility: hidden; }
 .hall-head { transition: opacity 0.6s; }
 body:has(.hud[data-walked]) .hall-head { opacity: 0; }
 /* a robot speaking: its name, its line, what you can ask */
 .talk { position: absolute; inset: auto 0 0; display: grid; justify-items: center; gap: 8px; padding: 96px var(--edge) 22px; text-align: center; background: linear-gradient(transparent, rgba(6, 5, 4, 0.72) 45%, rgba(6, 5, 4, 0.92)); animation: cin-in 0.3s ease both; pointer-events: none; }
-.talk-who { font: 400 19px/1 var(--font-display), Georgia, serif; color: #e9c98f; }
-.talk-line { max-width: 34em; font: 400 28px/1.25 var(--font-display), Georgia, serif; color: #fbf7ef; text-wrap: balance; }
+.talk-who { font: 400 19px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: #e9c98f; }
+.talk-line { max-width: 34em; font: 400 28px/1.25 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: #fbf7ef; text-wrap: balance; text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 1px 14px rgba(0, 0, 0, 0.95), 0 0 28px rgba(0, 0, 0, 0.8); }
 .talk-line span { opacity: 0; }
-.talk nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px clamp(8px, 1.6vw, 24px); margin-top: 8px; opacity: 0.55; transition: opacity 0.3s; pointer-events: auto; }
+.talk nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; width: min(100%, 780px); margin-top: 12px; opacity: 0.55; transition: opacity 0.3s; pointer-events: auto; }
 .talk nav[data-ready] { opacity: 1; }
+/* a choice, on a deco plate: corners cut, a brass edge, and a lamp that comes on behind the one you are at */
+.act.plate { --cut: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px); isolation: isolate; min-width: 180px; gap: 14px; min-height: 50px; padding: 4px 20px 6px 16px; text-align: left; clip-path: var(--cut); background: linear-gradient(180deg, #d9b36c, #6e5228 55%, #b08a48); }
+.plate::before, .plate::after { content: ""; position: absolute; inset: 1.5px; z-index: -1; clip-path: var(--cut); background: linear-gradient(180deg, #1d1711, #0c0906); }
+.plate::after { background: radial-gradient(90% 150% at 0 50%, #c67f1f, #6b3d0c 55%, #2a1806); opacity: 0; transition: opacity 0.22s; }
+.plate:is(:hover, :focus-visible, [data-down])::after { opacity: 1; }
+.plate .act-label { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.plate .act-label::after { display: none; }
+.plate .act-key[data-num] { width: 20px; font-size: 20px; }
+.plate:is(:hover, :focus-visible, [data-down]) { color: #fff6e2; }
+.plate:is(:hover, :focus-visible, [data-down]) .act-key { color: #ffe3ac; }
+.plate small { font: 400 13px/1 var(--font-ui), sans-serif; color: #c9b48c; }
+.talk .plate { flex: 0 1 380px; }
+.talk-bye { flex: none; margin-inline: 40%; }
+.talk-bye .act-label { font-size: 21px; }
 body:has(.talk, .tour) :is(.desk-line, .hall-prompt, .studio-hint) { display: none; }
 .hall-guide { position: absolute; inset: auto 0 72px; width: fit-content; margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 20px; padding: 12px 44px; background: radial-gradient(closest-side, rgba(6, 5, 4, 0.86), rgba(6, 5, 4, 0.66) 62%, transparent); animation: cin-in 0.5s ease 0.5s both; pointer-events: none; }
-.hall-guide > span { font: italic 400 20px/1.2 var(--font-display), Georgia, serif; color: #e9c98f; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+.hall-guide > span { font: italic 400 20px/1.2 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: #e9c98f; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
 .hall-guide .act { pointer-events: auto; }
 @media (max-aspect-ratio: 6/5) {
   .hall-guide { bottom: 96px; padding: 4px 30px; }
@@ -1272,11 +1230,13 @@ body:has(.talk, .tour) :is(.desk-line, .hall-prompt, .studio-hint) { display: no
   .hall:has(.hall-guide) .hall-brief { bottom: 156px; }
 }
 .tour { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px clamp(10px, 2vw, 28px); padding: 72px var(--edge) 22px; background: linear-gradient(transparent, rgba(6, 5, 4, 0.6) 55%, rgba(6, 5, 4, 0.88)); animation: cin-in 0.4s ease both; pointer-events: none; }
-.tour span[role] { font: italic 400 21px/1.2 var(--font-display), Georgia, serif; color: #e9c98f; }
+.tour span[role] { font: italic 400 21px/1.2 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: #e9c98f; }
 .tour .act { pointer-events: auto; }
 @media (max-width: 760px) {
   .talk-line { font-size: 22px; }
-  .talk nav { display: grid; grid-template-columns: 1fr 1fr; }
+  .talk nav { gap: 6px; }
+  .act.plate { min-height: 46px; }
+  .talk .plate { flex-basis: 100%; }
 }
 /* with the mouse captured nothing on the page can be clicked, so it stands back and leaves the view */
 body:has(.hud[data-locked]) :is(.hall-prompt, .studio-hint, .hall-head, .desk-line) { opacity: 0; transition: opacity 0.4s; }
@@ -1297,7 +1257,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   animation: cin-in 0.6s ease 0.2s both;
 }
 :is(.hall-prompt, .hall-bar, .studio-hint, .studio-bar, .desk-line) > * { pointer-events: auto; }
-.studio-hint { gap: 4px clamp(8px, 2vw, 30px); }
+.studio-hint, .desk-line { gap: 8px 12px; }
 .cin-skip { position: absolute; right: var(--edge); bottom: 22px; pointer-events: auto; animation: cin-in 0.6s ease 0.2s both; }
 
 /* up close to a piece of the study: its name over a line about it */
@@ -1339,7 +1299,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 }
 .hall-title {
   margin-top: 12px;
-  font: 400 clamp(48px, 6vw, 92px) / 0.95 var(--font-display), Georgia, serif;
+  font: 400 clamp(48px, 6vw, 92px) / 0.95 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #fbf7ef;
 }
 .hall-lede {
@@ -1348,7 +1308,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   color: var(--ink-2);
 }
 .hall-link {
-  font: 400 21px/1.2 var(--font-display), Georgia, serif;
+  font: 400 21px/1.2 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   padding: 10px 8px;
   transition: color 0.2s;
 }
@@ -1364,7 +1324,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   background: rgba(255, 255, 255, 0.12);
 }
 .hall-now {
-  font: 400 23px var(--font-display), Georgia, serif;
+  font: 400 23px var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #fbf7ef;
 }
 .hall-now b {
@@ -1405,7 +1365,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .wall-text .wall-no, .wall-text dt { font: 500 max(12px, 2.75cqw)/1.3 var(--font-mono), monospace; letter-spacing: 0.12em; text-transform: uppercase; color: #b9ac98; }
 .wall-text .wall-no { color: #e9c98f; }
 .wall-text .wall-no::after { content: ""; display: block; width: 9cqw; height: 1px; margin-top: 3.4cqw; background: currentColor; }
-.wall-text h2 { margin-top: 3.4cqw; font: 400 max(32px, 11.4cqw)/1 var(--font-display), Georgia, serif; color: #fbf7ef; }
+.wall-text h2 { margin-top: 3.4cqw; font: 400 max(32px, 11.4cqw)/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: #fbf7ef; }
 .wall-text dl { margin-top: 6cqw; }
 .wall-text dd { margin: 0.3em 0 1.1em; font-size: max(16px, 4.6cqw); font-weight: 400; line-height: 1.4; color: #f4ede2; }
 .wall-text .wall-won { color: #ffd99a; }
@@ -1530,12 +1490,12 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 }
 .hall-label-title {
   margin-top: 10px;
-  font: 400 clamp(34px, 3vw, 44px) / 1 var(--font-display), Georgia, serif;
+  font: 400 clamp(34px, 3vw, 44px) / 1 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #1d1916;
 }
 .hall-label-sub {
   margin-top: 6px;
-  font: italic 400 19px / 1.3 var(--font-display), Georgia, serif;
+  font: italic 400 19px / 1.3 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #5a5048;
 }
 .hall-label-facts {
@@ -1558,7 +1518,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 }
 .hall-label-lede {
   margin-top: 20px;
-  font: italic 400 20px / 1.4 var(--font-display), Georgia, serif;
+  font: italic 400 20px / 1.4 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #2b2622;
 }
 .hall-label-text p {
@@ -1570,7 +1530,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .hall-label-text p:first-child::first-letter {
   float: left;
   margin: 6px 8px 0 0;
-  font: 400 52px / 0.8 var(--font-display), Georgia, serif;
+  font: 400 52px / 0.8 var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #8a6a3a;
 }
 .hall-label-head {
@@ -1599,7 +1559,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .hall-plate:hover img { transform: scale(1.04); }
 .hall-label-plates figcaption {
   margin-top: 6px;
-  font: italic 400 13px var(--font-display), Georgia, serif;
+  font: italic 400 13px var(--font-display), Georgia, "Songti SC", "House Song", serif;
   color: #6a6058;
 }
 .hall-label-links {
@@ -1754,7 +1714,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   pointer-events: auto;
   animation: cin-in 0.5s ease 0.5s both;
 }
-.desk-bar-say h1 { font: 400 24px/1.1 var(--font-display), Georgia, serif; white-space: nowrap; }
+.desk-bar-say h1 { font: 400 24px/1.1 var(--font-display), Georgia, "Songti SC", "House Song", serif; white-space: nowrap; }
 .desk-bar-say p { margin-top: 3px; font: 400 13.5px/1.35 var(--font-ui), sans-serif; color: #c9bca8; }
 /* the letter's three fields */
 .desk-steps { display: flex; gap: 6px; }
@@ -1930,7 +1890,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   border-radius: 3px;
   background: #b3261e;
   color: #f6e9dc;
-  font: 400 26px/1 "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font: 400 26px/1 "Kaiti SC", "House Kai", "STKaiti", "KaiTi", serif;
   box-shadow: inset 0 0 0 2px #f6e9dc, inset 0 0 0 3px #b3261e;
   transform: rotate(-3deg);
   opacity: 0.92;
@@ -1966,8 +1926,8 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .scroll .hall-label-no { padding-right: 52px; } /* clear of the seal */
 
 /* the study's bar, in the room before anything is unrolled */
-.studio-bar-who b { font: 400 19px var(--font-display), Georgia, serif; color: #fbf7ef; }
-.studio-bar-who i { font: italic 400 15px var(--font-display), Georgia, serif; color: var(--ink-2); margin-left: 6px; }
+.studio-bar-who b { font: 400 19px var(--font-display), Georgia, "Songti SC", "House Song", serif; color: #fbf7ef; }
+.studio-bar-who i { font: italic 400 15px var(--font-display), Georgia, "Songti SC", "House Song", serif; color: var(--ink-2); margin-left: 6px; }
 /* the scroll unwinds once the desk scroll has opened */
 .scroll .scroll-body,
 .scroll .scroll-rod-bottom { animation-delay: 0.45s; }
@@ -2011,7 +1971,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   overflow: hidden auto;
   overscroll-behavior: contain;
   color: #231a14;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display), Georgia, "Songti SC", "House Song", serif;
   line-height: 1.5;
   scrollbar-width: none;
   outline: none;
@@ -2025,7 +1985,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .desk-text header { position: relative; aspect-ratio: 1600 / 600; margin-bottom: 1.4em; }
 .desk-text footer { position: relative; aspect-ratio: 1600 / 620; margin-top: 1.6em; }
 .desk-text h1 { position: absolute; left: max(2em, calc(50% - 9.7em)); top: 13%; font-size: 1.7em; font-weight: 400; line-height: 1.1; }
-.desk-text h1 span { display: block; font: 400 3.4em/1.1 "Xingkai TC", "Xingkai SC", STXingkai, "Kaiti TC", STKaiti, KaiTi, serif; }
+.desk-text h1 span { display: block; font: 400 3.4em/1.1 "Xingkai TC", "Xingkai SC", STXingkai, "Kaiti TC", "House Kai", STKaiti, KaiTi, serif; }
 .desk-text::-webkit-scrollbar { display: none; }
 .desk-text p { text-align: left; margin-block: 0 0.8em; hyphens: auto; }
 .desk-text .desk-lede { font-style: italic; font-size: 1.25em; margin-inline: max(2.72em, calc(50% - 13.2em)); }
@@ -2053,7 +2013,8 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 }
 /* five ways in, two by two on a phone; the hint about walking keeps clear above them */
 @media (max-width: 760px) {
-  .studio-hint { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+  .studio-hint { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .studio-hint .plate { min-width: 0; padding-inline: 12px 10px; gap: 8px; }
   body:has(.studio-hint) .hud-how { bottom: 208px; }
 }
 
@@ -2087,7 +2048,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 /* the dial's needle: G at the left, 4 at the right */
 .ride-needle { left: 50%; top: 7.8%; width: 0.16%; height: 8.9%; margin-left: -0.08%; border-radius: 40% 40% 0 0; background: linear-gradient(90deg, #6b1512, #a8261f 45%, #4d0d0b); transform-origin: 50% 100%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); transform: rotate(calc(-79deg + 158deg * var(--up, 0))); transition: transform 0.7s ease-out; }
 .ride-foot { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; padding: 90px var(--edge) clamp(20px, 3.4vh, 36px); background: linear-gradient(0deg, rgba(5, 4, 4, 0.88), transparent); transition: opacity 0.4s; }
-.ride-line { font: 400 clamp(22px, 2.1vw, 32px) / 1.2 var(--font-display), Georgia, serif; color: var(--ink); text-wrap: balance; animation: cin-in 0.8s ease 0.7s both; }
+.ride-line { font: 400 clamp(22px, 2.1vw, 32px) / 1.2 var(--font-display), Georgia, "Songti SC", "House Song", serif; color: var(--ink); text-wrap: balance; animation: cin-in 0.8s ease 0.7s both; }
 .ride-acts { display: flex; gap: 6px; margin-left: auto; }
 /* held down, the line under it fills, and then you are out (HOLD in Ride.jsx) */
 .ride-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -2118,7 +2079,7 @@ body:has(.cin[data-idle]) .vinyl:not(:hover, :focus-within, [data-fresh]), [data
 /* grooves, rim and the light on them are one picture: they look the same however far round they are, so only the label turns */
 .vinyl-plate { position: absolute; inset: 0; display: grid; place-items: center; background: url("/hud/vinyl.webp") 0 0 / 100% 100%; }
 @keyframes vinyl-spin { to { transform: rotate(360deg); } }
-.vinyl-plate b { display: grid; place-items: center; width: 42%; height: 42%; border-radius: 50%; font: 600 calc(var(--d) * 0.215) / 1 "Songti SC", "Noto Serif SC", serif; color: #f1d9a4; background: radial-gradient(circle, transparent 61%, rgba(241, 217, 164, 0.6) 62% 65%, transparent 66%), var(--label); padding-bottom: calc(var(--d) * 0.027); animation: vinyl-spin 1.8s linear infinite; }
+.vinyl-plate b { display: grid; place-items: center; width: 42%; height: 42%; border-radius: 50%; font: 600 calc(var(--d) * 0.215) / 1 "Songti SC", "House Song", serif; color: #f1d9a4; background: radial-gradient(circle, transparent 61%, rgba(241, 217, 164, 0.6) 62% 65%, transparent 66%), var(--label); padding-bottom: calc(var(--d) * 0.027); animation: vinyl-spin 1.8s linear infinite; }
 .vinyl-arm { position: absolute; top: -9%; right: -21%; width: 50%; height: 100%; overflow: visible; fill: none; stroke: #d9b36c; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 77.5% 11.25%; transform: rotate(-27deg); transition: transform 0.7s cubic-bezier(0.5, 0, 0.2, 1); }
 .vinyl[data-on] .vinyl-arm { transform: rotate(8deg); }
 .vinyl-arm circle { fill: #2a2119; }
@@ -2133,7 +2094,7 @@ body:has(.cin[data-idle]) .vinyl:not(:hover, :focus-within, [data-fresh]), [data
 .vinyl:is(:hover, :focus-within, :active, [data-fresh]) .vinyl-in { visibility: visible; opacity: 1; transition: opacity 0.35s linear 0.1s, visibility 0s; }
 .vinyl-card p { display: grid; gap: 2px; white-space: nowrap; animation: vinyl-name 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.18s backwards; }
 @keyframes vinyl-name { from { opacity: 0; transform: translateX(calc(var(--way) * 16px)); } }
-.vinyl-card strong { font: 600 18px/1.25 "Songti SC", "Noto Serif SC", serif; color: var(--ink); }
+.vinyl-card strong { font: 600 18px/1.25 "Songti SC", "House Song", serif; color: var(--ink); }
 .vinyl-card span { font: 400 13px/1.3 var(--font-ui), sans-serif; color: var(--ink-2); }
 .vinyl-head-row { display: flex; align-items: center; justify-content: space-between; }
 .vinyl-vol { display: flex; align-items: center; gap: 6px; color: var(--ink-2); cursor: pointer; transition: color 0.2s; }
@@ -2150,13 +2111,13 @@ body:has(.cin[data-idle]) .vinyl:not(:hover, :focus-within, [data-fresh]), [data
 .vinyl-acts button { display: grid; place-items: center; min-width: 36px; height: 36px; color: var(--ink-2); cursor: pointer; transition: color 0.2s; }
 .vinyl-acts button:hover { color: var(--lamp); }
 .vinyl-acts svg { width: 20px; height: 20px; fill: currentColor; }
-.vinyl-acts .vinyl-room { padding: 0 8px; font: 400 16px/1 var(--font-display), Georgia, serif; white-space: nowrap; }
+.vinyl-acts .vinyl-room { padding: 0 8px; font: 400 16px/1 var(--font-display), Georgia, "Songti SC", "House Song", serif; white-space: nowrap; }
 .vinyl-room[aria-pressed="true"] { color: var(--lamp); }
 /* on a phone it sits in the nav's row, and its card drops down under it */
 @media (max-width: 767px) {
   .vinyl { --d: 40px; top: 20px; right: calc(var(--edge) + 150px); z-index: 55; }
   .vinyl-disc::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
-  .vinyl-card { visibility: hidden; position: absolute; top: calc(100% + 16px); right: -150px; grid-template-columns: 1fr; margin: 0; padding: 0; border-radius: 14px; background: #120e0b; transform: translateY(-10px); transition: opacity 0.25s linear 0.15s, transform 0.4s var(--ease) 0.15s, visibility 0s 0.6s; }
+  .vinyl-card { visibility: hidden; position: absolute; width: 270px; top: calc(100% + 16px); right: -150px; grid-template-columns: 1fr; margin: 0; padding: 0; border-radius: 14px; background: #120e0b; transform: translateY(-10px); transition: opacity 0.25s linear 0.15s, transform 0.4s var(--ease) 0.15s, visibility 0s 0.6s; }
   .vinyl-in { height: auto; padding: 14px 20px 8px 0; border-radius: 14px; }
   .vinyl-in > * { width: 250px; padding-left: 20px; }
   .vinyl:is(:hover, :focus-within, :active, [data-fresh]) .vinyl-card { transform: none; transition: opacity 0.2s linear, transform 0.45s var(--ease); }

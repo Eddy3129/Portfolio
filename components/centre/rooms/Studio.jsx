@@ -6,8 +6,8 @@
 // each end. In front of it stands the writing desk with Eddy's own account tied up as a scroll, a 太師椅 either
 // side (the story: click the desk and it unrolls); nearer the door the Teochew gongfu tea set brews a pot, slowly, on
 // a loop; the painting table under the lattice window holds the method as a hand scroll; the curio shelf on the left
-// wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere (Armillary.jsx) carries the spoken languages; the
-// folding screen, the notes from Copenhagen. The desk, the shelf and the sphere take the visitor's click. Every word
+// wall hangs the tech stack as tablets; the bronze armillary sphere (Armillary.jsx) holds the works as stars (Dipper.jsx); the
+// folding screen carries the spoken languages. The desk, the shelf and the sphere take the visitor's click. Every word
 // on a tablet, flag or slip comes from aboutData; the tea follows the Chaozhou standard's fourteen steps.
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -234,8 +234,8 @@ function paintWith(srcs, w, h, draw) {
 }
 const SANS = "ui-sans-serif, system-ui, -apple-system, Helvetica, Arial, sans-serif";
 const SERIF = "Baskerville, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
-const BRUSH = '"Xingkai TC", "Xingkai SC", "STXingkai", "Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", serif'; // running script
-const KAI = '"Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", "Songti TC", "Songti SC", serif';
+const BRUSH = '"Xingkai TC", "Xingkai SC", "STXingkai", "Kaiti TC", "Kaiti SC", "House Kai", "STKaiti", "KaiTi", serif'; // running script
+const KAI = '"Kaiti TC", "Kaiti SC", "House Kai", "STKaiti", "KaiTi", "Songti TC", "Songti SC", serif';
 // write text no wider than maxW, shrinking the type until it fits
 function fitText(g, text, x, y, maxW, size, weight = 600, family = SANS) {
   let s = size;
@@ -243,21 +243,6 @@ function fitText(g, text, x, y, maxW, size, weight = 600, family = SANS) {
   while (g.measureText(text).width > maxW && --s > 8);
   g.fillText(text, x, y);
 }
-// draw an image inside a box, keeping its aspect (contain) or filling it (cover)
-function drawFit(g, img, x, y, w, h, cover = false) {
-  const a = img.width / img.height, b = w / h;
-  const k = cover ? (a > b ? h / img.height : w / img.width) : a > b ? w / img.width : h / img.height;
-  const iw = img.width * k, ih = img.height * k;
-  if (cover) {
-    g.save();
-    g.beginPath();
-    g.rect(x, y, w, h);
-    g.clip();
-  }
-  g.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
-  if (cover) g.restore();
-}
-const mix = (a, b, t) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 // aged rice paper: fibres and a little foxing
 function ricePaper(g, x, y, w, h, base, seed) {
   g.fillStyle = base;
@@ -294,36 +279,74 @@ function brocade(g, x, y, w, h, base, motif, step = 22) {
     }
   g.restore();
 }
+// the family seal: 林 in seal script, two trees side by side, each a stem with its boughs lifted and its roots let down,
+// inside a cut frame. Drawn as a knife leaves it: the lines swell and thin, and their edges are chipped
+let grove = null;
+function groveSeal() {
+  if (grove) return grove;
+  const Q = 480, c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = c.height = Q;
+  g.scale(Q / 100, Q / 100);
+  g.fillStyle = "#b3271e";
+  let seed = 0;
+  const wave = (u, k) => { const i = Math.floor(u), f = u - i, e = f * f * (3 - 2 * f); return rand(k + i) * (1 - e) + rand(k + i + 1) * e - 0.5; };
+  // a cut line through points, `r` half its width
+  const cut = (pts, r, straight) => {
+    const k = (seed += 97), v = pts.map(([x, y]) => new THREE.Vector2(x, y)), curve = straight ? new THREE.LineCurve(...v) : new THREE.QuadraticBezierCurve(...v), n = Math.ceil(curve.getLength() * 4);
+    for (let i = 0; i <= n; i++) {
+      const p = curve.getPoint(i / n), at = i / 4;
+      g.beginPath();
+      g.arc(p.x + wave(at / 5, k) * 0.9, p.y + wave(at / 6, k + 31) * 0.9, r * (1 + wave(at / 3.2, k + 53) * 0.34 + wave(at / 0.9, k + 71) * 0.16), 0, 7);
+      g.fill();
+    }
+  };
+  const A = 5.5, B = 94.5;
+  for (const [p, q] of [[[A, A], [B, A]], [[B, A], [B, B]], [[B, B], [A, B]], [[A, B], [A, A]]]) cut([p, q], 2.5, true);
+  for (const x of [30.5, 69.5]) {
+    cut([[x, 16], [x, 85]], 3, true);
+    for (const d of [-1, 1]) {
+      cut([[x + d * 14, 16.5], [x + d * 14.5, 35], [x, 39.5]], 2.9);
+      cut([[x, 47.5], [x + d * 13, 49], [x + d * 14, 66]], 2.9);
+      cut([[x + d * 14, 66], [x + d * 14, 84.5]], 2.9, true);
+    }
+  }
+  // where the paste did not take
+  g.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 70; i++) { g.globalAlpha = 0.35 + rand(i + 5) * 0.5; g.beginPath(); g.arc(rand(i + 0.2) * 100, rand(i + 0.6) * 100, 0.15 + rand(i + 0.8) * 0.55, 0, 7); g.fill(); }
+  return (grove = c);
+}
 // a cinnabar seal: white characters cut into red (白文), or red characters in a red frame (朱文); read right column
-// first, top to bottom
+// first, top to bottom. The family name has its own (groveSeal)
 function seal(g, x, y, w, h, chars, white = true) {
   g.save();
   g.translate(x, y);
   g.rotate((rand(chars.charCodeAt(0)) - 0.5) * 0.05);
-  const red = "#b0322a";
-  g.fillStyle = red;
-  g.strokeStyle = red;
-  if (white) g.fillRect(-w / 2, -h / 2, w, h);
-  else {
-    g.lineWidth = Math.max(3, w * 0.07);
-    g.strokeRect(-w / 2 + g.lineWidth / 2, -h / 2 + g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
+  if (chars[0] === "林") {
+    const a = Math.sqrt(w * h) * 1.08;
+    g.drawImage(groveSeal(), -a / 2, -a / 2, a, a);
+    g.restore();
+    return;
   }
+  const red = "#b0322a", n = chars.length, line = Math.max(2.5, Math.min(w, h) * 0.06);
+  g.fillStyle = g.strokeStyle = red;
+  g.beginPath();
+  if (white) { g.roundRect(-w / 2, -h / 2, w, h, w * 0.05); g.fill(); }
+  else { g.lineWidth = line; g.roundRect(-w / 2 + line / 2, -h / 2 + line / 2, w - line, h - line, w * 0.05); g.stroke(); }
   g.fillStyle = white ? "#f2e4cc" : red;
   g.textAlign = "center";
-  g.textBaseline = "middle";
-  const n = chars.length;
-  const cells = n === 1 ? [[0, 0, 0.74]] : n === 2 ? [[0, -0.24, 0.44], [0, 0.24, 0.44]] : [[0.24, -0.24, 0.42], [0.24, 0.24, 0.42], [-0.24, -0.24, 0.42], [-0.24, 0.24, 0.42]];
+  g.textBaseline = "alphabetic";
+  const cells = n === 1 ? [[0, 0]] : n === 2 ? [[0, -1], [0, 1]] : [[1, -1], [1, 1], [-1, -1], [-1, 1]], cols = n > 2 ? 2 : 1, rows = n > 1 ? 2 : 1;
+  const iw = (w - line * 3.4) / cols, ih = (h - line * 3.4) / rows;
   [...chars].forEach((c, i) => {
-    const [cx, cy, s] = cells[i];
-    g.font = `700 ${Math.min(w, h) * s * (n === 2 ? 1.6 : 1)}px ${KAI}`;
-    g.fillText(c, cx * w, cy * h * (n === 2 ? 1.6 : 1));
+    // each stretched to fill its share of the face, as a seal's characters are
+    g.font = `700 100px ${KAI}`;
+    const m = g.measureText(c), cw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, ch = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    g.save();
+    g.translate((cells[i][0] * iw) / 2, (cells[i][1] * ih) / 2);
+    g.scale((iw * 0.92) / cw, (ih * 0.9) / ch);
+    g.fillText(c, (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    g.restore();
   });
-  // worn edges: the paste never takes everywhere
-  g.fillStyle = white ? "rgba(242,228,204,0.55)" : "rgba(242,228,204,0.7)";
-  for (let i = 0; i < 26; i++) {
-    const k = chars.charCodeAt(0) + i * 13;
-    g.fillRect(-w / 2 + rand(k) * w, -h / 2 + rand(k + 1) * h, 1 + rand(k + 2) * 4, 1 + rand(k + 3) * 3);
-  }
   g.restore();
 }
 
@@ -1008,20 +1031,21 @@ function bioOpening(face) {
     g.clip();
     // its seas, faint
     for (let i = 0; i < 9; i++) { const x = mx + (rand(i + 820) - 0.5) * mr * 1.7, y = my + (rand(i + 840) - 0.5) * mr * 1.7, q = mr * (0.2 + rand(i + 860) * 0.28), c = g.createRadialGradient(x, y, 0, x, y, q); c.addColorStop(0, "rgba(150,118,70,0.13)"); c.addColorStop(1, "rgba(150,118,70,0)"); g.fillStyle = c; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
-    // him, with room about the head, the collar going into mist at the rim; multiplied, so the photograph takes the paper's colour
-    const S = Math.round(mr * 1.64), cut = document.createElement("canvas"), f = cut.getContext("2d");
+    // him, his head at the middle of it with room all round, the neck and collar going into mist; multiplied, so the photograph takes the paper's colour
+    const S = Math.round(mr * 1.4), cut = document.createElement("canvas"), f = cut.getContext("2d");
     cut.width = cut.height = S;
     f.imageSmoothingQuality = "high";
     f.drawImage(face, 0, 0, S, S);
-    const mist = f.createLinearGradient(0, S * 0.91, 0, S);
+    const mist = f.createLinearGradient(0, S * 0.84, 0, S * 0.99);
     mist.addColorStop(0, "rgba(0,0,0,0)");
-    mist.addColorStop(1, "rgba(0,0,0,0.85)");
+    mist.addColorStop(1, "rgba(0,0,0,1)");
     f.globalCompositeOperation = "destination-out";
     f.fillStyle = mist;
     f.fillRect(0, 0, S, S);
     g.globalCompositeOperation = "multiply";
     g.filter = "sepia(0.12) saturate(0.88) brightness(1.1)";
-    g.drawImage(cut, mx - mr * 0.78, my - mr * 0.655);
+    g.globalAlpha = 0.86; // a little of the moon comes through
+    g.drawImage(cut, mx - S * 0.515, my - S * 0.45); // where the head is in the photograph, not the photograph's own middle
     g.restore();
     g.strokeStyle = "rgba(122,92,46,0.4)";
     g.lineWidth = 1.6;
@@ -1151,8 +1175,8 @@ function Boxes({ list, m }) {
     </instancedMesh>
   );
 }
-// The study is explored by clicking it: the desk opens the story, the curio shelf the toolkit, the sphere the
-// languages. On the about page only, the pointer turns to a hand over the thing; a click
+// The study is explored by clicking it: the desk opens the story, the curio shelf the tech stack, the sphere the
+// sphere. On the about page only, the pointer turns to a hand over the thing; a click
 // turns the camera to it. Clicking anywhere else does nothing (the page has Esc and "Roll it up").
 const onAbout = () => location.pathname.startsWith("/about");
 function useHotspot(focus) {
@@ -1170,12 +1194,11 @@ function useHotspot(focus) {
       document.body.style.cursor = "";
     },
     onClick: (e) => {
-      if (!onAbout()) return;
+      if (!onAbout() || getCentre().studio === focus) return; // up close already: the click may be for something in it
       e.stopPropagation();
       if (e.delta > 6) return; // the end of a drag, not a click
       hot.current = 0;
       document.body.style.cursor = "";
-      if (getCentre().studio === focus) return;
       SFX.play("tick");
       setCentre({ studio: focus });
     },
@@ -1474,13 +1497,8 @@ function Room() {
     }),
     []
   );
-  const glow = useMemo(() => new THREE.Color("#ffb547"), []);
-  // the floor takes the lobby's hover glow, as the plain floor under it would
-  useFrame(({ gl, scene, camera }, dt) => {
+  useFrame(({ gl, scene, camera }) => {
     drawMirror(gl, scene, camera, floor.current.material.userData.mirror, 0.024, getCentre().here === "studio" && getCentre().studio !== "story" ? 1 : 0);
-    const m = floor.current.material, on = getCentre().hoverRoom === "studio" ? 1 : 0;
-    m.userData.v = (m.userData.v ?? 0) + (on - (m.userData.v ?? 0)) * (1 - Math.exp(-dt / 0.18));
-    m.emissive.copy(glow).multiplyScalar(0.14 * m.userData.v);
   });
   const W = RX - WX, D = FZ - WZ, walls = WALLS;
   // the window: three ice-crackle leaves in a zitan frame, the garden painted behind
@@ -1726,7 +1744,8 @@ function PaintingTable() {
           </group>
           <group position={[0.25, 0, -0.27]}>
             <mesh geometry={GEO.bowlSmall} material={M.celadonIn} scale={[1.1, 0.7, 1.1]} />
-            <mesh material={M.water} position-y={0.026} rotation-x={-Math.PI / 2}><circleGeometry args={[0.058, 28]} /></mesh>
+            {/* live: the water knows its middle from its own coordinates, which welding would change */}
+            <mesh userData={LIVE} material={M.water} position-y={0.026} rotation-x={-Math.PI / 2} scale={0.058}><circleGeometry args={[1, 28]} /></mesh>
           </group>
         </group>
 
@@ -1755,61 +1774,148 @@ function PaintingTable() {
   );
 }
 
-// ---- the 博古架 curio shelf: the tech stack as hanging tablets, one lacquered bay per group ----
+// an enamel medallion in a gilt rim, two turned beads and a groove; `inside` draws what is on it
+function medallion(g, x, y, r, ground, inside) {
+  const k = r / 98;
+  g.save();
+  g.shadowColor = "rgba(50,28,6,0.5)";
+  g.shadowBlur = 12;
+  g.shadowOffsetY = 4;
+  const gilt = g.createLinearGradient(x - r, y - r, x + r, y + r);
+  for (const [at, c] of [[0, "#f6dd9a"], [0.35, "#b98a3a"], [0.6, "#f0d08a"], [1, "#7d5a20"]]) gilt.addColorStop(at, c);
+  g.fillStyle = gilt;
+  g.beginPath(); g.arc(x, y, r + 13 * k, 0, 7); g.fill();
+  g.restore();
+  g.strokeStyle = "rgba(70,42,10,0.75)";
+  g.lineWidth = 1.6 * k;
+  for (const q of [r + 7 * k, r + k]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.stroke(); }
+  g.save();
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+  g.fillStyle = ground;
+  g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  inside();
+  // the enamel's curve: lit from above, darker into the rim
+  const dome = g.createRadialGradient(x - 26 * k, y - 40 * k, 10 * k, x, y, r);
+  dome.addColorStop(0, "rgba(255,248,226,0.3)");
+  dome.addColorStop(0.55, "rgba(255,240,210,0.02)");
+  dome.addColorStop(1, "rgba(30,12,4,0.42)");
+  g.fillStyle = dome;
+  g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  g.restore();
+}
+
+// ---- the 博古架 curio shelf: the tech stack, a carved rosewood tablet for each on a red cord, one bay per group under a
+// black lacquer board, and a plaque over them all ----
+// a tablet's outline (腰牌), a cloud at its head and its feet notched; drawn into a canvas or a shape, in metres
+const TAB = { w: 0.43, h: 0.49 };
+function tabletPath(o, k = 1) {
+  const W = (TAB.w / 2) * k, H = (TAB.h / 2) * k, c = 0.032;
+  o.moveTo(-W, -H + c);
+  o.quadraticCurveTo(-W + c, -H + c, -W + c, -H);
+  o.lineTo(W - c, -H);
+  o.quadraticCurveTo(W - c, -H + c, W, -H + c);
+  for (const s of [1, -1]) {
+    // up one side, over a shoulder, and the curl of the cloud; then the same the other way down
+    const run = [["l", W, 0.135 * k], ["q", W, 0.185 * k, 0.165 * k, 0.185 * k], ["q", 0.12 * k, 0.18 * k, 0.12 * k, 0.2 * k], ["q", 0.112 * k, 0.226 * k, 0.06 * k, 0.221 * k], ["q", 0.03 * k, 0.224 * k, 0, H]];
+    if (s > 0) for (const [t, ...p] of run) t === "l" ? o.lineTo(...p) : o.quadraticCurveTo(...p);
+    else {
+      const ends = run.map((p) => p.slice(-2));
+      for (let i = run.length - 1; i > 0; i--) o.quadraticCurveTo(-run[i][1], run[i][2], -ends[i - 1][0], ends[i - 1][1]);
+      o.lineTo(-W, -H + c);
+    }
+  }
+}
 function tabletTexture(item) {
-  return paintWith([item.icon], 256, 300, (g, w, h, [img]) => {
-    g.fillStyle = "#d6b483";
-    g.fillRect(0, 0, w, h);
+  const k = 1250, W = Math.round(TAB.w * k), H = Math.round(TAB.h * k);
+  return paintWith([item.icon], W, H, (g, w, h, [img]) => {
     const s = item.name.length;
-    for (let i = 0; i < 36; i++) {
-      g.strokeStyle = `rgba(120,80,40,${0.05 + rand(i * 3 + s) * 0.08})`;
-      g.lineWidth = 1 + rand(i + s) * 2;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "#5c2416";
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) {
+      g.strokeStyle = rand(i + s) > 0.5 ? `rgba(20,6,3,${0.1 + rand(i * 3 + s) * 0.22})` : `rgba(150,72,40,${0.05 + rand(i * 3 + s) * 0.14})`;
+      g.lineWidth = 1 + rand(i + s) * 4;
       const x = rand(i * 7 + s) * w;
+      g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 14, h * 0.3, x - 14, h * 0.7, x + 6, h); g.stroke();
+    }
+    // two gold lines following the edge
+    for (const [q, t] of [[0.925, 5], [0.875, 1.6]]) {
+      g.setTransform(k, 0, 0, -k, w / 2, h / 2);
       g.beginPath();
-      g.moveTo(x, 0);
-      g.bezierCurveTo(x + 8, h * 0.3, x - 8, h * 0.7, x + 4, h);
+      tabletPath(g, q);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.strokeStyle = "#d9ab55";
+      g.lineWidth = t;
       g.stroke();
     }
-    g.strokeStyle = "rgba(70,40,20,0.55)";
-    g.lineWidth = 5;
-    g.strokeRect(12, 12, w - 24, h - 24);
-    g.strokeStyle = "rgba(255,240,210,0.5)";
-    g.lineWidth = 2;
-    g.strokeRect(18, 18, w - 36, h - 36);
-    g.fillStyle = "#2a1a10";
-    g.beginPath();
-    g.arc(w / 2, 32, 7, 0, 7);
-    g.fill();
-    g.fillStyle = "#f3ead8";
-    g.fillRect(36, 52, w - 72, 160);
-    if (img) drawFit(g, img, 50, 62, w - 100, 140);
-    g.fillStyle = "#3b2414";
+    const r = 0.118 * k, y = h / 2 - 0.032 * k;
+    medallion(g, w / 2, y, r, "#f3ead6", () => { 
+      if (!img) return;
+      const q = (1.76 * r) / Math.hypot(img.width, img.height); // corner to corner, so that wide, tall and square ones all sit as large
+      g.drawImage(img, w / 2 - (img.width * q) / 2, y - (img.height * q) / 2, img.width * q, img.height * q);
+    });
+    // the name in gold, on two lines if it is a long one
+    const words = item.name.split(" "), two = s > 11 && words.length > 1, half = Math.ceil(words.length / 2), lines = two ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [item.name];
     g.textAlign = "center";
     g.textBaseline = "middle";
-    fitText(g, item.name, w / 2, 252, w - 36, 34, 700, SERIF);
+    lines.forEach((t, i) => {
+      const at = h - 0.069 * k + (two ? (i - 0.5) * 0.046 * k : 0);
+      g.fillStyle = "rgba(16,4,2,0.8)";
+      fitText(g, t, w / 2 + 2, at + 3, w - 76, two ? 58 : 74, 700, SERIF);
+      g.fillStyle = "#ffe0a0";
+      fitText(g, t, w / 2, at, w - 76, two ? 58 : 74, 700, SERIF);
+    });
   });
 }
-function bayLabel(group, k) {
-  return paint(1024, 100, (g, w, h) => {
-    g.fillStyle = mix(group.color, "#1d120c", 0.45);
-    g.fillRect(0, 0, w, h);
-    const gl = g.createLinearGradient(0, 0, 0, h);
-    gl.addColorStop(0, "rgba(255,255,255,0.2)");
-    gl.addColorStop(0.45, "rgba(255,255,255,0.02)");
-    gl.addColorStop(1, "rgba(0,0,0,0.3)");
-    g.fillStyle = gl;
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(236,208,140,0.85)";
-    g.lineWidth = 3;
-    g.strokeRect(9, 9, w - 18, h - 18);
-    g.fillStyle = "#f4dfa8";
-    g.textBaseline = "middle";
-    g.textAlign = "left";
-    fitText(g, group.title.toUpperCase(), 36, h / 2 + 3, w * 0.72, 52, 700, SERIF);
-    g.textAlign = "right";
-    fitText(g, `${"壹貳參肆"[k]} · ${group.items.length}`, w - 36, h / 2 + 3, 220, 46, 600, KAI);
-  });
+const tabletShape = () => {
+  const o = new THREE.Shape();
+  tabletPath(o);
+  const g = new THREE.ExtrudeGeometry(o, { depth: 0.012, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2, curveSegments: 10 }), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / TAB.w + 0.5, p.getY(i) / TAB.h + 0.5);
+  return g;
+};
+// black lacquer with a line of gold round it
+function board(g, w, h, m) {
+  const c = g.createLinearGradient(0, 0, 0, h);
+  for (const [at, v] of [[0, "#2a201b"], [0.4, "#120d0b"], [1, "#080605"]]) c.addColorStop(at, v);
+  g.fillStyle = c;
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#d1a24c";
+  g.lineWidth = m * 0.4;
+  g.strokeRect(m, m, w - 2 * m, h - 2 * m);
+  g.fillStyle = "#f0cb7e";
+  g.textBaseline = "middle";
 }
+const BAY_ZH = { "AI Agents": "智能體", "Programming Languages": "程式語言", "Data Engineering & Platform": "數據工程", Web3: "區塊鏈" };
+const bayLabel = (group) => paint(2304, 104, (g, w, h) => {
+  board(g, w, h, 9);
+  const zh = BAY_ZH[group.title] ?? "";
+  g.textAlign = "left";
+  g.font = `700 80px ${KAI}`;
+  g.letterSpacing = "10px";
+  g.fillText(zh, 44, h / 2 + 4);
+  const x = 44 + g.measureText(zh).width + 30;
+  g.letterSpacing = "3px";
+  g.fillStyle = "#f7e6bf";
+  g.font = `700 68px ${SERIF}`;
+  g.fillText(group.title.toUpperCase(), x, h / 2 + 4);
+  g.letterSpacing = "0px";
+});
+// the plaque over the shelf (匾額): 技藝, skills and crafts, read from the right
+const stackPlaque = () => paint(1536, 400, (g, w, h) => {
+  board(g, w, h, 20);
+  g.lineWidth = 2;
+  g.strokeRect(34, 34, w - 68, h - 68);
+  brushChar(g, "技", w / 2 + 130, h / 2 - 42, 210, "#edc470", 71, 0.08);
+  brushChar(g, "藝", w / 2 - 130, h / 2 - 42, 210, "#edc470", 72, 0.05);
+  g.textAlign = "center";
+  g.fillStyle = "#f7e6bf";
+  g.letterSpacing = "16px";
+  g.font = `700 62px ${SERIF}`;
+  g.fillText("TECH STACK", w / 2 + 8, h - 80);
+  g.letterSpacing = "0px";
+});
+const baySilk = () => paint(1024, 320, (g, w, h) => brocade(g, 0, 0, w, h, "#2f4a43", "rgba(190,200,150,0.2)", 26));
 // the shelf in its own frame: x along the wall (to the visitor's right), y up from the shelf's middle, z out
 const SH = { w: P.w, h: P.h, d: 0.36, rowH: 0.775, top: 1.6 };
 const BAYS = aboutData.techStack.map((grp, k) => {
@@ -1817,7 +1923,8 @@ const BAYS = aboutData.techStack.map((grp, k) => {
   return { grp, y1: SH.top - k * SH.rowH, x0: left ? -SH.w / 2 : -SH.w / 2 + 1.0, x1: left ? SH.w / 2 - 1.0 : SH.w / 2 };
 });
 function CurioShelf() {
-  const tex = useMemo(() => BAYS.map((b, k) => ({ label: bayLabel(b.grp, k), tablets: b.grp.items.map(tabletTexture) })), []);
+  const tex = useMemo(() => BAYS.map((b) => ({ label: bayLabel(b.grp), tablets: b.grp.items.map(tabletTexture) })), []);
+  const all = useMemo(() => ({ tablet: tabletShape(), silk: new THREE.MeshStandardMaterial({ map: baySilk(), roughness: 0.6 }), plaque: stackPlaque(), hui: huiBand(1400, 60, "#c0924a") }), []);
   const { w, h, d } = SH;
   const bind = useHotspot("tools");
   return (
@@ -1828,34 +1935,40 @@ function CurioShelf() {
       {[-1, 1].map((s) => <Box key={s} s={[0.05, h, d]} m={M.zitan} position={[s * (w / 2 - 0.025), 0, d / 2]} />)}
       <Box s={[w + 0.06, 0.06, d + 0.04]} m={M.zitan} position={[0, h / 2 - 0.03, d / 2]} />
       <Box s={[w, 0.15, d]} m={M.zitan} position={[0, -h / 2 + 0.075, d / 2]} />
-      <Box s={[w - 0.2, 0.05, 0.02]} m={M.huaDark} position={[0, -h / 2 + 0.17, d + 0.005]} />
+      <mesh position={[0, -h / 2 + 0.075, d + 0.002]}><planeGeometry args={[w - 0.12, 0.13]} /><meshStandardMaterial map={all.hui} transparent roughness={0.4} metalness={0.3} /></mesh>
+      {/* the plaque, leaning out a little from the crest on two brass brackets */}
+      <group position={[0, h / 2 + 0.165, d - 0.03]} rotation-x={0.12}>
+        <Soft s={[1.42, 0.4, 0.035]} r={0.008} m={M.zitan} />
+        <mesh position-z={0.0185}><planeGeometry args={[1.36, 0.354]} /><meshStandardMaterial map={all.plaque} emissiveMap={all.plaque} emissive="#ffe2ac" emissiveIntensity={0.7} roughness={0.3} /></mesh>
+        {[-1, 1].map((e) => <Soft key={e} s={[0.05, 0.09, 0.06]} r={0.006} m={M.brass} position={[e * 0.5, -0.2, -0.005]} />)}
+      </group>
       {[1, 2, 3].map((k) => <Box key={k} s={[w, 0.035, d]} m={M.zitan} position={[0, SH.top - k * SH.rowH, d / 2]} />)}
       {BAYS.map((b, k) => {
         const bw = b.x1 - b.x0, cx = (b.x0 + b.x1) / 2, yTop = b.y1 - 0.02, split = k % 2 === 0 ? b.x1 : b.x0;
         const cur = k % 2 === 0 ? [b.x1, SH.w / 2] : [-SH.w / 2, b.x0];
         return (
           <group key={b.grp.title}>
-            {/* the bay: lacquered back in the group's colour, a label board, a rail the tablets hang from */}
+            {/* the bay: backed with silk, a lacquer board with its name, a rail the tablets hang from */}
             <Box s={[0.035, SH.rowH, d]} m={M.zitan} position={[split, b.y1 - SH.rowH / 2, d / 2]} />
-            <mesh position={[cx, b.y1 - SH.rowH / 2, 0.025]}>
-              <planeGeometry args={[bw - 0.04, SH.rowH - 0.04]} />
-              <meshStandardMaterial color={mix(b.grp.color, "#2a1a12", 0.82)} roughness={0.35} />
-            </mesh>
+            <mesh material={all.silk} position={[cx, b.y1 - SH.rowH / 2, 0.025]}><planeGeometry args={[bw - 0.04, SH.rowH - 0.04]} /></mesh>
             <mesh position={[cx, yTop - 0.065, d - 0.02]}>
               <boxGeometry args={[bw - 0.1, 0.1, 0.015]} />
-              <meshStandardMaterial map={tex[k].label} roughness={0.3} />
+              <meshStandardMaterial map={tex[k].label} emissiveMap={tex[k].label} emissive="#ffe2ac" emissiveIntensity={0.7} roughness={0.3} />
             </mesh>
-            <Rod a={[b.x0 + 0.04, yTop - 0.14, d - 0.08]} b={[b.x1 - 0.04, yTop - 0.14, d - 0.08]} r={0.008} m={M.bronze} />
+            <Rod a={[b.x0 + 0.04, yTop - 0.14, d - 0.08]} b={[b.x1 - 0.04, yTop - 0.14, d - 0.08]} r={0.008} m={M.brass} />
             {b.grp.items.map((it, j) => {
               const x = b.x0 + 0.05 + (bw - 0.1) * ((j + 0.5) / 5);
               return (
                 <group key={it.name} position={[x, yTop - 0.14, d - 0.08]}>
-                  <Rod a={[0, 0, 0]} b={[0, -0.07, 0.006]} r={0.004} m={col(b.grp.color, 0.8)} seg={5} />
-                  <mesh position={[0, -0.3, 0.008]} rotation-z={(rand(k * 9 + j) - 0.5) * 0.06}>
-                    <boxGeometry args={[0.4, 0.46, 0.012]} />
-                    <meshStandardMaterial map={tex[k].tablets[j]} emissiveMap={tex[k].tablets[j]} emissive="#ffe9cc" emissiveIntensity={0.3} roughness={0.6} />
-                  </mesh>
-                  <Cyl r={0.008} r2={0.003} h={0.05} m={col(b.grp.color, 0.8)} position={[0.16, -0.56, 0.01]} />
+                  {/* a red cord over the rail, the tablet, and a knot and tassel below */}
+                  {[-1, 1].map((e) => <Rod key={e} a={[e * 0.004, 0.008, 0.004]} b={[e * 0.03, -0.06, 0.012]} r={0.0032} m={M.tassel} seg={6} />)}
+                  <group rotation-z={(rand(k * 9 + j) - 0.5) * 0.035}>
+                    <mesh geometry={all.tablet} position={[0, -0.29, 0.004]}>
+                      <meshStandardMaterial map={tex[k].tablets[j]} emissiveMap={tex[k].tablets[j]} emissive="#ffe9cc" emissiveIntensity={0.62} roughness={0.42} />
+                    </mesh>
+                    <mesh material={M.tassel} position={[0, -0.545, 0.01]}><sphereGeometry args={[0.012, 12, 10]} /></mesh>
+                    <Cyl r={0.007} r2={0.014} h={0.06} seg={14} m={M.tassel} position={[0, -0.585, 0.01]} />
+                  </group>
                 </group>
               );
             })}
@@ -2606,14 +2719,14 @@ function Bamboo(p) {
 }
 
 // ---- the folding screen (屏風): four leaves of a gold-leaf painting, magpies on a plum tree under the moon (喜上眉梢), in
-// zitan with black lacquer and gold (描金) above and below, brass at the feet and hinges; and on each leaf, one of the
-// true notes from Copenhagen, mounted as a poem slip (詩箋) ----
-const SLIPS = [
-  { zh: "向善", title: ["BLOCKCHAIN", "FOR GOOD"], lines: ["Hackathon", "Copenhagen, Denmark", "pitched on the", "global stage"] },
-  { zh: "聯手", title: ["BYBIT × UNDP", "ALTFINLAB"], lines: ["a joint initiative:", "alternative finance", "× sustainability,", "for social impact"] },
-  { zh: "施予", title: ["GIVE", "PROTOCOL"], lines: ["the highlight:", "the project", "I pitched in", "Copenhagen"] },
-  { zh: "求學", title: ["HACKATHONS"], lines: ["some won, some not;", "validate assumptions", "learn what doesn't work", "collaborate better", "learn from other builders"] },
-];
+// zitan with black lacquer and gold (描金) above and below, brass at the feet and hinges; and on each leaf, a
+// language spoken here, mounted as a poem slip (詩箋): its flag, its name and a greeting ----
+const SPOKEN = [
+  { name: "English", zh: "英語", hello: "Hello", flag: "uk", mid: 0.5 },
+  { name: "Chinese", zh: "華語", hello: "你好", flag: "china", mid: 0.31 },
+  { name: "Malay", zh: "巫語", hello: "Apa khabar", flag: "malay", mid: 0.36 },
+  { name: "Cantonese", zh: "粵語", hello: "早晨", flag: "hongkong", mid: 0.5 },
+]; // `mid`: how far along its flag the medallion is centred
 const LEAF = [512, 1360]; // a leaf's painting, in its own units; drawn half as large again
 // the plum: limbs as runs of points with their thickness at each end, across all four leaves
 const LIMBS = [
@@ -2715,8 +2828,8 @@ function plum(g) {
 }
 function screenPanel(i) {
   const [W, H] = LEAF, Q = 1.5;
-  return paint(W * Q, H * Q, (g) => {
-    g.scale(Q, Q);
+  return paintWith([`/icons/languages/${SPOKEN[i].flag}.webp`], W * Q, H * Q, (g, _w, _h, [flag]) => {
+    g.setTransform(Q, 0, 0, Q, 0, 0);
     // squares of gold leaf, no two quite alike, the ground showing at their laps
     g.fillStyle = "#a9803c";
     g.fillRect(0, 0, W, H);
@@ -2750,7 +2863,7 @@ function screenPanel(i) {
     g.restore();
 
     // the slip: cream paper flecked with gold, in a double line of cinnabar
-    const s = SLIPS[i], sx = 74, sy = 84, sw = W - 148, sh = 590;
+    const s = SPOKEN[i], sx = 74, sy = 84, sw = W - 148, sh = 590;
     g.save();
     g.shadowColor = "rgba(50,28,6,0.45)";
     g.shadowBlur = 14;
@@ -2772,17 +2885,17 @@ function screenPanel(i) {
     g.lineWidth = 1;
     begonia(g, sx + 15, sy + 15, sw - 30, sh - 30, 22);
     g.stroke();
-    [...s.zh].forEach((c, k) => brushChar(g, c, W / 2 + (k ? 58 : -58) * -1, sy + 92, 104, "#17120f", i * 9 + k, 0.09));
+    medallion(g, W / 2, sy + 146, 98, "#8d2a22", () => {
+      if (flag) { const h = 200, w = (h * flag.width) / flag.height; g.drawImage(flag, W / 2 - w * s.mid, sy + 146 - h / 2, w, h); }
+    });
+    [...s.zh].forEach((c, k) => brushChar(g, c, W / 2 + (k ? -50 : 50), sy + 322, 92, "#17120f", i * 9 + k, 0.09)); // read from the right
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillStyle = "#1d1714";
-    s.title.forEach((t, k) => fitText(g, t, W / 2, sy + 196 + k * 50, sw - 56, 44, 700, SERIF));
-    const y0 = sy + 196 + s.title.length * 50;
+    fitText(g, s.name.toUpperCase(), W / 2, sy + 414, sw - 56, 50, 700, SERIF);
     g.fillStyle = "#9c2f25";
-    g.fillRect(W / 2 - 46, y0 - 12, 92, 2.5);
-    g.fillStyle = "#33281f";
-    s.lines.forEach((t, k) => fitText(g, t, W / 2, y0 + 30 + k * 44, sw - 52, 33, 500, SERIF));
-    seal(g, W / 2, sy + sh - 52, 48, 48, ["記", "聯", "施", "學"][i]);
+    g.fillRect(W / 2 - 46, sy + 449, 92, 2.5);
+    fitText(g, s.hello, W / 2, sy + 502, sw - 60, 56, 500, `${SERIF.replace(", serif", "")}, ${KAI}`);
   });
 }
 // black lacquer painted in gold (描金): ruyi clouds about a longevity roundel, in a fretted border
@@ -3714,7 +3827,7 @@ export default function Studio() {
       <Piece focus="hall" at={[HX, 2.1, -11.5]} box={[5.4, 4, 0.6]}><Hall /></Piece>
       <Piece focus="table" at={[T.x, 0.6, T.z]} box={[2.2, 1.2, 0.95]}><PaintingTable /></Piece>
       <CurioShelf />
-      <Piece focus="languages" at={[G.x, 1.0, G.z]} box={[1.7, 2, 1.7]}><Armillary x={G.x} z={G.z} /></Piece>
+      <Piece focus="sphere" at={[G.x, 1.0, G.z]} box={[1.7, 2, 1.7]}><Armillary x={G.x} z={G.z} /></Piece>
       <Piece focus="screen" at={[C.x, 1.02, C.z - 0.05]} box={[2.25, 2, 0.4]}><FoldingScreen /></Piece>
       <Piece focus="tea" at={[TEA.x, 0.42, TEA.z]} box={[2.35, 0.84, 1.15]}><group userData={LIVE}><TeaSet /></group></Piece>
       <Radio room="studio" ry={0.12} />

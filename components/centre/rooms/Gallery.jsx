@@ -21,7 +21,7 @@ export default function Gallery({ inside, concrete }) {
     const scan = { repeat: [1, 1] }, data = { ...scan, colour: false }, hall = { exposure: 1.95, channel: 1 };
     const stoneMap = picture("/textures/travertine-color.webp", scan), fixtures = picture("/light/fixtures.webp");
     const mats = {
-      floor: lit({ ...hall, map: picture("/textures/oak-color.webp", scan), color: "#b8a693", normalMap: picture("/textures/oak-normal.webp", data), roughnessMap: picture("/textures/oak-rough.webp", data), roughness: 1.3, lightMap: picture("/light/floor.webp"), emissive: "#000" }),
+      floor: lit({ ...hall, map: picture("/textures/oak-color.webp", scan), color: "#b8a693", normalMap: picture("/textures/oak-normal.webp", data), roughnessMap: picture("/textures/oak-rough.webp", data), roughness: 1.3, lightMap: picture("/light/floor.webp") }),
       walls: lit({ ...hall, map: stoneMap, roughness: 0.72, lightMap: picture("/light/walls.webp") }),
       partitions: lit({ ...hall, map: picture("/textures/plaster.webp", scan), color: "#4d4741", roughness: 0.78, lightMap: fixtures }),
       plinths: lit({ ...hall, exposure: 1.45, color: "#e9e3d8", roughness: 0.7, lightMap: fixtures }),
@@ -30,15 +30,10 @@ export default function Gallery({ inside, concrete }) {
     mirrored(mats.floor, { layer: 1, blur: 0.013, soft: 3, face: 0.05, graze: 0.62 });
     return Object.entries(gallery()).map(([name, s]) => ({ name, tall: s.tall, geometry: s.geometry, material: mats[name] ?? mats.walls }));
   }, [concrete]);
-  const glow = useMemo(() => new THREE.Color("#ffb547"), []);
-  useFrame(({ gl, scene, camera }, dt) => {
+  useFrame(({ gl, scene, camera }) => {
     const here = !OFF.has("mirror") && inside && camera.position.z < -11 && camera.position.x > -1 && camera.position.y < 8.5;
     drawMirror(gl, scene, camera, floor.current.material.userData.mirror, floor.current.geometry.attributes.position.getY(0), here ? 1 : 0);
     for (const o of root.current.children) if (o.userData.tall) o.visible = inside && camera.position.y < 8.5;
-    // the lobby's hover lights the room up from its floor
-    const d = floor.current.userData, on = getCentre().hoverRoom === "museum" ? 1 : 0;
-    d.v = (d.v ?? 0) + (on - (d.v ?? 0)) * (1 - Math.exp(-dt / 0.18));
-    floor.current.material.emissive.copy(glow).multiplyScalar(0.12 * d.v);
   });
   return (
     <group ref={root} userData={LIVE}>

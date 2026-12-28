@@ -8,13 +8,13 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { silkTexture } from "./Studio";
 import WeiqiBoard from "./Weiqi";
-import { STUDIO } from "@/lib/centre/world";
+import { ROOMS, STUDIO } from "@/lib/centre/world";
 import { carpet } from "@/lib/centre/carpet";
 import { BAKE } from "@/lib/centre/bake";
 import { CASTS, finish } from "@/lib/centre/lit";
 import { block, timber, turnedGrain } from "@/lib/centre/timber";
 
-const WEIQI = STUDIO.weiqi;
+const WEIQI = STUDIO.weiqi, FZ = ROOMS.studio.z1; // the street wall
 const S = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const M = {
   leather: S("#6b3420", 0.42),
@@ -130,7 +130,7 @@ function Lounge() {
     }
   }), []);
   return (
-    <group position={[17.6, 0, -1.4]}>
+    <group position={[17.6, 0, -2.15]}>
       <Carpet map={map} w={4.6} d={3.3} back="#22332c" />
       <Sofa position={[0, 0, -1.25]} />
       <Sofa position={[0, 0, 1.25]} rotation-y={Math.PI} />
@@ -294,13 +294,13 @@ function StudyFar() {
   }), []);
   return (
     <group>
-      <Carpet map={map} w={4.8} d={3.3} back="#3f1512" position={[-10.4, 0, 0.5]} />
+      <Carpet map={map} w={4.8} d={2.75} back="#3f1512" position={[WEIQI.x, 0, WEIQI.z]} />
       <Weiqi position={[WEIQI.x, 0, WEIQI.z]} rotation-y={WEIQI.ry} />
-      <Daybed position={[-16.6, 0, 3.05]} rotation-y={Math.PI} />
-      <Bookcase seed={1} position={[-5.6, 0, 3.45]} rotation-y={Math.PI} />
-      <Bookcase seed={4} position={[-3.8, 0, 3.45]} rotation-y={Math.PI} />
+      <Daybed position={[-16.6, 0, FZ - 0.95]} rotation-y={Math.PI} />
+      <Bookcase seed={1} position={[-5.6, 0, FZ - 0.55]} rotation-y={Math.PI} />
+      <Bookcase seed={4} position={[-3.8, 0, FZ - 0.55]} rotation-y={Math.PI} />
       {/* a standing lantern by the daybed and one by the books */}
-      {[[-14.9, 3.2, 15], [-7.2, 3.2, 0]].map(([x, z, light]) => (
+      {[[-14.9, FZ - 0.8, 15], [-7.2, FZ - 0.8, 0]].map(([x, z, light]) => (
         <group key={x} position={[x, 0, z]}>
           {[0, Math.PI / 2].map((r) => <Box key={r} s={[0.46, 0.05, 0.06]} m={M.zitan} position-y={0.03} rotation-y={r} />)}
           <Cyl r={0.02} h={1.4} m={M.zitan} position-y={0.73} seg={10} />

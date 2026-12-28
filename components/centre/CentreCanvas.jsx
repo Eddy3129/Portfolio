@@ -28,6 +28,7 @@ import { castOnce, letGo } from "@/lib/centre/lit";
 import Guide from "./rooms/Guide";
 import Lift from "./rooms/Lift";
 import Scrim from "./Scrim";
+import Dimmer from "./Dimmer";
 import Stroller from "./rooms/Stroller";
 import { inSight, isDrawn, show, showAll } from "@/lib/centre/sight";
 import { AIR, openRoom, roomLit } from "@/lib/centre/worn";
@@ -845,6 +846,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
                 Not in the cinema, where the lit screen is all there is to see */}
             <N8AO ref={settleAO} enabled={room !== "cinema" && !fast} halfRes quality="medium" aoRadius={close ? 0.07 : 0.55} distanceFalloff={0.6} intensity={2.6} />
             <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />
+            <Dimmer />
             <Noise opacity={0.035} premultiply />
             <Vignette offset={0.25} darkness={0.6} />
             <Scrim on={room !== "cinema"} />

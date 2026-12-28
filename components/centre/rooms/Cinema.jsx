@@ -225,7 +225,10 @@ function ScreenSurface({ active }) {
 }
 
 // The projection booth on the back wall: a box with a wide glass window, lit warm inside.
+// From the lobby's height it would hang over the seats as a black block, so it is there only for an eye under the roof.
 function Booth() {
+  const g = useRef();
+  useFrame(({ camera }) => { g.current.visible = camera.position.y < WALL_H; });
   const B = BOOTH, W = B.win, cx = (B.x0 + B.x1) / 2, w = B.x1 - B.x0, d = B.z1 - B.z0;
   const WALL = { color: "#1e1b19", roughness: 0.85 };
   const front = [
@@ -236,7 +239,10 @@ function Booth() {
     [(W.x1 + B.x1) / 2, (W.y0 + W.y1) / 2, B.x1 - W.x1, W.y1 - W.y0],
   ];
   return (
-    <group>
+    <>
+    {/* the projectionist's lamp stays when the rest is hidden: the number of lamps must not change */}
+    <pointLight position={[cx + 2.6, B.y1 - 0.6, B.z1 - 0.8]} intensity={5} distance={6} color="#ffcf91" />
+    <group ref={g}>
       {front.map(([x, y, sw, sh], i) => (
         <mesh key={i} position={[x, y, B.z0 + 0.08]}>
           <boxGeometry args={[sw, sh, 0.16]} />
@@ -261,8 +267,7 @@ function Booth() {
         <mesh key={x} position={[x, (B.y0 + B.y1) / 2, (B.z0 + B.z1) / 2]}><boxGeometry args={[0.16, B.y1 - B.y0, d]} /><meshStandardMaterial {...WALL} /></mesh>
       ))}
       <mesh position={[cx, B.y1 - 0.08, (B.z0 + B.z1) / 2]}><boxGeometry args={[w, 0.16, d]} /><meshStandardMaterial {...WALL} /></mesh>
-      {/* the projectionist's lamp and a rack of film cans */}
-      <pointLight position={[cx + 2.6, B.y1 - 0.6, B.z1 - 0.8]} intensity={5} distance={6} color="#ffcf91" />
+      {/* a rack of film cans */}
       {[0, 1, 2, 3].map((i) => (
         <mesh key={i} position={[B.x1 - 0.8, B.floor + 0.25 + i * 0.12, B.z1 - 0.7]} rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[0.24, 0.24, 0.09, 32]} />
@@ -270,6 +275,7 @@ function Booth() {
         </mesh>
       ))}
     </group>
+    </>
   );
 }
 

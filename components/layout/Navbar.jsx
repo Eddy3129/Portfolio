@@ -80,7 +80,7 @@ export default function Navbar() {
       {open && (
         <div className="nav-drop">
           <Plan pathname={pathname} className="plan-phone" onGo={() => setOpen(false)} />
-          <Version pathname={pathname} />
+          <div className="nav-foot"><span>Version</span><Version pathname={pathname} /></div>
         </div>
       )}
     </nav>

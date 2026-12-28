@@ -1,4 +1,3 @@
-import { shortName } from "@/lib/centre/briefs";
 "use client";
 
 // What a real gallery has besides its works: glazed skylights with the Kimbell's curved aluminium reflectors under them,
@@ -161,35 +160,28 @@ function Grilles() {
 }
 
 // ---- on the walls ----
-// the works along their years, in the order they were made: set on the stone of the east wall, above the picture walls
-function Years({ projects }) {
-  const tex = useMemo(() => paint(4096, 512, (g, w, h) => {
-    const css = getComputedStyle(document.documentElement), serif = css.getPropertyValue("--font-display").trim() || "Georgia, serif", sans = css.getPropertyValue("--font-sans").trim() || "sans-serif";
-    const dated = projects.filter((p) => p.date).map((p) => ({ name: shortName(p.title), d: new Date(p.date) }));
-    if (!dated.length) return;
-    const y0 = dated[0].d.getFullYear(), y1 = dated[dated.length - 1].d.getFullYear() + 1, X = (d) => 120 + ((d - new Date(y0, 0, 1)) / (new Date(y1, 0, 1) - new Date(y0, 0, 1))) * (w - 240);
-    g.fillStyle = g.strokeStyle = "#33271b";
-    g.lineWidth = 4;
-    g.beginPath();
-    g.moveTo(120, 300);
-    g.lineTo(w - 120, 300);
-    g.stroke();
-    for (let y = y0; y < y1; y++) for (let m = 0; m < 12; m++) g.fillRect(X(new Date(y, m, 1)) - 1.5, 300, 3, m ? 14 : 34);
-    g.font = `400 190px ${serif}`;
-    for (let y = y0; y < y1; y++) g.fillText(y, X(new Date(y, 0, 1)) - 6, 492);
-    let last = [-1e4, -1e4, -1e4];
-    g.font = `500 56px ${sans}`;
-    for (const { name, d } of dated) {
-      const x = X(d), row = last.findIndex((e) => x > e + 40), k = row < 0 ? 2 : row, y = 250 - k * 84;
-      last[k] = x + g.measureText(name).width;
-      g.fillRect(x - 2, y - 46, 4, 300 - y + 46);
-      g.beginPath();
-      g.arc(x, 300, 13, 0, 7);
-      g.fill();
-      g.fillText(name, x + 18, y);
-    }
-  }), [projects]);
-  return <mesh position={[R.x1 - 0.375, 6.35, -23.3]} rotation-y={-Math.PI / 2}><planeGeometry args={[17, 2.125]} /><meshBasicMaterial map={tex} transparent /></mesh>;
+// a line cut into the stone of the east wall, above the picture walls. The saying as it stands is later than Seneca, who
+// has it the other way about (Hercules Furens, 437: "there is no soft way from the earth to the stars"): hence "after"
+function Motto() {
+  const tex = useMemo(() => paint(4096, 720, (g, w) => {
+    const serif = getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "Georgia, serif";
+    g.textAlign = "center";
+    // cut in: the lower lip of each stroke takes the light, the inside is dark
+    const cut = (text, y, font, gap, ink) => {
+      g.font = font;
+      g.letterSpacing = `${gap}px`;
+      for (const [d, c] of [[4, "rgba(255,240,212,0.55)"], [0, ink]]) { g.fillStyle = c; g.fillText(text, w / 2 + gap / 2, y + d); }
+    };
+    cut("PER ASPERA AD ASTRA", 330, `400 340px ${serif}`, 34, "#33261a");
+    g.fillStyle = "#6b4a22";
+    for (const s of [-1, 1]) g.fillRect(w / 2 + (s < 0 ? -1010 : 90), 432, 920, 4);
+    g.beginPath(); // a star between two rules
+    for (let i = 0; i < 16; i++) { const r = i % 2 ? 9 : i % 4 ? 22 : 46, t = (i / 16) * Math.PI * 2 - Math.PI / 2; g.lineTo(w / 2 + Math.cos(t) * r, 434 + Math.sin(t) * r); }
+    g.fill();
+    cut("Through hardships to the stars", 570, `italic 400 118px ${serif}`, 4, "#3d2d1e");
+    cut("AFTER SENECA", 676, `400 58px ${serif}`, 16, "#5a4530");
+  }), []);
+  return <mesh position={[R.x1 - 0.375, 6.95, -22.4]} rotation-y={-Math.PI / 2}><planeGeometry args={[14.4, 2.53]} /><meshBasicMaterial map={tex} transparent /></mesh>;
 }
 function Signs() {
   const { exit, dial } = useMemo(() => ({
@@ -210,7 +202,7 @@ function Signs() {
       g.fillStyle = "#23262a";
       g.fillRect(28, 40, 200, 128);
       g.fillStyle = "#bfe3cf";
-      g.font = "600 58px ui-monospace, monospace";
+      g.font = "600 58px ui-monospace, Menlo, 'JetBrains Mono', monospace";
       g.fillText("20.5", 44, 96);
       g.fillText("50%", 44, 152);
       g.fillStyle = "#6d675d";
@@ -308,7 +300,7 @@ export default function Fittings({ inside, active, projects }) {
         <Skylights />
         <Track />
         <Mobile />
-        <Years projects={projects} />
+        <Motto />
       </group>
       <Barriers />
       <Grilles />

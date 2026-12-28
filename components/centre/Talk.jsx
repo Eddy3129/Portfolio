@@ -81,18 +81,18 @@ function Line({ talk }) {
     }, 900);
     return () => clearTimeout(id);
   }, [done, chosen]);
-  const choose = ({ a, to, act: what }) => {
-    setCentre({ talk: a ? { who: talk.who, line: a, to, act: what, from: getCentre().talk.from, live: true } : null });
-    if (!a || what[0] === "tour") act(what); // the guide sets off while the way is still being pointed out
+  const choose = ({ a, to, act: what, ask: then }) => {
+    setCentre({ talk: a ? { who: talk.who, line: a, to, act: what, ask: then, from: getCentre().talk.from, live: true } : null });
+    if (!a || what?.[0] === "tour") act(what); // the guide sets off while the way is still being pointed out
   };
   return (
     <section className="talk" aria-label={name}>
-      <p className="talk-who">{name}</p>
+      {talk.who !== "reception" && <p className="talk-who">{name}</p>}
       <p className="talk-line" aria-hidden="true">{line.slice(0, n)}<span>{line.slice(n)}</span></p>
       <p className="sr-only" role="status">{line}</p>
       <nav data-ready={done || undefined}>
-        {!chosen && ask.map((it, i) => <Action key={it.q} hot={String(i + 1)} onAct={() => choose(it)}>{it.q}</Action>)}
-        <Action hot="Escape" cap="Esc" onAct={() => setCentre({ talk: null, ...(chosen && { tour: null }) })}>{chosen ? "Never mind" : "Goodbye"}</Action>
+        {!chosen && ask.map((it, i) => <Action key={it.q} className="plate" hot={String(i + 1)} onPointerEnter={() => SFX.play("hover")} onAct={() => choose(it)}>{it.q}{it.page && <small>{it.page}</small>}</Action>)}
+        <Action hot="Escape" cap="Esc" className="talk-bye" onAct={() => setCentre({ talk: null, ...(chosen && { tour: null }) })}>{chosen ? "Never mind" : "Goodbye"}</Action>
       </nav>
     </section>
   );

@@ -72,7 +72,7 @@ function label() {
     g.lineWidth = 2;
     g.beginPath(); g.arc(256, 256, 77, 0, 7); g.stroke();
     g.textAlign = "center";
-    g.font = "600 27px 'Songti SC', 'Noto Serif SC', serif";
+    g.font = "600 27px 'Songti SC', 'House Song', serif";
     g.fillText("灯下的上海", 256, 226);
     g.font = `400 17px ${serif()}`;
     g.fillText("The Eddy Lim Centre", 256, 306);
@@ -144,7 +144,7 @@ function dial() {
     g.textAlign = "center";
     g.font = `400 34px ${serif()}`;
     [550, 650, 800, 1000, 1200, 1400, 1600].forEach((n, i) => g.fillText(n, 60 + i * 150, 62));
-    g.font = "600 34px 'Songti SC', 'Noto Serif SC', serif";
+    g.font = "600 34px 'Songti SC', 'House Song', serif";
     ["上海", "香港", "广州", "台北", "吉隆坡", "新加坡"].forEach((n, i) => g.fillText(n, 120 + i * 157, 162));
     g.fillStyle = "#a3160f";
     g.fillRect(386, 14, 5, h - 28);

@@ -6,8 +6,8 @@ import numpy as np
 
 src, out, *rest = sys.argv[sys.argv.index("--") + 1:]
 data = json.load(open(src))
-FLOORS = {"study": (-21.82, -0.18, -11.82, 3.82), "desk": (0.18, 21.82, -11.82, 3.82)}  # x0, x1, z0, z1, as in Studio.jsx and Desk.jsx
-W, H = 1536, 1112
+FLOORS = {"study": (-21.82, -0.18, -11.82, 0.32), "desk": (0.18, 21.82, -11.82, 0.32)}  # x0, x1, z0, z1, as in Studio.jsx and Desk.jsx
+W, H = 1536, 862
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene

@@ -37,12 +37,12 @@ Moving forward, I aspire to be both a strategic thinker and a rigorous executor,
         },
         {
           name: "DeepSeek Harness",
-          icon: "/icons/tools/deepseek.webp",
+          icon: "/icons/tools/deepseek.svg",
           link: "https://github.com/deepseek-ai/deepseek-harness",
         },
         {
           name: "Hermes Agent",
-          icon: "/icons/tools/hermes.webp",
+          icon: "/icons/tools/hermes.svg",
           link: "https://github.com/NousResearch/hermes-agent",
         },
       ],
@@ -54,12 +54,12 @@ Moving forward, I aspire to be both a strategic thinker and a rigorous executor,
         { name: "Go", icon: "/icons/tools/go.svg", link: "https://go.dev" },
         {
           name: "TypeScript",
-          icon: "/icons/prog_lang/ts.webp",
+          icon: "/icons/prog_lang/ts.svg",
           link: "https://www.typescriptlang.org",
         },
         {
           name: "Python",
-          icon: "/icons/prog_lang/py.webp",
+          icon: "/icons/prog_lang/py.svg",
           link: "https://www.python.org",
         },
         {
@@ -80,7 +80,7 @@ Moving forward, I aspire to be both a strategic thinker and a rigorous executor,
       items: [
         {
           name: "AWS Cloud Services",
-          icon: "/icons/devops/aws.webp",
+          icon: "/icons/devops/aws.svg",
           link: "https://aws.amazon.com",
         },
         {
@@ -90,12 +90,12 @@ Moving forward, I aspire to be both a strategic thinker and a rigorous executor,
         },
         {
           name: "PostgreSQL",
-          icon: "/icons/devops/postgres.webp",
+          icon: "/icons/devops/postgres.svg",
           link: "https://www.postgresql.org",
         },
         {
           name: "Docker",
-          icon: "/icons/devops/docker.webp",
+          icon: "/icons/devops/docker.svg",
           link: "https://www.docker.com",
         },
         {
@@ -116,7 +116,7 @@ Moving forward, I aspire to be both a strategic thinker and a rigorous executor,
         },
         {
           name: "Solidity",
-          icon: "/icons/backend/solidity.webp",
+          icon: "/icons/backend/solidity.svg",
           link: "https://soliditylang.org",
         },
         {
@@ -126,12 +126,12 @@ Moving forward, I aspire to be both a strategic thinker and a rigorous executor,
         },
         {
           name: "Ethers.js",
-          icon: "/icons/frontend/ethers.webp",
+          icon: "/icons/frontend/ethers.svg",
           link: "https://docs.ethers.org",
         },
         {
           name: "MetaMask",
-          icon: "/icons/tools/metamask.webp",
+          icon: "/icons/tools/metamask.svg",
           link: "https://metamask.io",
         },
       ],

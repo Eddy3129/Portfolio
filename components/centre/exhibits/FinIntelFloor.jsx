@@ -76,7 +76,7 @@ function canvasTex(w, h, paint) {
   t.anisotropy = 8;
   return t;
 }
-const MONO = (px, wt = 700) => `${wt} ${px}px ui-monospace, Menlo, monospace`;
+const MONO = (px, wt = 700) => `${wt} ${px}px ui-monospace, Menlo, 'JetBrains Mono', monospace`;
 
 // the city behind the glass at dusk: Petronas Twin Towers with their skybridge, KL Tower, Merdeka 118
 function skyline(g, w, h) {

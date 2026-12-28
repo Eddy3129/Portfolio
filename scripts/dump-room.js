@@ -3,7 +3,7 @@
 (() => {
   const scene = window.__scene, pos = [], lamps = [];
   const V = scene.position.constructor, v = new V(), M = scene.matrixWorld.constructor, m = new M(), im = new M();
-  const box = { x0: -22.3, x1: 22.3, z0: -12.3, z1: 4.4 };
+  const box = { x0: -22.3, x1: 22.3, z0: -12.3, z1: 0.9 };
   const shown = (o) => { for (; o; o = o.parent) if (!o.visible && o.name !== "enclosure") return false; return true; };
   const push = (g, mat) => {
     const p = g.attributes.position, n = g.index ? g.index.count : p.count, a = [];

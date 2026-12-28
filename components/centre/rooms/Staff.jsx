@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { LIVE } from "@/lib/centre/bake";
 import { crowd } from "@/lib/centre/crowd";
 import { getCentre, setCentre } from "@/lib/centre/store";
-import { DESK } from "@/lib/centre/world";
+import { DESK, ROOMS } from "@/lib/centre/world";
 import { SFX } from "@/lib/sfx";
 import { Android, pose, rest, STAND } from "./Android";
 
@@ -222,7 +222,7 @@ export default function Staff({ reduced = false }) {
   // before the others: where you are, and whether you have walked off from whoever you were talking to
   useFrame(() => {
     const { x, y, z } = camera.position, { here, talk } = getCentre();
-    Object.assign(you, { x, y, z, in: here === "desk" && y < 2.4 && x > 0.2 && z > -11.9 && z < 4 });
+    Object.assign(you, { x, y, z, in: here === "desk" && y < 2.4 && x > 0.2 && z > -11.9 && z < ROOMS.desk.z1 });
     if (!talk) return;
     const p = crowd[talk.who], far = hypot(p.x - x, p.z - z);
     if (["guide", "visitor"].includes(talk.who) ? !getCentre().onFoot || far > max(4.5, talk.from + 1) : !you.in || getCentre().desk !== "lobby" || (talk.from && far > max(3.6, talk.from + 0.9))) setCentre({ talk: null });

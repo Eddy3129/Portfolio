@@ -82,7 +82,7 @@ function canvasTex(w, h, paint) {
   return t;
 }
 const rnd = (k) => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); }; // fixed noise
-const FONT = (px, wt = 700) => `${wt} ${px}px ui-monospace, Menlo, monospace`;
+const FONT = (px, wt = 700) => `${wt} ${px}px ui-monospace, Menlo, 'JetBrains Mono', monospace`;
 
 const floorTex = () => canvasTex(512, 512, (g, w, h) => {
   for (let r = 0; r < 16; r++) {

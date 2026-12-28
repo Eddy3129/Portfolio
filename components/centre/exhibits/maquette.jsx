@@ -50,7 +50,7 @@ export function Part({ children, material = MAT.clay, ref, ...props }) {
 }
 
 // Small engraved signs (jar labels, plaques), drawn once into a canvas.
-export function signTexture(lines, { w = 512, h = 160, bg = "#1d1915", fg = "#e9c98f", font = "600 46px ui-monospace, Menlo, monospace" } = {}) {
+export function signTexture(lines, { w = 512, h = 160, bg = "#1d1915", fg = "#e9c98f", font = "600 46px ui-monospace, Menlo, 'JetBrains Mono', monospace" } = {}) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;

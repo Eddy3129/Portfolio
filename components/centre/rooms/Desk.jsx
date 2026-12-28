@@ -80,7 +80,7 @@ function plaster() {
     }
   }, [6, 2]);
 }
-const TABLE = { x: 3.2, z: 1.5 }; // the round one
+const TABLE = { x: 3.2, z: -1.7 }; // the round one
 // a hall carpet: a dark green field in a small diaper, a border between gold lines. `long`: its length over its width.
 // `half`: only one end is painted, and the other is its reflection: half the memory, for a long one
 function rug(long = 1, half = false) {
@@ -108,7 +108,7 @@ function rug(long = 1, half = false) {
   if (half) { t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.y = 2; t.offset.y = -1; }
   return t;
 }
-const RUNNER = 3080 / 1024; // the hall carpet's: its middle falls on a row of the diaper, so the two halves meet unseen
+const RUNNER = 2112 / 1024; // the hall carpet's: its middle falls on a row of the diaper, so the two halves meet unseen
 // dark green marble, veined white
 function verde() {
   return paint(2048, 512, (g, w, h) => {
@@ -187,7 +187,7 @@ function rackLabels(row) {
     g.fillStyle = "#b8904f";
     g.fillRect(0, 0, w, h);
     g.fillStyle = "#2b2622";
-    g.font = "700 22px ui-monospace, Menlo, monospace";
+    g.font = "700 22px ui-monospace, Menlo, 'JetBrains Mono', monospace";
     g.textAlign = "center";
     for (let c = 0; c < RACK.cols; c++) g.fillText(`${String.fromCharCode(65 + row)}${c + 1}`, ((c + 0.5) / RACK.cols) * w, h * 0.7);
   });
@@ -200,19 +200,19 @@ function badge() {
     g.fillRect(0, 0, w, 120);
     g.fillStyle = "#f3e7cf";
     g.textAlign = "center";
-    g.font = "700 26px ui-monospace, Menlo, monospace";
+    g.font = "700 26px ui-monospace, Menlo, 'JetBrains Mono', monospace";
     g.letterSpacing = "8px";
     g.fillText("VISITOR", w / 2, 76);
     g.letterSpacing = "0px";
     g.fillStyle = "#2b2622";
     g.font = `400 40px ${display()}`;
     g.fillText("Write to Eddy", w / 2, 200);
-    g.font = "500 17px ui-monospace, Menlo, monospace";
+    g.font = "500 17px ui-monospace, Menlo, 'JetBrains Mono', monospace";
     ["eddylim095@protonmail.com", "github.com/Eddy3129", "linkedin.com/in/eddy-limfy"].forEach((t, i) => g.fillText(t, w / 2, 290 + i * 46));
     g.fillStyle = "#b8904f";
     g.fillRect(40, 440, w - 80, 3);
     g.fillStyle = "#8a7f74";
-    g.font = "500 15px ui-monospace, Menlo, monospace";
+    g.font = "500 15px ui-monospace, Menlo, 'JetBrains Mono', monospace";
     g.fillText("THE EDDY LIM CENTRE", w / 2, 480);
   });
 }
@@ -223,7 +223,7 @@ function plate(text) {
     g.fillStyle = "#2b2622";
     g.textAlign = "center";
     g.letterSpacing = "10px";
-    g.font = "700 40px ui-monospace, Menlo, monospace";
+    g.font = "700 40px ui-monospace, Menlo, 'JetBrains Mono', monospace";
     g.fillText(text, w / 2, 62);
   });
 }
@@ -240,14 +240,7 @@ const Cyl = ({ r, r2, h, m, seg = 20, ...p }) => (
 );
 
 function Room() {
-  const floor = useRef();
   const tex = useMemo(() => ({ floor: lit({ map: picture("/textures/terrazzo-color.webp", { repeat: [(RX - WX) / 1.8, (FZ - WZ) / 1.8] }), color: "#d3cfc9", roughness: 0.6, exposure: 0.62, glints: true, lightMap: picture("/light/desk.webp") }), plaster: plaster(), rug: rug(1.18), hall: rug(RUNNER, true), round: rug(1) }), []);
-  const glow = useMemo(() => new THREE.Color("#ffb547"), []);
-  useFrame((_, dt) => {
-    const m = floor.current.material, on = getCentre().hoverRoom === "desk" ? 1 : 0;
-    m.userData.v = (m.userData.v ?? 0) + (on - (m.userData.v ?? 0)) * (1 - Math.exp(-dt / 0.18));
-    m.emissive.copy(glow).multiplyScalar(0.14 * m.userData.v);
-  });
   const W = RX - WX, D = FZ - WZ, top = 4.6;
   // wall faces: [centre x, centre z, length, rotation-y]
   const walls = [
@@ -258,7 +251,7 @@ function Room() {
   ];
   return (
     <group>
-      <mesh ref={floor} position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2} material={tex.floor} userData={LIVE}>
+      <mesh position={[(WX + RX) / 2, 0.024, (WZ + FZ) / 2]} rotation-x={-Math.PI / 2} material={tex.floor} userData={LIVE}>
         <planeGeometry args={[W, D]} />
       </mesh>
       {walls.map(([x, z, len, ry], i) => (
@@ -269,8 +262,8 @@ function Room() {
           </mesh>
           {/* the green wainscot: a panelled dado with a brass chair rail */}
           <Box s={[len, 1.1, 0.03]} m={M.wainscot} position={[0, 0.55, 0.015]} />
-          {Array.from({ length: Math.floor(len / 1.1) + 1 }, (_, k) => (
-            <Box key={k} s={[0.06, 0.82, 0.02]} m={M.wainscotDark} position={[-len / 2 + 0.05 + k * ((len - 0.1) / Math.floor(len / 1.1)), 0.56, 0.035]} />
+          {Array.from({ length: Math.max(1, Math.floor(len / 1.1)) + 1 }, (_, k) => (
+            <Box key={k} s={[0.06, 0.82, 0.02]} m={M.wainscotDark} position={[-len / 2 + 0.05 + k * ((len - 0.1) / Math.max(1, Math.floor(len / 1.1))), 0.56, 0.035]} />
           ))}
           <Box s={[len, 0.05, 0.06]} m={M.brass} position={[0, 1.12, 0.03]} />
           <Box s={[len, 0.14, 0.045]} m={M.walnutDark} position={[0, 0.07, 0.03]} />
@@ -296,7 +289,7 @@ function Room() {
       <pointLight position={[C.x, 2.9, C.z + 0.75]} {...CASTS} intensity={14} distance={10} color="#ffdcaa" />
       <pointLight position={[14.6, 3.5, -4.6]} {...CASTS} intensity={12} distance={12} color="#ffe6c2" />
       {/* a coat stand by the street door */}
-      <group position={[5.2, 0, 2.9]}>
+      <group position={[5.2, 0, FZ - 0.9]}>
         <Cyl r={0.2} r2={0.05} h={0.06} m={M.walnutDark} position-y={0.03} />
         <Cyl r={0.022} h={1.8} m={M.walnut} position-y={0.92} />
         <mesh material={M.walnut} position-y={1.85}><sphereGeometry args={[0.04, 12, 8]} /></mesh>
@@ -341,7 +334,7 @@ function ShadeLamp({ glow, ...p }) {
 function Reception() {
   const tex = useMemo(() => ({
     verde: worn(new THREE.MeshStandardMaterial({ map: verde(), roughness: 0.3 }), { print: 0.1, scratch: 0.05, grain: 0.03, grime: 0, bump: 0.02, env: 0.07, glint: 0.3 }),
-    name: letters([["THE EDDY LIM CENTRE", 128, 128, 16], ["RECEPTION", 216, 52, 26]], 1800, 250), post: letters([["CORRESPONDENCE", 92, 84, 22]], 1300, 130),
+    name: letters([["THE EDDY LIM CENTRE", 128, 128, 16]], 1800, 250), post: letters([["CORRESPONDENCE", 92, 84, 22]], 1300, 130),
     halo: glowing(halo()), wash: glowing(wash()), clock: clockFace(), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
   const slats = (el) => {
     if (!el) return;
@@ -431,9 +424,9 @@ function Reception() {
       {/* the wall behind: walnut slats on black, the name standing off them in brass with its light behind it */}
       <Box s={[WALL.x1 - WALL.x0, 4.5, 0.03]} m={M.ink} position={[(WALL.x0 + WALL.x1) / 2, 2.28, WZ + 0.018]} />
       <instancedMesh ref={slats} args={[slat, FINE.wall, SLATS]} />
-      <mesh material={tex.halo} position={[C.x, 3.02, WZ + 0.082]} raycast={() => null}><planeGeometry args={[5, 2.2]} /></mesh>
+      <mesh material={tex.halo} position={[C.x, 2.68, WZ + 0.082]} raycast={() => null}><planeGeometry args={[5, 2.2]} /></mesh>
       {[0.115, 0.125, 0.135].map((z) => (
-        <mesh key={z} position={[C.x, 3.0, WZ + z]}>
+        <mesh key={z} position={[C.x, 2.66, WZ + z]}>
           <planeGeometry args={[3.35, 3.35 * (250 / 1800)]} />
           <meshStandardMaterial map={tex.name} transparent depthWrite={false} color={z > 0.13 ? "#f0c678" : "#8a6428"} roughness={0.35} metalness={0.5} emissive={z > 0.13 ? "#f2b45a" : "#5a3c14"} emissiveIntensity={z > 0.13 ? 0.62 : 0.3} />
         </mesh>

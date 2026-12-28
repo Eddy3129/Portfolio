@@ -2,7 +2,7 @@
 
 // The about page is the study room (書房), in the 3D world behind: the story is the scroll on its desk, and everything
 // else is a piece of the room to walk up to, one to the next with A and D (STUDY_PIECES). A phone is too narrow to
-// read the desk or the shelf from, so there the story and the toolkit come as a hanging scroll instead.
+// read the desk or the shelf from, so there the story and the tech stack come as a hanging scroll instead.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -13,10 +13,12 @@ import { SFX } from "@/lib/sfx";
 import { wayOf } from "@/lib/keys";
 import Action from "@/components/ui/Action";
 import GoBar from "./GoBar";
+import { pageOf } from "@/lib/centre/briefs";
+import { act } from "@/lib/centre/tour";
 
 const TABS = [
   ["story", "Story"],
-  ["tools", "Toolkit"],
+  ["tools", "Tech Stack"],
 ];
 
 // words in the bio that lead somewhere else in the building, or out of it
@@ -65,6 +67,7 @@ export default function StudioLabel() {
     mq.addEventListener("change", set);
     return () => mq.removeEventListener("change", set);
   }, []);
+  const names = useCentre((s) => s.names);
   const rect = useCentre((s) => s.screenRect);
   const scrollOpen = useCentre((s) => s.scrollOpen);
   const ink = useCentre((s) => s.scrollInk);
@@ -178,6 +181,8 @@ export default function StudioLabel() {
           <span className="hall-now piece-now">
             <span><span lang="zh-Hant">{piece.zh}</span> {piece.name}</span>
             <small>{piece.line}</small>
+            {/* the stars, for the number keys and for whoever can't see them */}
+            {piece.k === "sphere" && <span className="sr-only">{names.slice(0, 7).map((n, i) => <Action key={n} hot={String(i + 1)} onAct={() => act(["centre:navigate", pageOf(n)])}>{n}</Action>)}</span>}
             {piece.k === "tools" && <span className="sr-only">{techStack.map((g) => `${g.title}: ${g.items.map((t) => t.name).join(", ")}`).join(". ")}</span>}
           </span>
           <Action cap="D" data-touch="→" onAct={() => step(1)} aria-label="Next piece" />
@@ -187,10 +192,10 @@ export default function StudioLabel() {
       {!open && !onDesk && !piece && (
         <>
           <nav className="studio-hint" aria-label="The study">
-            <Action hot="1" onAct={() => pick("story")}>Read my story</Action>
-            <Action hot="2" onAct={() => pick("tools")}>Toolkit</Action>
-            <Action hot="3" onAct={() => pick(STUDY_PIECES[0].k)}>Look around</Action>
-            <Action hot="4" onAct={() => pick("weiqi")}>Play weiqi</Action>
+            <Action hot="1" className="plate" onAct={() => pick("story")}>Read my story</Action>
+            <Action hot="2" className="plate" onAct={() => pick("tools")}>Tech Stack</Action>
+            <Action hot="3" className="plate" onAct={() => pick(STUDY_PIECES[0].k)}>Look around</Action>
+            <Action hot="4" className="plate" onAct={() => pick("weiqi")}>Play weiqi</Action>
           </nav>
         </>
       )}
@@ -218,7 +223,7 @@ export default function StudioLabel() {
               <dl className="hall-label-facts">
                 <dt>Works in</dt>
                 <dd>Data engineering, machine learning and AI, across industries</dd>
-                <dt>Toolkit</dt>
+                <dt>Tech Stack</dt>
                 <dd>{techStack.map((g) => g.title).join(" · ")}</dd>
                 <dt>Speaks</dt>
                 <dd>{spokenLanguages.map((l) => l.name).join(", ")}</dd>

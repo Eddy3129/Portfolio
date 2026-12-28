@@ -166,7 +166,7 @@ function drawBoard(t, eta) {
   const g = t.image.getContext("2d"), w = t.image.width;
   g.fillStyle = "#0f1a22";
   g.fillRect(0, 0, w, t.image.height);
-  g.font = "700 30px ui-monospace, Menlo, monospace";
+  g.font = "700 30px ui-monospace, Menlo, 'JetBrains Mono', monospace";
   g.fillStyle = "#9fb6c8";
   g.fillText("UNIT    ETA   SCORE", 18, 40);
   UNITS.forEach((u, i) => {
@@ -301,7 +301,7 @@ export default function EmergencyDispatch({ running = true, speed = 1, asleep })
   const patient = useRef(), medic = useRef([]), medicAt = useRef(), stretcher = useRef(), lights = useRef([[], [], [], []]), patientRig = useRef([]);
 
   const tex = useMemo(() => {
-    const roofSign = (id) => signTexture([id], { w: 256, h: 256, bg: "#f7f5f0", fg: "#d63b3b", font: "700 64px ui-monospace, Menlo, monospace" });
+    const roofSign = (id) => signTexture([id], { w: 256, h: 256, bg: "#f7f5f0", fg: "#d63b3b", font: "700 64px ui-monospace, Menlo, 'JetBrains Mono', monospace" });
     return {
       roofs: UNITS.map((u) => roofSign(u.id)),
       batten: canvasTex(256, 64, (g) => {
@@ -321,18 +321,18 @@ export default function EmergencyDispatch({ running = true, speed = 1, asleep })
         g.fillStyle = "#1b2b36";
         g.fillRect(X(0.5), Z(0.23), X(0.7) - X(0.5), Z(0.44) - Z(0.23)); // the hospital
         g.fillStyle = "#7da6c4";
-        g.font = "600 18px ui-monospace, Menlo, monospace";
+        g.font = "600 18px ui-monospace, Menlo, 'JetBrains Mono', monospace";
         g.fillText("MERS 999 · LIVE UNITS", 12, 22);
       }),
       board: canvasTex(512, 300, () => {}),
-      calm: signTexture(["MERS 999", "NO OPEN CALLS"], { w: 512, h: 256, bg: "#0f1a22", fg: "#9fb6c8", font: "600 46px ui-monospace, Menlo, monospace" }),
-      call: signTexture(["999 · P1", "ROAD ACCIDENT"], { w: 512, h: 256, bg: "#e5383b", fg: "#fff4f2", font: "700 50px ui-monospace, Menlo, monospace" }),
-      sent: signTexture([`${UNITS[BEST].id} EN ROUTE`, "TRACKING LIVE"], { w: 512, h: 256, bg: "#2b6ff0", fg: "#f2f6ff", font: "700 44px ui-monospace, Menlo, monospace" }),
-      hosp: signTexture(["EMERGENCY"], { w: 512, h: 96, bg: "#d63b3b", fg: "#ffffff", font: "700 60px ui-monospace, Menlo, monospace" }),
-      beds: signTexture(["ER BEDS 3 / 12", "TRAUMA · ACCEPTING"], { w: 512, h: 160, bg: "#0f1a22", fg: "#7ee2a8", font: "700 40px ui-monospace, Menlo, monospace" }),
-      full: signTexture(["KLINIK", "NOT ACCEPTING"], { w: 512, h: 160, bg: "#0f1a22", fg: "#ff8a80", font: "700 40px ui-monospace, Menlo, monospace" }),
-      centre: signTexture(["MERS 999"], { w: 512, h: 110, bg: "#d63b3b", fg: "#ffffff", font: "700 60px ui-monospace, Menlo, monospace" }),
-      station: signTexture(["AMBULANS"], { w: 512, h: 110, bg: "#f7f5f0", fg: "#d63b3b", font: "700 60px ui-monospace, Menlo, monospace" }),
+      calm: signTexture(["MERS 999", "NO OPEN CALLS"], { w: 512, h: 256, bg: "#0f1a22", fg: "#9fb6c8", font: "600 46px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+      call: signTexture(["999 · P1", "ROAD ACCIDENT"], { w: 512, h: 256, bg: "#e5383b", fg: "#fff4f2", font: "700 50px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+      sent: signTexture([`${UNITS[BEST].id} EN ROUTE`, "TRACKING LIVE"], { w: 512, h: 256, bg: "#2b6ff0", fg: "#f2f6ff", font: "700 44px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+      hosp: signTexture(["EMERGENCY"], { w: 512, h: 96, bg: "#d63b3b", fg: "#ffffff", font: "700 60px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+      beds: signTexture(["ER BEDS 3 / 12", "TRAUMA · ACCEPTING"], { w: 512, h: 160, bg: "#0f1a22", fg: "#7ee2a8", font: "700 40px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+      full: signTexture(["KLINIK", "NOT ACCEPTING"], { w: 512, h: 160, bg: "#0f1a22", fg: "#ff8a80", font: "700 40px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+      centre: signTexture(["MERS 999"], { w: 512, h: 110, bg: "#d63b3b", fg: "#ffffff", font: "700 60px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+      station: signTexture(["AMBULANS"], { w: 512, h: 110, bg: "#f7f5f0", fg: "#d63b3b", font: "700 60px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
       faces: {
         shop: [PAL.mint, PAL.rose, PAL.ochre, PAL.sage, PAL.cream].map((c) => facade("shop", c)),
         glass: facade("glass", "#b9cfd3"),

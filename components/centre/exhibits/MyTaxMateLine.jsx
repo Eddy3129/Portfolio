@@ -116,7 +116,7 @@ function canvasTex(w, h, paint) {
   t.anisotropy = 8;
   return t;
 }
-const MONO = "ui-monospace, Menlo, monospace", SANS = "system-ui, -apple-system, Helvetica, sans-serif";
+const MONO = "ui-monospace, Menlo, 'JetBrains Mono', monospace", SANS = "system-ui, -apple-system, Helvetica, sans-serif";
 
 function receiptTexture(r) {
   return canvasTex(256, 416, (g, w) => {

@@ -208,7 +208,7 @@ function posterTexture([k, head, ground, ink]) {
   g.fillText(r.name, 320, 670);
   g.font = `400 34px ${display}`;
   g.fillText(r.line, 320, 740, 530);
-  g.font = "500 24px ui-monospace, Menlo, monospace";
+  g.font = "500 24px ui-monospace, Menlo, 'JetBrains Mono', monospace";
   g.fillText("THE EDDY LIM CENTRE", 320, 828);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -253,7 +253,7 @@ export default function Enclosure({ pathname }) {
       {/* reception: a coffered plaster ceiling; plaster over green panelling to the east and the street */}
       <Span a={[D.x0, TOP, D.z0]} b={[D.x1, TOP + 0.08, D.z1]} m={M.ceiling} />
       {coffers.map((x) => <Span key={x} a={[x - 0.14, TOP - 0.12, D.z0 + 0.2]} b={[x + 0.14, TOP, D.z1 - 0.2]} m={M.coffer} />)}
-      {[-9.4, -4, 1.4].map((z) => <Span key={z} a={[D.x0 + 0.2, TOP - 0.12, z - 0.14]} b={[D.x1 - 0.2, TOP, z + 0.14]} m={M.coffer} />)}
+      {[-9.4, -5.6, -1.8].map((z) => <Span key={z} a={[D.x0 + 0.2, TOP - 0.12, z - 0.14]} b={[D.x1 - 0.2, TOP, z + 0.14]} m={M.coffer} />)}
       {[[D.x0, DOOR.x0], [DOOR.x1, D.x1]].map(([x0, x1]) => (
         <group key={x0}>
           <Span a={[x0, 1.1, D.z1 - 0.15]} b={[x1, TOP, D.z1 + 0.15]} m={M.plaster} />
@@ -265,7 +265,7 @@ export default function Enclosure({ pathname }) {
       <Span a={[D.x1 - 0.23, 0, D.z0]} b={[D.x1 - 0.17, 1.1, D.z1]} m={M.wainscot} />
       <Span a={[D.x1 - 0.25, 1.1, D.z0]} b={[D.x1 - 0.15, 1.15, D.z1]} m={M.brass} />
       {/* pilasters keep time along the long walls; between them, a poster for each of the other rooms */}
-      {[-10.6, -7.6, -4.6, -1.6, 1.4].map((z) => <Span key={z} a={[D.x1 - 0.27, 0, z - 0.16]} b={[D.x1 - 0.13, TOP, z + 0.16]} m={M.coffer} />)}
+      {[-10.6, -7.6, -4.6, -1.6].map((z) => <Span key={z} a={[D.x1 - 0.27, 0, z - 0.16]} b={[D.x1 - 0.13, TOP, z + 0.16]} m={M.coffer} />)}
       {[1.6, 4.4, 13.6, 16.8, 20].map((x) => <Span key={x} a={[x - 0.16, 0, D.z1 - 0.27]} b={[x + 0.16, TOP, D.z1 - 0.13]} m={M.coffer} />)}
       {tex.posters.map((m, i) => (
         <group key={i} position={[D.x1 - 0.17, 2.25, -9.1 + i * 3]} rotation-y={-Math.PI / 2}>

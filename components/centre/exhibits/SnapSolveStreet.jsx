@@ -145,7 +145,7 @@ function drawReadout(t, text, done) {
   g.fillStyle = done ? "#ff007f" : "#1b1418";
   g.fillRect(0, 0, w, h);
   g.fillStyle = done ? "#fff4fa" : "#ff8cc6";
-  g.font = "700 38px ui-monospace, Menlo, monospace";
+  g.font = "700 38px ui-monospace, Menlo, 'JetBrains Mono', monospace";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(text, w / 2, h / 2 + 2);
@@ -260,10 +260,10 @@ export default function SnapSolveStreet({ running = true, speed = 1, asleep }) {
       g.fillRect(0, 0, w, h);
       paintPhoto(g, 14, 14, 172);
       g.fillStyle = "#fff4fa";
-      g.font = "700 40px ui-monospace, Menlo, monospace";
+      g.font = "700 40px ui-monospace, Menlo, 'JetBrains Mono', monospace";
       g.fillText("POTHOLE", 208, 62);
       g.fillText("JALAN 3", 208, 108);
-      g.font = "600 26px ui-monospace, Menlo, monospace";
+      g.font = "600 26px ui-monospace, Menlo, 'JetBrains Mono', monospace";
       g.fillText(`TARGET ${TARGET} VOTES`, 208, 160);
     }),
     done: canvasTex(520, 200, (g, w, h) => {
@@ -271,9 +271,9 @@ export default function SnapSolveStreet({ running = true, speed = 1, asleep }) {
       g.fillRect(0, 0, w, h);
       paintPhoto(g, 14, 14, 172);
       g.fillStyle = "#fff4fa";
-      g.font = "700 50px ui-monospace, Menlo, monospace";
+      g.font = "700 50px ui-monospace, Menlo, 'JetBrains Mono', monospace";
       g.fillText("SOLVED", 208, 80);
-      g.font = "600 30px ui-monospace, Menlo, monospace";
+      g.font = "600 30px ui-monospace, Menlo, 'JetBrains Mono', monospace";
       g.fillText(`${REWARD} SOL PAID`, 208, 140);
     }),
     photo: canvasTex(256, 256, (g) => paintPhoto(g, 0, 0, 256)),
@@ -285,14 +285,14 @@ export default function SnapSolveStreet({ running = true, speed = 1, asleep }) {
       g.fillStyle = grd;
       g.fillRect(0, 0, w, h);
       g.fillStyle = "#fff4fa";
-      g.font = "700 40px ui-monospace, Menlo, monospace";
+      g.font = "700 40px ui-monospace, Menlo, 'JetBrains Mono', monospace";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText("SNAPSOLVE · PETITION", w / 2, h / 2 + 2);
     }),
-    vault: signTexture(["ESCROW PDA", `1 COIN = ${PER_VOTE} SOL`], { w: 512, h: 200, font: "600 44px ui-monospace, Menlo, monospace" }),
-    chain: signTexture(["SOLANA · 1 BLOCK / TX"], { w: 512, h: 80, font: "600 40px ui-monospace, Menlo, monospace" }),
-    van: signTexture(["ROAD REPAIR"], { w: 512, h: 128, bg: "#f7f5f0", fg: "#c9541f", font: "700 62px ui-monospace, Menlo, monospace" }),
+    vault: signTexture(["ESCROW PDA", `1 COIN = ${PER_VOTE} SOL`], { w: 512, h: 200, font: "600 44px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+    chain: signTexture(["SOLANA · 1 BLOCK / TX"], { w: 512, h: 80, font: "600 40px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
+    van: signTexture(["ROAD REPAIR"], { w: 512, h: 128, bg: "#f7f5f0", fg: "#c9541f", font: "700 62px ui-monospace, Menlo, 'JetBrains Mono', monospace" }),
     faces: [
       [PAL.mint, PAL.terracotta], [PAL.rose, PAL.navy], [PAL.ochre, PAL.brick], [PAL.sage, PAL.ochre],
       [PAL.teal, PAL.cream], [PAL.cream, PAL.teal], [PAL.terracotta, PAL.slate],

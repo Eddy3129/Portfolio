@@ -106,15 +106,14 @@ function Footage({ exp, clock, timing }) {
         </div>
       ))}
       <div className="cin-shade" aria-hidden="true" />
-      {/* rolling subtitles: the line before rises and fades as the new one comes up under it */}
+      {/* subtitles, one line of the story at a time */}
       <div className="cin-subs" aria-live="polite">
-        {cue > 0 && <p key={`p${cue - 1}`} className="cin-sub cin-sub-prev">{cues[cue - 1].line}</p>}
         {cues[cue] && (
           // typewriter, word by word: every word is laid out from the start so the line never reflows
           <p key={`c${cue}`} className="cin-sub cin-sub-now" aria-label={cues[cue].line}>
             {cues[cue].line.split(" ").map((w, k) => (
-              <span key={k} className="cin-word" data-on={k < pos.words ? "" : undefined} aria-hidden="true">{w} </span>
-            ))}
+              <span key={k} className="cin-word" data-on={k < pos.words ? "" : undefined} aria-hidden="true">{w}</span>
+            )).flatMap((w, k) => (k ? [" ", w] : [w]))}
           </p>
         )}
       </div>
@@ -181,8 +180,8 @@ function Notes({ exp, index, total, open, onClose, onStep }) {
 }
 
 export default function Cinema({ experiences = [] }) {
-  // the reel runs in the order life happened
-  const reel = useMemo(() => [...experiences].sort((a, b) => new Date(a.startDate) - new Date(b.startDate)), [experiences]);
+  // the reel runs backwards: from the present to where it began
+  const reel = useMemo(() => [...experiences].sort((a, b) => new Date(b.startDate) - new Date(a.startDate)), [experiences]);
   // each scene runs as long as its subtitles take to read (or the narrator takes to say them)
   const narrated = useSyncExternalStore(onStorage, readNarration, () => true);
   const timings = useMemo(() => reel.map((e) => timingOf(e, narrated)), [reel, narrated]);
@@ -194,8 +193,8 @@ export default function Cinema({ experiences = [] }) {
   const arrived = useCentre((s) => s.arrived), seated = useCentre((s) => s.coming === false || (s.world && s.arrived && s.here === "cinema"));
   const lamp = useCentre((s) => s.lamp);
   const lookBack = useCentre((s) => s.look === "back");
-  const [scene, setScene] = useState(reel.length - 1); // open on the present
-  const [shown, setShown] = useState(reel.length - 1);
+  const [scene, setScene] = useState(0);
+  const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [notes, setNotes] = useState(null); // index of the scene whose notes are open
   const wasPlaying = useRef(true);
@@ -245,6 +244,8 @@ export default function Cinema({ experiences = [] }) {
     go(n);
   };
 
+  const open = useRef(null);
+  useEffect(() => { open.current = openNotes; });
   useEffect(() => {
     const key = (e) => {
       if (notes !== null || e.target.closest?.("input, textarea, [contenteditable]")) return;
@@ -252,11 +253,12 @@ export default function Cinema({ experiences = [] }) {
       if (!arrived && world) return; // still finding your seat
       if (way === "left") { SFX.play("tick"); go(scene - 1); }
       if (way === "right") { SFX.play("tick"); go(scene + 1); }
+      if (e.key.toLowerCase() === "e" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); open.current(shown); return; }
       if (e.code === "Space" && !e.repeat && scrollY < 40 && !e.target.closest?.("button, a, dialog")) { e.preventDefault(); SFX.play("tick"); setPlaying((p) => !p); }
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [scene, notes, go, arrived, world]);
+  }, [scene, shown, notes, go, arrived, world]);
 
   // the narrator: one recorded track per scene, started when the scene's picture comes up
   useEffect(() => {
@@ -387,8 +389,18 @@ export default function Cinema({ experiences = [] }) {
                 <button className="cin-arrow cin-arrow-next" onClick={() => { SFX.play("tick"); go(scene + 1); }} aria-label="Next scene" title="Next scene (D)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg>
                 </button>
-                <button className="cin-notes-link" onClick={() => openNotes(shown)}>
-                  Programme notes <span aria-hidden="true">⟶</span>
+                {/* the programme, held open: the whole story and its photographs */}
+                <button className="cin-notes-link" onClick={() => openNotes(shown)} aria-keyshortcuts="e" title="Read the full story (E)">
+                  <span className="cin-seal" aria-hidden="true">
+                    <svg viewBox="0 0 64 64">
+                      <path d="M32 20c-5-4.4-12-5.6-19-4.6v30c7-1 14 .2 19 4.6 5-4.4 12-5.6 19-4.6v-30c-7-1-14 .2-19 4.6Z" />
+                      <path d="M32 20v30" />
+                      <path className="cin-leaf" d="M32 20c3.4-5.6 8.6-9 14.4-10v30.4c-5.800 1-11 4-14.400 9.600" />
+                      <path d="M18 23.500c3.600-.2 7 .4 9.600 1.800M18 29.500c3.600-.2 7 .4 9.600 1.800M18 35.500c3.600-.2 7 .4 9.600 1.800" />
+                    </svg>
+                  </span>
+                  <span className="cin-seal-name">Full story</span>
+                  <kbd className="act-key" aria-hidden="true">E</kbd>
                 </button>
                 <span ref={clock} className="cin-tc">{tc(starts[shown])}</span>
               </div>
@@ -467,7 +479,7 @@ export default function Cinema({ experiences = [] }) {
 
       <section id="reel" className="reel-index" aria-labelledby="reel-title">
         <h2 id="reel-title">Index of scenes</h2>
-        <p className="reel-intro">Ten scenes, in the order they happened. Pick one to play it and read its notes.</p>
+        <p className="reel-intro">Ten scenes, from the latest back to the first. Pick one to play it and read its notes.</p>
         <ol>
           {reel.map((e, n) => (
             <li key={e.id}>
