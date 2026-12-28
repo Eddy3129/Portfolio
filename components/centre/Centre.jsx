@@ -7,7 +7,7 @@ import WorldBoundary from "./WorldBoundary";
 import Hud from "./Hud";
 import Vinyl from "./Vinyl";
 import { ROOM_OF_ROUTE } from "@/lib/centre/world";
-import { setCentre } from "@/lib/centre/store";
+import { setCentre, useCentre } from "@/lib/centre/store";
 import { useSettings } from "@/lib/settings";
 
 const CentreCanvas = dynamic(() => import("./CentreCanvas"), { ssr: false });
@@ -32,6 +32,17 @@ const onMotionChange = (fn) => {
   mq.addEventListener("change", fn);
   return () => mq.removeEventListener("change", fn);
 };
+
+// until the room can be shown: how far along it is
+function Wait() {
+  const loaded = useCentre((s) => s.loaded);
+  return (
+    <div className="world-wait">
+      <p role="status">Turning on the lights…</p>
+      <i aria-hidden="true"><i style={{ transform: `scaleX(${loaded})` }} /></i>
+    </div>
+  );
+}
 
 // The persistent building behind every page. Pages render their HTML on top; the route picks the camera shot.
 export default function Centre({ projects = [] }) {
@@ -58,7 +69,7 @@ export default function Centre({ projects = [] }) {
     <WorldBoundary>
       <CentreCanvas pathname={pathname} reduced={reduced} projects={projects} />
     </WorldBoundary>
-    {ROOM_OF_ROUTE[pathname] && <p className="world-wait" role="status">Turning on the lights…</p>}
+    {ROOM_OF_ROUTE[pathname] && <Wait />}
     <Hud pathname={pathname} />
     <Vinyl />
     </>

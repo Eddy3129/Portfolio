@@ -1,5 +1,6 @@
 "use client";
 
+import { fetching } from "@/lib/centre/loading";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
@@ -8,7 +9,7 @@ import * as THREE from "three";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { pace, speed, bob, landed, wayTo, CADENCE } from "@/lib/centre/gait";
 import { DESK, STUDIO, STUDY_PIECES, museumShot, shotFor, surfaceFor, roomAt, ROOMS, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
-import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
+import { getCentre, isOpen, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 import { hear } from "@/lib/centre/music";
 import { due, pacer } from "@/lib/centre/pace";
@@ -479,7 +480,7 @@ function CameraRig({ pathname, reduced, ground }) {
     else if (camera.view?.enabled) camera.clearViewOffset();
     const air = AIR[getCentre().here ?? "lobby"], sc = state.scene;
     sc.environmentIntensity += (air - sc.environmentIntensity) * (1 - Math.exp(-dt / 0.4));
-    const walking = large && !flight.current;
+    const walking = large && !flight.current && isOpen();
     if (getCentre().onFoot !== walking) setCentre({ onFoot: walking, ...(!walking && { aim: null }) });
     SFX.place(getCentre().here, camera.position, dt);
     hear(camera, dt);
@@ -537,15 +538,17 @@ function CameraRig({ pathname, reduced, ground }) {
 // Once the building is up: its floor plan is read (lib/centre/ground.js), its still parts are welded together
 // (lib/centre/bake.js), and it is warmed up. Everything a room needs on the GPU (shaders, textures, buffers) is otherwise made the first time it is seen, which
 // froze the walk into it. So once the building is up all of it is drawn once at postage-stamp size, a few things to an
-// idle moment, starting with the shaders compiled off the main thread.
+// idle moment, starting with the shaders compiled off the main thread. While nobody is looking yet (`rush`: the lift is
+// on its way up, or the page says to wait) it is done flat out instead, and the building shown when it is finished.
 function SettleIn({ ground }) {
   const get = useThree((s) => s.get);
   useEffect(() => {
-    const { gl, scene } = get();
+    const { gl, scene, advance } = get();
+    const rush = () => getCentre().rush, frames = (from) => { for (let i = 1; i < 4; i++) advance(from + i / 1e3); };
     const rt = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType });
     const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 300);
     // the render loop can keep a slower machine from ever being idle, so this doesn't wait long
-    const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 150 }) : setTimeout(fn, 50));
+    const idle = (fn) => (rush() ? setTimeout(fn, 0) : window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 150 }) : setTimeout(fn, 50));
     let dead = false;
     // run fn with the small target bound and nothing hidden, so rooms' risen walls and closed scrolls are made too
     const offscreen = (fn) => {
@@ -563,7 +566,7 @@ function SettleIn({ ground }) {
     // whole room of it in one go. They are put on a layer of their own for it, which the lamps light too, or it would be
     // another set of shaders
     const WARM = 4;
-    let cold = null, batch = 6;
+    let cold = null, batch = 6, all = 0;
     const warm = () => {
       if (dead) return;
       if (!cold) {
@@ -575,6 +578,7 @@ function SettleIn({ ground }) {
         scene.traverse((o) => { if (o.isLight) o.layers.enable(WARM); });
         for (const part of scene.children) part.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !isAway(o)) (part.userData.room === first ? here : rest).push(o); });
         cold = [...rest, ...here]; // taken from the end
+        all = cold.length;
       }
       const some = cold.splice(-batch), was = some.map((o) => [o.layers.mask, o.frustumCulled]), t0 = performance.now(), hidden = [], back = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate;
       scene.traverse((o) => { if (!o.visible && !isAway(o)) { o.visible = true; hidden.push(o); } });
@@ -587,13 +591,23 @@ function SettleIn({ ground }) {
       some.forEach((o, i) => { [o.layers.mask, o.frustumCulled] = was[i]; });
       hidden.forEach((o) => (o.visible = false));
       const took = performance.now() - t0;
-      batch = Math.round(Math.min(60, Math.max(2, batch * (took > 6 ? 0.5 : took < 3 ? 1.5 : 1))));
+      const most = rush() ? 30 : 6; // ms at a time
+      batch = Math.round(Math.min(most * 10, Math.max(2, batch * (took > most ? 0.5 : took < most / 2 ? 1.5 : 1))));
       if (process.env.NODE_ENV === "development") (window.__warm ??= []).push(took);
-      if (cold.length) setTimeout(() => idle(warm), 12);
-      else rt.dispose();
+      if (cold.length) {
+        setCentre({ loaded: 0.65 + 0.34 * (1 - cold.length / all) });
+        return setTimeout(() => idle(warm), rush() ? 0 : 12);
+      }
+      rt.dispose();
+      if (rush()) frames(0.004);
+      setCentre({ loaded: 1 });
     };
-    const start = setTimeout(() => {
+    const begin = () => {
       if (dead) return;
+      if (rush()) SFX.prime();
+      // the scans and pictures are to be drawn as well, so they are waited for
+      if (rush() && fetching()) { start = setTimeout(begin, 40); return; }
+      setCentre({ loaded: 0.6 });
       if (!ground.current) {
         showAll(scene); // the floor plan and the shadows are of the whole building
         ground.current = readGround(gl, scene);
@@ -614,10 +628,14 @@ function SettleIn({ ground }) {
         offscreen(() => gl.compileAsync(scene, cam)).then(() => idle(warm));
       };
       hang();
-    }, 500);
+    };
+    // the first frames set everything in its place; the page draws them itself if it is already showing
+    let start = setTimeout(() => { if (rush()) frames(0); begin(); }, rush() ? 0 : 500);
+    const enough = setTimeout(() => setCentre({ rush: false }), 10000); // the rest can be done with the visitor inside
     return () => {
       dead = true;
       clearTimeout(start);
+      clearTimeout(enough);
       rt.dispose();
     };
   }, [get, ground]);
@@ -743,11 +761,15 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   const [order] = useState(() => ["shell", ROOM_OF_ROUTE[pathname] ?? "museum", "enclosure", "furnish", "museum", "desk", "studio", "cinema"].filter((k, i, a) => a.indexOf(k) === i));
   const [built, setBuilt] = useState(1), [live, setLive] = useState(false);
   const next = useCallback(() => setBuilt((n) => n + 1), []), ready = useCallback(() => setLive(true), []);
+  const open = useCentre(isOpen) && live, room = ROOM_OF_ROUTE[pathname];
+  useEffect(() => setCentre((s) => ({ loaded: Math.max(s.loaded, live ? 0.5 : (0.45 * built) / order.length) })), [built, live, order]);
+  // from above there is no walking about to be smooth for, and the lobby has its words to read: no wait
+  useEffect(() => { if (!room) setCentre({ rush: false }); }, [room]);
   useEffect(() => {
-    if (!live) return;
+    if (!open) return;
     const id = setTimeout(() => setWatching(true), 5000);
     return () => clearTimeout(id);
-  }, [live]);
+  }, [open]);
   const [area, setArea] = useState(() => (typeof window === "undefined" ? 1 : innerWidth * innerHeight));
   useEffect(() => {
     const set = () => setArea(innerWidth * innerHeight);
@@ -759,7 +781,6 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   const best = Math.min(sharp ? 2 : 1.5, typeof window !== "undefined" ? window.devicePixelRatio : 1, Math.sqrt((PIXELS * (sharp ? 1.8 : 1)) / area));
   const dpr = Math.round(best * (sharp ? 1 : fast ? 0.62 : 0.68 + 0.32 * quality) * 100) / 100;
 
-  const room = ROOM_OF_ROUTE[pathname];
   const close = useCentre((s) => s.desk !== "lobby" && s.arrived); // at the typewriter, things meet on a smaller scale
   const parts = {
     shell: <Shell pathname={pathname} />,
@@ -772,7 +793,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   };
 
   return (
-    <div ref={wrap} className="centre-canvas" style={light === 100 ? undefined : { filter: `brightness(${light}%)` }} data-live={live || undefined} data-scrim={(fx && room !== "cinema") || undefined} aria-hidden="true">
+    <div ref={wrap} className="centre-canvas" style={light === 100 ? undefined : { filter: `brightness(${light}%)` }} data-live={open || undefined} data-scrim={(fx && room !== "cinema") || undefined} aria-hidden="true">
       <Canvas
         shadows="percentage"
         onCreated={({ gl, events, setEvents }) => {
@@ -799,7 +820,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           {!live && <Raise key={built} done={built >= order.length} onNext={next} onReady={ready} />}
           {built >= order.length && <><Guide ground={ground} reduced={reduced} /><Stroller ground={ground} reduced={reduced} /></>}
           <CameraRig pathname={pathname} reduced={reduced} ground={ground} />
-          {live && <Ticker />}
+          {open && <Ticker />}
           {live && <SettleIn ground={ground} />}
           {watching && <PerformanceMonitor bounds={() => [48, 1e4]} factor={1} step={0.5} onDecline={({ factor }) => setQuality((q) => Math.min(q, factor))} />}
           {fx && <EffectComposer multisampling={0}>

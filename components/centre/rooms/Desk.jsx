@@ -639,7 +639,7 @@ export default function Desk({ active = false, reduced = false }) {
         <Gramophone />
         <WritingTable active={active} />
       </group>
-      <Scans active={active} list={PLANTS} />
+      <Scans list={PLANTS} />
       <Typewriter active={active} reduced={reduced} />
       <Staff reduced={reduced} />
       <DeskAir reduced={reduced} />

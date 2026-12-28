@@ -231,7 +231,7 @@ function Signs() {
   );
 }
 
-// ---- scanned things, fetched once the hall is standing and its visitor in it ----
+// ---- scanned things, fetched with the building, so that no room has any left to wait for ----
 const SCANS = [
   ["whale", [STANDS[0].x, STANDS[0].h, STANDS[0].z], 0.62, 1.25],
   ["bust", [STANDS[1].x, STANDS[1].h, STANDS[1].z], -0.32, 1.25],
@@ -243,10 +243,10 @@ const SCANS = [
 ];
 let decoded = null;
 const fetchScan = (name) => ((decoded ??= new Map()).has(name) || decoded.set(name, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/scans/${name}.glb`)), decoded.get(name));
-export function Scans({ active, list = SCANS }) {
+export function Scans({ list = SCANS }) {
   const host = useRef(), asked = useRef(false), gl = useThree((s) => s.gl);
   useEffect(() => {
-    if (!active || asked.current) return;
+    if (asked.current) return;
     asked.current = true;
     const at = host.current;
     list.forEach(async ([name, pos, ry, scale]) => {
@@ -268,7 +268,7 @@ export function Scans({ active, list = SCANS }) {
       });
       at.add(holder);
     });
-  }, [active, gl, list]);
+  }, [gl, list]);
   return <group ref={host} userData={LIVE} />;
 }
 
@@ -312,7 +312,7 @@ export default function Fittings({ inside, active, projects }) {
       <Grilles />
       <Signs />
       <Radio room="museum" ry={-1.1} />
-      <Scans active={active} />
+      <Scans />
     </group>
   );
 }

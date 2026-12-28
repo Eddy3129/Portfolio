@@ -48,6 +48,18 @@ function SoundToggle() {
   );
 }
 
+// the site comes in two: this one, and the plain pages it grew out of (the master branch, deployed by itself). The switch
+// goes to the same page of the other
+const SLEEK = process.env.NEXT_PUBLIC_SLEEK_URL ?? "https://eddylim.vercel.app";
+function Version({ pathname }) {
+  return (
+    <div className="ver" role="group" aria-label="Version of this site">
+      <a href={SLEEK + pathname}>Sleek</a>
+      <span aria-current="true">Immersive <small>New</small></span>
+    </div>
+  );
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -57,6 +69,7 @@ export default function Navbar() {
         <Link href="/" className="nav-logo" onClick={() => setOpen(false)}><span>Eddy</span> Lim</Link>
         <Plan pathname={pathname} className="plan" />
         <div className="nav-end">
+          <Version pathname={pathname} />
           <SoundToggle />
           <Settings />
           <button type="button" className="nav-icon nav-menu" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -64,7 +77,12 @@ export default function Navbar() {
           </button>
         </div>
       </div>
-      {open && <Plan pathname={pathname} className="plan-phone" onGo={() => setOpen(false)} />}
+      {open && (
+        <div className="nav-drop">
+          <Plan pathname={pathname} className="plan-phone" onGo={() => setOpen(false)} />
+          <Version pathname={pathname} />
+        </div>
+      )}
     </nav>
   );
 }

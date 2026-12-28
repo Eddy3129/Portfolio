@@ -2242,7 +2242,7 @@ function DeskScroll() {
   // its pictures are painted in the visitor's idle time, one at a time, well before the desk is opened
   useEffect(() => {
     if (getCentre().scrollInk) return;
-    const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 6000 }) : setTimeout(fn, 1500));
+    const idle = (fn) => (getCentre().rush ? setTimeout(fn, 0) : window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 6000 }) : setTimeout(fn, 1500));
     loadImg("/portrait.webp").then((face) => idle(() => {
       const opening = bioOpening(face);
       idle(() => setCentre({ scrollInk: { opening, closing: bioClosing() } }));

@@ -1,20 +1,21 @@
 "use client";
 
-// The way in: a lift, going up while the building is still being put together behind its doors, which open on reception.
+// The way in, and the loading screen: a lift, going up for as long as the building is being got ready behind its doors,
+// which open on reception. The dial over them is how far along that is.
 // It stands in the layout, since the page changes from the lobby to reception while it is under way. The cab
 // and the doors are pictures (scripts/render-lift.py) and everything that moves is moved by CSS on the compositor, so it
 // runs smoothly however busy the page is. Whether there is a ride is settled before anything is painted (lib/centre/
 // boards.js): html[data-ride] shows it, "open" opens the doors, and without the attribute it isn't there.
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { getCentre, setCentre } from "@/lib/centre/store";
 import Action from "@/components/ui/Action";
 import { rideMusic } from "@/lib/centre/music";
 import { SFX } from "@/lib/sfx";
 
-const ARRIVES = 5600; // the ride, as in globals.css
-const FLOORS = [1500, 2350, 3050, 3950]; // when a landing goes by, ms
+const NEARLY = 0.85; // how much is ready when it begins to slow for its floor
 const HOLD = 800; // how long Space, or a finger on the button, is held to skip it: as .ride-hold in globals.css
-const LONGEST = 16000; // and nobody is kept in it longer than this
+const LONGEST = 18000; // and nobody is kept in it longer than this
 
 export default function Ride() {
   const root = useRef(null), leave = useRef(null), hold = useRef(null), [quiet, setQuiet] = useState(false), [held, setHeld] = useState(false), router = useRouter();
@@ -22,8 +23,8 @@ export default function Ride() {
   useEffect(() => {
     const html = document.documentElement;
     if (!html.hasAttribute("data-ride") || html.dataset.ride === "open") return;
-    const born = performance.now() - (root.current.getAnimations?.({ subtree: true })[0]?.currentTime ?? 0), timers = [], page = document.querySelectorAll("main, .nav");
-    let up = 0, open = false, sent = false, holding = 0, hum = null, passed = 0;
+    const born = performance.now(), ride = root.current, shaft = ride.querySelector(".ride-shaft i"), timers = [], page = document.querySelectorAll("main, .nav");
+    let open = false, sent = false, still = false, holding = 0, hum = null;
     page.forEach((e) => { e.inert = true; }); // nothing behind the doors can be reached
     rideMusic(true);
     hold.current = (on) => {
@@ -58,22 +59,31 @@ export default function Ride() {
       timers.push(setTimeout(out, skipped ? 0 : 900), setTimeout(() => rideMusic(false), skipped ? 0 : 1200), setTimeout(gone, skipped ? 500 : 3300));
     };
     const send = () => { if (!sent && !document.querySelector(".world-error, .centre-fallback")) { sent = true; router.replace("/contact"); } };
-    leave.current = () => { send(); doors(true); };
+    leave.current = () => { send(); setCentre({ rush: false }); doors(true); };
+    // each time round is a landing gone by (globals.css). It slows from the top of one, and the last is where it stops
+    const landing = (e) => {
+      if (e.target !== shaft || open) return;
+      if (e.animationName === "ride-stop") { still = true; return; }
+      if (SFX.ready) SFX.play("floor");
+      if (getCentre().loaded >= NEARLY && !ride.hasAttribute("data-stop")) ride.setAttribute("data-stop", "");
+    };
+    ride.addEventListener("animationiteration", landing);
+    ride.addEventListener("animationend", landing);
     const watch = setInterval(() => {
-      const now = performance.now(), t = now - born;
+      const loaded = getCentre().loaded;
+      ride.style.setProperty("--up", loaded);
       setQuiet(SFX.on && !SFX.ready);
-      if (SFX.ready && t < ARRIVES - 500) hum ??= SFX.loop("lift", { gain: 0.05 });
+      if (SFX.ready && !still) hum ??= SFX.loop("lift", { gain: 0.05 });
       else if (hum) hum.gain(0.0001, 0.3);
-      while (passed < FLOORS.length && t > FLOORS[passed]) if (++passed && SFX.ready) SFX.play("floor");
-      if (document.querySelector(".world-error, .centre-fallback") || t > LONGEST) return doors(true);
+      if (document.querySelector(".world-error, .centre-fallback") || performance.now() - born > LONGEST) return leave.current();
       send();
-      if (document.querySelector(".centre-canvas[data-live]")) up ||= now;
-      // a moment more once it stands: it is still being welded together, which holds the page up
-      if (up && now - up > 1300 && t > ARRIVES + 500) doors(false);
+      if (still && document.querySelector(".centre-canvas[data-live]")) doors(false);
     }, 100);
     return () => {
       clearInterval(watch);
       clearTimeout(holding);
+      ride.removeEventListener("animationiteration", landing);
+      ride.removeEventListener("animationend", landing);
       removeEventListener("keydown", keys, true);
       removeEventListener("keyup", keys, true);
       removeEventListener("blur", letGo);

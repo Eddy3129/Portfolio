@@ -206,8 +206,10 @@ canvas {
   transition: opacity 0.7s ease;
 }
 .centre-canvas[data-live] { opacity: 1; }
-/* until the room can be drawn, say so rather than leave a black page */
+/* until the room can be shown, say so and how far along it is rather than leave a black page */
 .world-wait { position: fixed; inset: 50% 0 auto; text-align: center; font: 400 24px/1 var(--font-display), Georgia, serif; color: var(--ink-2); pointer-events: none; animation: cin-in 0.6s ease 0.4s both; }
+.world-wait > i { display: block; width: 180px; height: 1px; margin: 20px auto 0; background: rgba(240, 228, 206, 0.18); }
+.world-wait > i > i { display: block; height: 100%; background: var(--lamp); transform-origin: 0 50%; transition: transform 0.4s ease-out; }
 body:has(:is(.centre-canvas[data-live], .world-error)) .world-wait { display: none; }
 /* these stand on a dark drawn into the picture itself (components/centre/Scrim.jsx) */
 body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .talk, .tour, .hall-prompt, .hall-bar, .studio-hint, .studio-bar, .desk-line) { background: none; }
@@ -254,19 +256,33 @@ body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .
 .plan-room[aria-current] { color: #fff; }
 .plan-room[aria-current]::after { transform: none; }
 .plan-room[aria-current] .plan-page { color: var(--lamp-soft); }
+/* the two versions of the site, side by side on one rail: the lamp is on the one you are in */
+.ver { position: relative; display: flex; align-items: center; margin-right: 10px; font: 400 18px/1 var(--font-display), Georgia, serif; white-space: nowrap; }
+.ver > * { position: relative; padding: 14px 11px; color: #bdb4a6; transition: color 0.2s; }
+.ver > a:hover { color: #fff; }
+.ver > a:focus-visible { outline: 2px solid var(--lamp); outline-offset: -2px; border-radius: 4px; }
+.ver > [aria-current] { color: #fff; }
+.ver > *::after { content: ""; position: absolute; inset: auto 0 6px; height: 1px; background: rgba(240, 228, 206, 0.28); }
+.ver > [aria-current]::after { height: 2px; background: var(--lamp); }
+.ver small { margin-left: 3px; font: 500 11px/1 var(--font-ui), sans-serif; color: var(--lamp-soft); vertical-align: 5px; }
 .nav-menu { display: none; }
-.plan-phone { display: none; }
-@media (max-width: 767px) {
-  .plan { display: none; }
-  .nav-in { grid-template-columns: 1fr auto; height: 72px; }
+.nav-drop { display: none; }
+@media (max-width: 1240px) { .nav-in { grid-template-columns: auto auto auto; justify-content: space-between; } }
+@media (max-width: 1023px) {
+  .plan, .nav-end .ver { display: none; }
+  .nav-in { grid-template-columns: 1fr auto; }
   .nav-menu { display: grid; }
-  .plan-phone { display: grid; margin: 0 12px; padding: 8px; border-radius: 16px; background: rgba(14, 11, 9, 0.97); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+  .nav-drop { display: block; margin: 0 12px; padding: 8px; border-radius: 16px; background: rgba(14, 11, 9, 0.97); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+  .plan-phone { display: grid; }
+  .nav-drop .ver { margin: 8px 4px 4px; }
+  .nav-drop .ver > * { flex: 1; text-align: center; font-size: 21px; }
   .plan-phone .plan-room { display: flex; justify-content: space-between; align-items: baseline; padding: 15px 14px; text-align: left; }
   .plan-phone .plan-name { font-size: 26px; }
   .plan-phone .plan-page { font-size: 15px; }
   .plan-phone .plan-room::after { left: 0; right: auto; top: 16px; bottom: 16px; width: 3px; height: auto; transform: scaleY(0); }
   .plan-phone .plan-room[aria-current]::after { transform: none; }
 }
+@media (max-width: 767px) { .nav-in { height: 72px; } }
 
 /* --- SETTINGS: a small popup under its gear, on a phone a sheet from below; the room stays in view behind --- */
 .set { margin: 80px var(--edge) auto auto; width: 348px; max-width: none; max-height: calc(100dvh - 104px); padding: 0; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; background: rgba(16, 13, 11, 0.96); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); overflow-y: auto; overscroll-behavior: contain; outline: none; }
@@ -2047,7 +2063,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .ride { display: none; }
 [data-ride] .ride { display: block; position: fixed; inset: 0; z-index: 80; overflow: hidden; background: #050404; animation: ride-lost 0.6s linear 24s forwards; }
 @keyframes ride-lost { to { opacity: 0; visibility: hidden; } } /* should the page's script never come */
-.ride-stage { --h: max(100svh, 50vw); position: absolute; left: 50%; top: 50%; height: var(--h); width: calc(var(--h) * 2); margin: calc(var(--h) / -2) 0 0 calc(var(--h) * -1); animation: ride-in 1.1s ease backwards, ride-settle 0.5s ease-out 5.5s; }
+.ride-stage { --h: max(100svh, 50vw); position: absolute; left: 50%; top: 50%; height: var(--h); width: calc(var(--h) * 2); margin: calc(var(--h) / -2) 0 0 calc(var(--h) * -1); animation: ride-in 1.1s ease backwards; }
 .ride-stage > * { position: absolute; }
 @keyframes ride-in { from { opacity: 0; } }
 @keyframes ride-settle { 0% { translate: 0; } 30% { translate: 0 0.35%; } 65% { translate: 0 -0.15%; } 100% { translate: 0; } }
@@ -2056,16 +2072,21 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .ride-doors i { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
 .ride-doors i + i { clip-path: inset(0 0 0 50%); }
 [data-ride] .ride-doors i { background: url("/lift/doors.webp") 0 0 / 100% 100%; }
-/* the landings going by behind the glass */
+[data-stop] .ride-stage { animation: ride-in 1.1s ease backwards, ride-settle 0.5s ease-out 2.1s; }
+/* the landings going by behind the glass: one to set off, then one after another for as long as it takes, and one to
+   stop at. The pace carries over from each to the next. The light on the cab keeps time with them */
 .ride-shaft { left: 38%; right: 38%; top: 21%; bottom: 0; overflow: hidden; background: #0b0908; }
-.ride-shaft i { position: absolute; inset: auto 0 0; height: 500%; background: repeating-linear-gradient(0deg, #1b130b 0 1%, #d49a52 1.4%, #f3cd8c 7%, #b77a3a 13%, #3a2413 15.4%, #070605 16.4% 20%); animation: ride-up 5.6s cubic-bezier(0.42, 0, 0.3, 1) both; }
-@keyframes ride-up { from { transform: none; } to { transform: translateY(80%); } }
+.ride-shaft i { position: absolute; inset: auto 0 0; height: 500%; background: repeating-linear-gradient(0deg, #1b130b 0 1%, #d49a52 1.4%, #f3cd8c 7%, #b77a3a 13%, #3a2413 15.4%, #070605 16.4% 20%); animation: ride-up 2.2s cubic-bezier(0.5, 0, 0.75, 0.5) both, ride-up 1.1s linear 2.2s infinite; }
+[data-stop] .ride-shaft i { animation: ride-stop 2.2s cubic-bezier(0.25, 0.5, 0.5, 1) both; }
+@keyframes ride-up { from { transform: none; } to { transform: translateY(20%); } }
+@keyframes ride-stop { from { transform: none; } to { transform: translateY(20%); } }
 /* their light on the cab */
-.ride-glow { inset: 0; background: radial-gradient(42% 60% at 50% 58%, rgba(255, 190, 110, 0.3), transparent 70%); mix-blend-mode: screen; animation: ride-glow 5.6s linear both; }
-@keyframes ride-glow { 0%, 16% { opacity: 0.8; } 26% { opacity: 0.1; } 34% { opacity: 0.8; } 41% { opacity: 0.1; } 47% { opacity: 0.8; } 54% { opacity: 0.1; } 61% { opacity: 0.8; } 70% { opacity: 0.1; } 84%, 100% { opacity: 0.9; } }
+.ride-glow { inset: 0; background: radial-gradient(42% 60% at 50% 58%, rgba(255, 190, 110, 0.3), transparent 70%); mix-blend-mode: screen; animation: ride-glow 2.2s cubic-bezier(0.5, 0, 0.75, 0.5) both, ride-glow 1.1s linear 2.2s infinite; }
+[data-stop] .ride-glow { animation: ride-glow-stop 2.2s cubic-bezier(0.25, 0.5, 0.5, 1) both; }
+@keyframes ride-glow { 0%, 100% { opacity: 0.8; } 45%, 60% { opacity: 0.1; } }
+@keyframes ride-glow-stop { 0%, 100% { opacity: 0.8; } 45%, 60% { opacity: 0.1; } }
 /* the dial's needle: G at the left, 4 at the right */
-.ride-needle { left: 50%; top: 7.8%; width: 0.16%; height: 8.9%; margin-left: -0.08%; border-radius: 40% 40% 0 0; background: linear-gradient(90deg, #6b1512, #a8261f 45%, #4d0d0b); transform-origin: 50% 100%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); animation: ride-needle 5.6s cubic-bezier(0.42, 0, 0.3, 1) both; }
-@keyframes ride-needle { from { transform: rotate(-79deg); } 96% { transform: rotate(80.5deg); } to { transform: rotate(79deg); } }
+.ride-needle { left: 50%; top: 7.8%; width: 0.16%; height: 8.9%; margin-left: -0.08%; border-radius: 40% 40% 0 0; background: linear-gradient(90deg, #6b1512, #a8261f 45%, #4d0d0b); transform-origin: 50% 100%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); transform: rotate(calc(-79deg + 158deg * var(--up, 0))); transition: transform 0.7s ease-out; }
 .ride-foot { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; padding: 90px var(--edge) clamp(20px, 3.4vh, 36px); background: linear-gradient(0deg, rgba(5, 4, 4, 0.88), transparent); transition: opacity 0.4s; }
 .ride-line { display: grid; font: 400 clamp(22px, 2.1vw, 32px) / 1.2 var(--font-display), Georgia, serif; color: var(--ink); text-wrap: balance; }
 .ride-line span { grid-area: 1 / 1; animation: ride-say 2.5s ease 0.7s both; }
