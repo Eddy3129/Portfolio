@@ -1,6 +1,7 @@
 import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/layout/Navbar";
+import Ride from "../components/home/Ride";
 import Centre from "../components/centre/Centre";
 import { boards } from "@/lib/centre/boards";
 import { getProjects } from "@/lib/actions";
@@ -54,6 +55,7 @@ export default async function RootLayout({ children }) {
       <body className="antialiased text-[#e0e0e0]">
         <script dangerouslySetInnerHTML={{ __html: boards }} />
         <Centre projects={projects} />
+        <Ride />
         <Navbar />
         <main className="relative z-10 min-h-screen">{children}</main>
         <Analytics />

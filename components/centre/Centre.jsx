@@ -35,7 +35,7 @@ const onMotionChange = (fn) => {
 
 // The persistent building behind every page. Pages render their HTML on top; the route picks the camera shot.
 export default function Centre({ projects = [] }) {
-  const pathname = usePathname();
+  const route = usePathname();
   const router = useRouter();
   const ok = useSyncExternalStore(noop, canRender, () => false);
   const calm = useSettings().calm, reduced = useSyncExternalStore(onMotionChange, prefersReduced, () => false) || calm;
@@ -48,6 +48,9 @@ export default function Centre({ projects = [] }) {
   }, [router]);
 
   useEffect(() => setCentre({ coming: ok }), [ok]);
+
+  // in the lift the building is already seen from reception, though the page may still be on its way (components/home/Ride.jsx)
+  const pathname = ok && route === "/" && document.documentElement.dataset.ride === "" ? "/contact" : route;
 
   if (!ok) return <div className="centre-fallback" aria-hidden="true" />;
   return (

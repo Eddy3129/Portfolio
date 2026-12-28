@@ -2072,6 +2072,10 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .ride-line span + span { animation: cin-in 0.8s ease 3.4s both; }
 @keyframes ride-say { 0%, 100% { opacity: 0; } 25%, 80% { opacity: 1; } }
 .ride-acts { display: flex; gap: 6px; margin-left: auto; }
+/* held down, the line under it fills, and then you are out (HOLD in Ride.jsx) */
+.ride-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ride-hold:not([data-down]) .act-label::after { transform: scaleX(0); }
+.ride-hold[data-down] .act-label::after { transform: none; transition: transform 0.8s linear; }
 /* out: the doors run back into the walls, and you step through */
 [data-ride="open"] .ride { background: none; pointer-events: none; }
 [data-ride="open"] .ride-shaft { opacity: 0; transition: opacity 0.5s 0.45s; }
@@ -2081,9 +2085,9 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 [data-ride="open"] .ride-foot { opacity: 0; }
 [data-ride="skip"] .ride { opacity: 0; pointer-events: none; transition: opacity 0.45s; }
 /* the page's own words wait for the doors */
-[data-ride] :is(.lobby, .nav, .world-wait) { opacity: 0; transition: none; }
-:is(.lobby, .nav) { transition: opacity 0.9s; }
-[data-ride="skip"] :is(.lobby, .nav) { opacity: 1; transition: opacity 0.9s; }
+[data-ride] :is(main, .nav, .world-wait) { opacity: 0; transition: none; }
+:is(main, .nav) { transition: opacity 0.9s; }
+[data-ride="skip"] :is(main, .nav) { opacity: 1; transition: opacity 0.9s; }
 
 /* ---- the record in the corner (components/centre/Vinyl.jsx) ---- */
 .vinyl { --d: 78px; position: fixed; top: 98px; right: var(--edge); z-index: 30; display: flex; align-items: center; pointer-events: none; transition: opacity 0.6s; }

@@ -186,7 +186,7 @@ function CameraRig({ pathname, reduced, ground }) {
       }
     }
     if (first.current && !reduced && room === "desk" && desk === "lobby") {
-      // straight to this page: the same walk up to the counter
+      // straight to this page, or up in the lift: the same walk up to the counter
       first.current = false;
       const start = { p: to.p.clone().addScaledVector(flat(to.t.clone().sub(to.p)), -UP_TO), fov: to.fov };
       start.t = start.p.clone().add(to.t).sub(to.p);
@@ -194,23 +194,13 @@ function CameraRig({ pathname, reduced, ground }) {
       camera.lookAt(start.t);
       camera.fov = to.fov;
       camera.updateProjectionMatrix();
-      flight.current = walkTo(start, to, null, { dur: 2.9, a: 0.2, b: 0.55 });
+      const walk = flight.current = walkTo(start, to, null, { dur: 2.9, a: 0.2, b: 0.55 });
+      if (document.documentElement.dataset.ride === "") {
+        // by the lift: not before its doors open
+        walk.held = true;
+        addEventListener("centre:out", () => { walk.held = false; }, { once: true });
+      }
       setCentre({ arrived: false });
-      return;
-    }
-    if (first.current && !reduced && !room && document.documentElement.hasAttribute("data-ride")) {
-      // out of the lift: held high and close over the building till the doors open, then drawn back to take it all in
-      first.current = false;
-      const start = { p: to.p.clone().sub(to.t).multiplyScalar(0.62).add(to.t).setY(to.p.y * 0.86), t: to.t.clone().add(new THREE.Vector3(3, 0, -4)), fov: to.fov };
-      camera.position.copy(start.p);
-      look.current.copy(start.t);
-      camera.lookAt(look.current);
-      camera.fov = to.fov;
-      camera.updateProjectionMatrix();
-      setCentre({ arrived: false });
-      let gone = false;
-      const go = () => { if (gone) return; gone = true; if (!lastRoom.current && !flight.current) flight.current = { from: start, to, mid: start.p.clone().lerp(to.p, 0.5), t: 0, dur: 4.2 }; };
-      addEventListener("centre:out", go, { once: true });
       return;
     }
     if (first.current || reduced) {
@@ -368,7 +358,7 @@ function CameraRig({ pathname, reduced, ground }) {
     const inCinema = ROOM_OF_ROUTE[pathname] === "cinema";
     if (f) {
       // a dropped frame pauses the flight rather than skipping it ahead
-      const dtc = Math.min(dt, 0.05);
+      const dtc = f.held ? 0 : Math.min(dt, 0.05);
       if (f.entrance) {
         const was = f.clock;
         f.clock = Math.min(ENTRANCE, was + dtc);
