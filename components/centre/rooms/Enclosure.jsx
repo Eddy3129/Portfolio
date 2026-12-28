@@ -229,7 +229,7 @@ export default function Enclosure({ pathname }) {
       onAir: new THREE.MeshBasicMaterial({ map: onAirTexture() }),
       glow: new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
       posters: POSTERS.map((p) => new THREE.MeshStandardMaterial({ map: posterTexture(p), roughness: 0.6 })),
-      ink: new THREE.MeshStandardMaterial({ map: shanshui(), roughness: 0.9 }),
+      scrolls: ["green", "snow"].map((s) => new THREE.MeshStandardMaterial({ map: shanshui(s), roughness: 0.9 })),
       street: farView({ url: "/textures/square.webp", part: [0.56, 1, 0.2, 0.72], ahead: 0.79, facing: 1, tint: [0.66, 0.62, 0.6] }) /* a lit square at night */,
     };
   }, []);
@@ -244,8 +244,8 @@ export default function Enclosure({ pathname }) {
       <Span a={[S.x0, 1.1, S.z1 - 0.16]} b={[S.x1, TOP, S.z1 + 0.16]} m={tex.silk} />
       <Span a={[S.x0, 1.04, S.z1 - 0.22]} b={[S.x1, 1.14, S.z1 - 0.14]} m={M.timber} />
 
-      {/* over the daybed and the books, a landscape scroll apiece; velvet across the way to the cinema */}
-      {[-18.7, -12.6].map((x) => <mesh key={x} material={tex.ink} position={[x, 2.5, S.z1 - 0.175]} rotation-y={Math.PI}><planeGeometry args={[0.95, 2.3]} /></mesh>)}
+      {/* over the daybed and the books, a landscape scroll apiece, each its own; velvet across the way to the cinema */}
+      {[-18.7, -12.6].map((x, i) => <mesh key={x} material={tex.scrolls[i]} position={[x, 2.5, S.z1 - 0.175]} rotation-y={Math.PI}><planeGeometry args={[0.95, 2.3]} /></mesh>)}
       <mesh material={tex.velvet} position={[-12.25, 1.5, S.z0 - 0.12]}><planeGeometry args={[3.4, 3]} /></mesh>
       <OnAir glass={tex.onAir} glow={tex.glow} position={[-12.25, 4.0, S.z0 + 0.235]} />
 

@@ -32,7 +32,8 @@ export function ease(q, to, dt, slow = 0.16) {
   for (const n of ["lean", "twist", "sway"]) q[n] += (to[n] - q[n]) * k;
   list(q.look, to.look, quick);
   q.eyes = to.eyes;
-  q.hands.forEach((h, i) => { const t = to.hands[i]; spring(h.at, t.at, dt, slow); spring(h.turn, t.turn, dt, slow); spring((h.more ??= [h.tip, h.curl]), [t.tip, t.curl], dt, slow); [h.tip, h.curl] = h.more; h.out = t.out; });
+  q.pelvis = to.pelvis;
+  q.hands.forEach((h, i) => { const t = to.hands[i]; spring(h.at, t.at, dt, slow); spring(h.turn, t.turn, dt, slow); spring((h.more ??= [h.tip, h.curl]), [t.tip, t.curl], dt, slow); [h.tip, h.curl] = h.more; h.out = t.out; h.pole = t.pole; });
   q.feet = to.feet;
 }
 // eyes that blink now and then, and glow a little with each word while talking

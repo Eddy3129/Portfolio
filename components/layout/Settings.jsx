@@ -24,7 +24,7 @@ function Slider({ label, k, min, max, value, disabled }) {
   );
 }
 const PICTURE = [["auto", "Auto"], ["sharp", "Sharper"], ["fast", "Faster"]];
-const KEYS = [["W A S D", "Move"], ["Shift", "Run"], ["Mouse", "Look round (click to capture)"], ["E", "Use, open"], ["F", "Main action"], ["A D", "Previous, next"], ["Space", "Play, pause, skip"], ["R", "New game"], ["Z", "Undo"], ["M", "Sound on or off"], ["Esc", "Step back, free the mouse"]];
+const KEYS = [["W A S D", "Move"], ["Shift", "Run"], ["Mouse", "Look round"], ["Q", "Free the mouse, or look with it"], ["Click", "Use what the dot is on"], ["E", "Use, open"], ["F", "Main action"], ["A D", "Previous, next"], ["Space", "Play, pause, skip"], ["N", "Next song"], ["R", "New game"], ["Z", "Undo"], ["M", "Sound on or off"], ["Esc", "Step back, free the mouse"]];
 
 export default function Settings() {
   const box = useRef(null), s = useSettings(), sound = useSound();
@@ -69,7 +69,8 @@ export default function Settings() {
             <h3>Sound</h3>
             <Toggle label="Sound" checked={sound} onChange={(on) => SFX.setOn(on)} />
             <Slider label="Volume" k="volume" min={0} max={100} value={s.volume} disabled={!sound} />
-            <p className="set-credit">Voices by <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">elevenlabs.io</a></p>
+            <Slider label="Music" k="music" min={0} max={100} value={s.music} disabled={!sound} />
+            <p className="set-credit">Voices by <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">elevenlabs.io</a>. Music made with <a href="https://suno.com" target="_blank" rel="noopener noreferrer">Suno</a></p>
           </section>
           <section aria-label="Movement">
             <h3>Movement</h3>

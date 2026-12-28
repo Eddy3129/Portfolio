@@ -10,7 +10,7 @@ import { inSight } from "@/lib/centre/sight";
 import { getCentre } from "@/lib/centre/store";
 import { rolled, stride, strider } from "@/lib/centre/strider";
 import { localTo, PLINTHS } from "@/lib/centre/world";
-import { Android, pose, rest, STAND } from "./Android";
+import { Android, gait, pose, rest, STAND } from "./Android";
 import { blink, chatter, ease, lookAt } from "./Staff";
 
 const { sin, cos, min, hypot, atan2, PI } = Math;
@@ -24,7 +24,6 @@ export default function Stroller({ ground, reduced }) {
   useFrame(({ camera, clock }, dtRaw) => {
     const s = m.current, w = s.w, g = ground.current, b = body.current, t = clock.elapsedTime, dt = min(dtRaw, 0.05), st = getCentre();
     if (!g || !b) return;
-    if (!g || !b) return;
     if (process.env.NODE_ENV === "development") window.__stroller = s;
     const seen = inSight(camera).includes("museum");
     root.current.visible = seen;
@@ -37,28 +36,18 @@ export default function Stroller({ ground, reduced }) {
     while (s.way.length > 1 && hypot(s.way[0][0] - w.x, s.way[0][1] - w.z) < 0.4) s.way.shift();
     const chat = st.talk?.who === "visitor", dx = camera.position.x - w.x, dz = camera.position.z - w.z, far = hypot(dx, dz), ahead = (-sin(w.yaw) * dx - cos(w.yaw) * dz) / (far || 1);
     const held = chat || (!off && far < 1.3 && ahead > 0.3), last = s.way.length === 1;
-    const there = stride(w, dt, { goal: held ? null : s.way[0], face: last ? face : null, pace: off ? 1.15 : 0.95, through: !last });
+    const there = stride(w, dt, { goal: held ? null : s.way[0], face: last ? face : null, pace: off ? 1.25 : 1.1, through: !last });
     if (there && last && !off && !chat && !reduced && (s.wait += dt) > 11) { s.n = (s.n + 1) % ORDER.length; s.wait = 0; s.way = null; }
-    for (const f of w.feet) f.fell = false;
     crowd.visitor.x = w.x;
     crowd.visitor.z = w.z;
     root.current.position.set(w.x, 0, w.z);
     root.current.rotation.y = w.yaw;
 
-    const pose_ = rest(), c = cos(w.yaw), n = sin(w.yaw), going = clamp(w.v / 0.9), roll = [rolled(w, 0), rolled(w, 1)];
-    pose_.feet = w.feet.map((f, k) => { const x = f.x - w.x, z = f.z - w.z; return { x: x * c - z * n, y: 0, z: x * n + z * c, yaw: wrap(f.yaw - w.yaw), lift: f.lift, pitch: roll[k].pitch, rise: roll[k].rise }; });
-    // how far the left leg is ahead of the right, -1 to 1, and which of them bears the weight
-    const lead = clamp((roll[0].ahead - roll[1].ahead) / 2, -1, 1) * going, bears = (w.feet[0].from ? sin(PI * w.feet[0].u) : 0) - (w.feet[1].from ? sin(PI * w.feet[1].u) : 0);
-    // the hips ride over the standing leg and highest as it passes under; they turn with the leading leg, the
-    // shoulders against it, and the arms go with the shoulders
-    pose_.hip = [bears * 0.022 * going, STAND + (0.012 - 0.036 * lead * lead) * going + (going ? 0 : 0.0025 * sin(t * 1.6)), 0.012 * going];
-    pose_.sway = -bears * 0.03 * going;
-    pose_.lean = 0.03 + 0.03 * going;
-    pose_.twist = lead * 0.17;
-    pose_.hands = pose_.hands.map((h, k) => {
-      const side = k ? 1 : -1, swing = side * lead * 0.27, fore = Math.max(0, swing); // forward with the other leg
-      return { ...h, at: [side * (0.255 - fore * 0.14), 0.845 + fore * 0.42 + Math.max(0, -swing) * 0.13, -0.07 - swing], turn: [-1.25 + fore * 2.3 + Math.min(0, swing) * 1.3, 0, -side * 1.3], curl: 0.5, out: 0.2 };
-    });
+    // the feet where they are, and the rest as someone walking holds it
+    const pose_ = rest(), c = cos(w.yaw), n = sin(w.yaw), big = w.big;
+    pose_.feet = w.feet.map((f, k) => { const x = f.x - w.x, z = f.z - w.z, r = rolled(w, k); return { x: x * c - z * n, y: 0, z: x * n + z * c, yaw: wrap(f.yaw - w.yaw), pitch: r.pitch, rise: r.rise }; });
+    pose_.hip[1] = STAND + 0.0025 * sin(t * 1.6);
+    pose_.lean = 0.03;
     const looking = there && last && !off && !chat;
     if (looking && s.wait > 1.2) {
       // one arm across, the other hand to the chin
@@ -67,14 +56,15 @@ export default function Stroller({ ground, reduced }) {
       pose_.lean = 0.07;
       pose_.sway = 0.02 * sin(t * 0.5);
     }
+    gait(pose_, w.phase, big);
     const you = [camera.position.x, camera.position.z];
     pose_.look = chat || (far < 2.4 && ahead > -0.1 && !looking) ? lookAt(w.x, w.z, w.yaw, you, camera.position.y) : looking ? lookAt(w.x, w.z, w.yaw, [p.x + sin(t * 0.4) * 0.4, p.z], 1.15) : [sin(t * 0.5) * 0.15, -0.03, 0];
     pose_.look[0] -= pose_.twist;
     pose_.look[1] += pose_.lean;
     if (looking) pose_.look[2] = 0.07 * sin(t * 0.33);
     pose_.eyes = blink(t, 2) * (chat && st.talk.live ? 0.72 + 0.28 * chatter(t) : 1);
-    ease(q.current, pose_, dt, going > 0.1 ? 0.07 : 0.26);
-    if (going > 0.1) for (const k of ["twist", "sway"]) q.current[k] += (pose_[k] - q.current[k]) * 0.6; // no lag behind the feet
+    // standing, one bearing melts into the next; walking, nothing may lag behind the feet
+    ease(q.current, pose_, dt, 0.26 * (1 - big) ** 2 + 0.012);
     pose(b, q.current);
   });
   return <group ref={root}><Android bodyRef={body} colour="#5a1f22" /></group>;

@@ -16,6 +16,7 @@ import { HEADS, RAILS, SLOTS, STANDS } from "@/lib/centre/gallery";
 import { BAKE, LIVE } from "@/lib/centre/bake";
 import { reflects } from "@/lib/centre/worn";
 import { layerOf } from "@/lib/centre/mirror";
+import { Radio } from "./Players";
 
 const R = ROOMS.museum, MIRRORED = layerOf(1);
 const mat = (color, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -310,6 +311,7 @@ export default function Fittings({ inside, active, projects }) {
       <Barriers />
       <Grilles />
       <Signs />
+      <Radio room="museum" ry={-1.1} />
       <Scans active={active} />
     </group>
   );

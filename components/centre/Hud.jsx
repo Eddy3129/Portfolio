@@ -6,12 +6,15 @@ import LookHint from "./LookHint";
 import Talk from "./Talk";
 import Action from "@/components/ui/Action";
 import { useCentre } from "@/lib/centre/store";
+import { freeMouse } from "@/lib/centre/useOnFoot";
 import { ROOM_OF_ROUTE } from "@/lib/centre/world";
 
 const Key = ({ children }) => <kbd className="act-key">{children}</kbd>;
 
 export default function Hud({ pathname }) {
   const aim = useCentre((s) => s.aim);
+  useCentre((s) => s.hush || s.stopped); // a player's prompt says what pressing it will do now
+  const cursor = useCentre((s) => s.cursor);
   const locked = useCentre((s) => s.locked);
   const talk = useCentre((s) => !!(s.talk || s.tour)); // a robot has the foot of the view
   const walked = useCentre((s) => s.walked);
@@ -32,13 +35,13 @@ export default function Hud({ pathname }) {
               <span className="hud-wasd"><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key></span> Move <Key>Shift</Key> Run
             </p>
           )}
-          {!locked && looked && <p className="hud-mouse">Click to look with the mouse, or drag</p>}
           <p className="hud-touch">Tap the floor to walk</p>
         </div>
       )}
       <Talk />
       {!looked && !talk && <LookHint />}
-      {locked && looked && <p className="hud-out" aria-hidden="true"><Key>Esc</Key> frees the mouse</p>}
+      {/* the way between looking round with the mouse and clicking with it; the key is read with the others (useOnFoot.js) */}
+      {looked && !talk && <Action cap="Q" className="hud-free" aria-pressed={cursor} onAct={freeMouse}>{cursor ? "Look with the mouse" : "Free the mouse"}</Action>}
     </div>
   );
 }

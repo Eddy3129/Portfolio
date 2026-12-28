@@ -189,71 +189,6 @@ canvas {
   }
 }
 
-/* --- PAGE TRANSITIONS (React <ViewTransition>, see app/template.jsx) --- */
-@keyframes page-out {
-  to {
-    opacity: 0;
-    transform: translateY(-8px);
-    filter: blur(4px);
-  }
-}
-@keyframes page-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
-  }
-}
-::view-transition-old(.page-exit) {
-  animation: page-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
-}
-::view-transition-new(.page-enter) {
-  animation: page-in 320ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
-}
-
-/* About tabs: old panel lifts away, new one rises in (components/about/AboutTabs.jsx) */
-@keyframes tab-out {
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
-    filter: blur(3px);
-  }
-}
-@keyframes tab-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-    filter: blur(3px);
-  }
-}
-::view-transition-old(.tab-out) {
-  animation: tab-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
-}
-::view-transition-new(.tab-in) {
-  animation: tab-in 380ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
-}
-
-/* Navbar stays put while pages swap underneath */
-::view-transition-group(site-header) {
-  animation: none;
-  z-index: 100;
-}
-::view-transition-old(site-header) {
-  display: none;
-}
-::view-transition-new(site-header) {
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-  }
-}
-
 /* --- THE CENTRE: the persistent 3D building behind every page --- */
 :root {
   --lamp: #ffb547;
@@ -274,7 +209,10 @@ canvas {
 /* until the room can be drawn, say so rather than leave a black page */
 .world-wait { position: fixed; inset: 50% 0 auto; text-align: center; font: 400 24px/1 var(--font-display), Georgia, serif; color: var(--ink-2); pointer-events: none; animation: cin-in 0.6s ease 0.4s both; }
 body:has(:is(.centre-canvas[data-live], .world-error)) .world-wait { display: none; }
-.centre-dip { position: absolute; inset: 0; background: #050404; opacity: 0; pointer-events: none; }
+/* these stand on a dark drawn into the picture itself (components/centre/Scrim.jsx) */
+body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) :is(.nav, .talk, .tour, .hall-prompt, .hall-bar, .studio-hint, .studio-bar, .desk-line) { background: none; }
+@media (min-width: 901px) { body:has(.centre-canvas[data-live][data-scrim]:not([data-scrolled])) .lobby::before { display: none; } }
+.centre-dip { position: absolute; inset: 0; background: #050404; opacity: 0; visibility: hidden; pointer-events: none; }
 .world-error {
   position: fixed;
   left: 16px;
@@ -366,7 +304,7 @@ body:has(:is(.centre-canvas[data-live], .world-error)) .world-wait { display: no
 @media (max-width: 767px) { .set { margin: auto 0 0; width: 100%; max-height: 78dvh; border-radius: 20px 20px 0 0; } }
 /* less motion, asked for here and not by the system */
 [data-calm] :is(*, *::before, *::after) { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-[data-nohints] :is(.hud-how, .hud-out, .hall-tip, .look) { display: none; }
+[data-nohints] :is(.hud-how, .hall-tip, .look) { display: none; }
 
 /* --- LOBBY (home) --- */
 .lobby {
@@ -387,6 +325,7 @@ body:has(:is(.centre-canvas[data-live], .world-error)) .world-wait { display: no
 }
 .lobby > * {
   position: relative;
+  animation: cin-in 0.45s ease backwards;
 }
 .lobby-intro {
   max-width: 34rem;
@@ -1265,9 +1204,9 @@ body:has(.hud) { user-select: none; -webkit-user-select: none; }
 @keyframes prompt-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
 .hud-how { position: absolute; left: var(--edge); bottom: calc(var(--foot) + 4px); display: grid; gap: 12px; font: 400 14px var(--font-ui), sans-serif; color: #f3ead9; text-shadow: 0 1px 6px #000, 0 0 2px #000; animation: cin-in 0.6s ease 1s both; }
 .hud-how .act-key { display: inline-grid; }
-.hud-out { position: absolute; right: var(--edge); bottom: var(--foot); font: 400 13px var(--font-ui), sans-serif; color: #d9ccb6; text-shadow: 0 1px 5px #000; animation: hud-go 5s ease both; }
-.hud-out .act-key { display: inline-grid; margin-right: 6px; }
-@keyframes hud-go { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.hud-free { position: absolute; right: calc(var(--edge) - 14px); bottom: calc(var(--foot) - 12px); pointer-events: auto; }
+.hud-free .act-label { font-size: 18px; }
+@media (pointer: coarse) { .hud-free { display: none; } }
 /* how to look round: the head that shows it, what to do, and how nearly you have it */
 .look { position: absolute; right: var(--edge); bottom: var(--foot); display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 4px; padding: 0 0 2px; color: #f3ead9; text-shadow: 0 1px 10px #000, 0 0 3px rgba(0, 0, 0, 0.6); animation: cin-in 0.6s ease 1.2s both; transition: opacity 0.5s 0.9s; }
 .look[data-done] { opacity: 0; }
@@ -1767,23 +1706,6 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   box-shadow: 0 0 0 1px rgba(43, 38, 34, 0.14);
 }
 .studio-icon img { width: 22px; height: 22px; object-fit: contain; }
-.studio-langs {
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-.studio-langs li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: #fbf9f4;
-  box-shadow: 0 0 0 1px rgba(43, 38, 34, 0.14);
-  font: 400 17px var(--font-display), Georgia, serif;
-  color: #1d1916;
-}
-.studio-langs img { width: 30px; height: 30px; border-radius: 999px; object-fit: cover; }
 @media (max-width: 720px) {
   .studio-tabs { margin: 18px -11px 0; padding: 10px 11px 8px; top: -26px; }
 }
@@ -1998,7 +1920,6 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   opacity: 0.92;
 }
 .scroll .studio-tabs { background: var(--paper); margin: 22px -32px 0; padding: 12px 32px 10px; top: -30px; }
-.scroll .studio-langs li,
 .scroll .studio-icon { background: #f7f0de; }
 @keyframes scroll-unroll {
   from { clip-path: inset(0 0 calc(100% - 24px) 0); }
@@ -2119,3 +2040,108 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   .studio-hint { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
   body:has(.studio-hint) .hud-how { bottom: 208px; }
 }
+
+/* ---- the lift (components/home/Ride.jsx) ----
+   The stage is 2:1, the size of its pictures, and covers the window; the doorway is 22.67% of its width, from 21.67% of
+   its height down. */
+.ride { display: none; }
+[data-ride] .ride { display: block; position: fixed; inset: 0; z-index: 80; overflow: hidden; background: #050404; animation: ride-lost 0.6s linear 24s forwards; }
+@keyframes ride-lost { to { opacity: 0; visibility: hidden; } } /* should the page's script never come */
+.ride-stage { --h: max(100svh, 50vw); position: absolute; left: 50%; top: 50%; height: var(--h); width: calc(var(--h) * 2); margin: calc(var(--h) / -2) 0 0 calc(var(--h) * -1); animation: ride-in 1.1s ease backwards, ride-settle 0.5s ease-out 5.5s; }
+.ride-stage > * { position: absolute; }
+@keyframes ride-in { from { opacity: 0; } }
+@keyframes ride-settle { 0% { translate: 0; } 30% { translate: 0 0.35%; } 65% { translate: 0 -0.15%; } 100% { translate: 0; } }
+.ride-cab, .ride-doors { inset: 0; }
+[data-ride] .ride-cab { background: url("/lift/cab.webp") 0 0 / 100% 100%; }
+.ride-doors i { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
+.ride-doors i + i { clip-path: inset(0 0 0 50%); }
+[data-ride] .ride-doors i { background: url("/lift/doors.webp") 0 0 / 100% 100%; }
+/* the landings going by behind the glass */
+.ride-shaft { left: 38%; right: 38%; top: 21%; bottom: 0; overflow: hidden; background: #0b0908; }
+.ride-shaft i { position: absolute; inset: auto 0 0; height: 500%; background: repeating-linear-gradient(0deg, #1b130b 0 1%, #d49a52 1.4%, #f3cd8c 7%, #b77a3a 13%, #3a2413 15.4%, #070605 16.4% 20%); animation: ride-up 5.6s cubic-bezier(0.42, 0, 0.3, 1) both; }
+@keyframes ride-up { from { transform: none; } to { transform: translateY(80%); } }
+/* their light on the cab */
+.ride-glow { inset: 0; background: radial-gradient(42% 60% at 50% 58%, rgba(255, 190, 110, 0.3), transparent 70%); mix-blend-mode: screen; animation: ride-glow 5.6s linear both; }
+@keyframes ride-glow { 0%, 16% { opacity: 0.8; } 26% { opacity: 0.1; } 34% { opacity: 0.8; } 41% { opacity: 0.1; } 47% { opacity: 0.8; } 54% { opacity: 0.1; } 61% { opacity: 0.8; } 70% { opacity: 0.1; } 84%, 100% { opacity: 0.9; } }
+/* the dial's needle: G at the left, 4 at the right */
+.ride-needle { left: 50%; top: 7.8%; width: 0.16%; height: 8.9%; margin-left: -0.08%; border-radius: 40% 40% 0 0; background: linear-gradient(90deg, #6b1512, #a8261f 45%, #4d0d0b); transform-origin: 50% 100%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); animation: ride-needle 5.6s cubic-bezier(0.42, 0, 0.3, 1) both; }
+@keyframes ride-needle { from { transform: rotate(-79deg); } 96% { transform: rotate(80.5deg); } to { transform: rotate(79deg); } }
+.ride-foot { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; padding: 90px var(--edge) clamp(20px, 3.4vh, 36px); background: linear-gradient(0deg, rgba(5, 4, 4, 0.88), transparent); transition: opacity 0.4s; }
+.ride-line { display: grid; font: 400 clamp(22px, 2.1vw, 32px) / 1.2 var(--font-display), Georgia, serif; color: var(--ink); text-wrap: balance; }
+.ride-line span { grid-area: 1 / 1; animation: ride-say 2.5s ease 0.7s both; }
+.ride-line span + span { animation: cin-in 0.8s ease 3.4s both; }
+@keyframes ride-say { 0%, 100% { opacity: 0; } 25%, 80% { opacity: 1; } }
+.ride-acts { display: flex; gap: 6px; margin-left: auto; }
+/* out: the doors run back into the walls, and you step through */
+[data-ride="open"] .ride { background: none; pointer-events: none; }
+[data-ride="open"] .ride-shaft { opacity: 0; transition: opacity 0.5s 0.45s; }
+[data-ride="open"] .ride-doors i { transform: translateX(-11.6%); transition: transform 1.7s cubic-bezier(0.5, 0, 0.2, 1) 0.4s; }
+[data-ride="open"] .ride-doors i + i { transform: translateX(11.6%); }
+[data-ride="open"] .ride-stage { transform: scale(2.7); transform-origin: 50% 58%; opacity: 0; transition: transform 1.9s cubic-bezier(0.55, 0, 0.5, 1) 1.4s, opacity 0.7s linear 2.5s; }
+[data-ride="open"] .ride-foot { opacity: 0; }
+[data-ride="skip"] .ride { opacity: 0; pointer-events: none; transition: opacity 0.45s; }
+/* the page's own words wait for the doors */
+[data-ride] :is(.lobby, .nav, .world-wait) { opacity: 0; transition: none; }
+:is(.lobby, .nav) { transition: opacity 0.9s; }
+[data-ride="skip"] :is(.lobby, .nav) { opacity: 1; transition: opacity 0.9s; }
+
+/* ---- the record in the corner (components/centre/Vinyl.jsx) ---- */
+.vinyl { --d: 78px; position: fixed; top: 98px; right: var(--edge); z-index: 30; display: flex; align-items: center; pointer-events: none; transition: opacity 0.6s; }
+body:has(.cin[data-idle]) .vinyl:not(:hover, :focus-within, [data-fresh]), [data-ride] .vinyl, body:not(:has(.centre-canvas[data-live])) .vinyl { opacity: 0; }
+[data-ride] .vinyl, body:not(:has(.centre-canvas[data-live])) .vinyl { visibility: hidden; }
+.vinyl-disc { position: relative; flex: none; width: var(--d); height: var(--d); border-radius: 50%; cursor: pointer; pointer-events: auto; transition: scale 0.3s ease-out; }
+.vinyl-disc:active { scale: 0.96; }
+.vinyl :is(button):focus-visible { outline: 1px solid var(--lamp); outline-offset: 3px; }
+.vinyl-rec { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55); animation: vinyl-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.16s backwards; }
+.vinyl-rec[data-first] { animation: none; }
+.vinyl-rec[data-off] { animation: vinyl-off 0.42s cubic-bezier(0.55, 0, 0.8, 0.4) both; }
+@keyframes vinyl-in { from { transform: perspective(420px) translateX(calc(var(--way) * 110%)) rotateY(calc(var(--way) * -80deg)) scale(0.82); opacity: 0; } }
+@keyframes vinyl-off { to { transform: perspective(420px) translateX(calc(var(--way) * -85%)) rotateY(calc(var(--way) * 80deg)) scale(0.82); opacity: 0; } }
+/* grooves, rim and the light on them are one picture: they look the same however far round they are, so only the label turns */
+.vinyl-plate { position: absolute; inset: 0; display: grid; place-items: center; background: url("/hud/vinyl.webp") 0 0 / 100% 100%; }
+@keyframes vinyl-spin { to { transform: rotate(360deg); } }
+.vinyl-plate b { display: grid; place-items: center; width: 42%; height: 42%; border-radius: 50%; font: 600 calc(var(--d) * 0.215) / 1 "Songti SC", "Noto Serif SC", serif; color: #f1d9a4; background: radial-gradient(circle, transparent 61%, rgba(241, 217, 164, 0.6) 62% 65%, transparent 66%), var(--label); padding-bottom: calc(var(--d) * 0.027); animation: vinyl-spin 1.8s linear infinite; }
+.vinyl-arm { position: absolute; top: -9%; right: -21%; width: 50%; height: 100%; overflow: visible; fill: none; stroke: #d9b36c; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 77.5% 11.25%; transform: rotate(-27deg); transition: transform 0.7s cubic-bezier(0.5, 0, 0.2, 1); }
+.vinyl[data-on] .vinyl-arm { transform: rotate(8deg); }
+.vinyl-arm circle { fill: #2a2119; }
+.vinyl-arm .vinyl-pin { fill: #d9b36c; stroke: none; }
+.vinyl-arm .vinyl-head { stroke: #f1e2c2; stroke-width: 4.4; }
+/* the card is a capsule round the record: shut, it is a ring just wider than it; open, its left end runs out and uncovers
+   the words, which stay where they are. One curve for all of it, and it lingers a moment before it shuts */
+.vinyl-card { --ease: cubic-bezier(0.32, 0.72, 0, 1); display: grid; grid-template-columns: 0fr; margin-right: calc(var(--d) * -1 - 11px); padding-right: calc(var(--d) + 22px); border-radius: 50px; background: rgba(14, 11, 9, 0.9); box-shadow: inset 0 0 0 1px rgba(217, 179, 108, 0.28); opacity: 0; visibility: hidden; transition: grid-template-columns 0.5s var(--ease) 0.2s, opacity 0.22s linear 0.42s, visibility 0s 0.7s; }
+.vinyl-in { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 0; height: calc(var(--d) + 22px); overflow: hidden; border-radius: 50px 0 0 50px; visibility: hidden; opacity: 0; transition: opacity 0.2s linear 0.16s, visibility 0s 0.7s; }
+.vinyl-in > * { flex: none; width: 214px; padding-left: 26px; }
+.vinyl:is(:hover, :focus-within, :active, [data-fresh]) .vinyl-card { grid-template-columns: 1fr; opacity: 1; visibility: visible; pointer-events: auto; transition: grid-template-columns 0.55s var(--ease), opacity 0.12s linear; }
+.vinyl:is(:hover, :focus-within, :active, [data-fresh]) .vinyl-in { visibility: visible; opacity: 1; transition: opacity 0.35s linear 0.1s, visibility 0s; }
+.vinyl-card p { display: grid; gap: 2px; white-space: nowrap; animation: vinyl-name 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.18s backwards; }
+@keyframes vinyl-name { from { opacity: 0; transform: translateX(calc(var(--way) * 16px)); } }
+.vinyl-card strong { font: 600 18px/1.25 "Songti SC", "Noto Serif SC", serif; color: var(--ink); }
+.vinyl-card span { font: 400 13px/1.3 var(--font-ui), sans-serif; color: var(--ink-2); }
+.vinyl-head-row { display: flex; align-items: center; justify-content: space-between; }
+.vinyl-vol { display: flex; align-items: center; gap: 6px; color: var(--ink-2); cursor: pointer; transition: color 0.2s; }
+.vinyl-vol:hover { color: var(--ink); }
+.vinyl-vol svg { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.vinyl-wave { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.vinyl-vol input { width: 62px; height: 28px; margin: 0; appearance: none; background: linear-gradient(90deg, var(--lamp) var(--v), rgba(255, 240, 215, 0.24) var(--v)) center / 100% 2px no-repeat; cursor: pointer; }
+.vinyl-vol input::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; border-radius: 50%; background: #f1e2c2; transition: scale 0.2s; }
+.vinyl-vol input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #f1e2c2; }
+.vinyl-vol input:is(:hover, :active)::-webkit-slider-thumb { scale: 1.3; }
+.vinyl-vol input:focus-visible { outline: 1px solid var(--lamp); outline-offset: 2px; }
+.vinyl-acts { display: flex; align-items: center; }
+.vinyl-acts > :first-child { margin-left: -9px; }
+.vinyl-acts button { display: grid; place-items: center; min-width: 36px; height: 36px; color: var(--ink-2); cursor: pointer; transition: color 0.2s; }
+.vinyl-acts button:hover { color: var(--lamp); }
+.vinyl-acts svg { width: 20px; height: 20px; fill: currentColor; }
+.vinyl-acts .vinyl-room { padding: 0 8px; font: 400 16px/1 var(--font-display), Georgia, serif; white-space: nowrap; }
+.vinyl-room[aria-pressed="true"] { color: var(--lamp); }
+/* on a phone it sits in the nav's row, and its card drops down under it */
+@media (max-width: 767px) {
+  .vinyl { --d: 40px; top: 20px; right: calc(var(--edge) + 150px); z-index: 55; }
+  .vinyl-disc::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+  .vinyl-card { visibility: hidden; position: absolute; top: calc(100% + 16px); right: -150px; grid-template-columns: 1fr; margin: 0; padding: 0; border-radius: 14px; background: #120e0b; transform: translateY(-10px); transition: opacity 0.25s linear 0.15s, transform 0.4s var(--ease) 0.15s, visibility 0s 0.6s; }
+  .vinyl-in { height: auto; padding: 14px 20px 8px 0; border-radius: 14px; }
+  .vinyl-in > * { width: 250px; padding-left: 20px; }
+  .vinyl:is(:hover, :focus-within, :active, [data-fresh]) .vinyl-card { transform: none; transition: opacity 0.2s linear, transform 0.45s var(--ease); }
+}
+@media (pointer: coarse) { .vinyl-acts button { min-width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .vinyl-plate b, .vinyl-rec, .vinyl-card p { animation: none; } .vinyl *, .vinyl { transition-duration: 0.01ms; } }

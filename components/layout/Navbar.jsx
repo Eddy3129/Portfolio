@@ -10,8 +10,8 @@ import { SFX } from "@/lib/sfx";
 import { useSound } from "@/lib/settings";
 import Settings from "./Settings";
 
-// Each page is a room in the building, in the order of its plan: back row, then the street side.
-const PLAN = ["cinema", "museum", "studio", "desk"].map((k) => ({ k, ...ROOMS[k] }));
+// Each page is a room in the building, in the order you are shown round it: reception, then where the guide leads.
+const PLAN = ["desk", "museum", "cinema", "studio"].map((k) => ({ k, ...ROOMS[k] }));
 
 function Plan({ pathname, className, onGo }) {
   const light = (k) => () => setCentre({ hoverRoom: k });
@@ -52,7 +52,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   return (
-    <nav style={{ viewTransitionName: "site-header" }} className="nav" aria-label="Rooms">
+    <nav className="nav" aria-label="Rooms">
       <div className="nav-in">
         <Link href="/" className="nav-logo" onClick={() => setOpen(false)}><span>Eddy</span> Lim</Link>
         <Plan pathname={pathname} className="plan" />

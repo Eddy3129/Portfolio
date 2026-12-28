@@ -1,9 +1,8 @@
 "use client";
 
-// The about page is the study room (書房): the room is in the 3D world behind, and this is its printed label,
-// set like the museum's (paper, inset frame, a tombstone of facts). Its three tabs are the three things the study
-// holds, and each one turns the camera to its part of the room: the painting table and the tea set (the story),
-// the curio shelf (the toolkit), the armillary sphere (the languages).
+// The about page is the study room (書房), in the 3D world behind: the story is the scroll on its desk, and everything
+// else is a piece of the room to walk up to, one to the next with A and D (STUDY_PIECES). A phone is too narrow to
+// read the desk or the shelf from, so there the story and the toolkit come as a hanging scroll instead.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -18,7 +17,6 @@ import GoBar from "./GoBar";
 const TABS = [
   ["story", "Story"],
   ["tools", "Toolkit"],
-  ["languages", "Languages"],
 ];
 
 // words in the bio that lead somewhere else in the building, or out of it
@@ -71,9 +69,10 @@ export default function StudioLabel() {
   const scrollOpen = useCentre((s) => s.scrollOpen);
   const ink = useCentre((s) => s.scrollInk);
   const onDesk = tab === "story" && wide;
-  const at = STUDY_PIECES.findIndex((p) => p.k === tab), piece = STUDY_PIECES[at]; // up close to a piece of the room
+  const at = STUDY_PIECES.findIndex((p) => p.k === tab), piece = tab === "tools" && !wide ? undefined : STUDY_PIECES[at]; // up close to a piece of the room
   const open = tab !== "room" && !onDesk && !piece;
-  const step = (d) => pick(STUDY_PIECES[(at + d + STUDY_PIECES.length) % STUDY_PIECES.length].k);
+  const round = wide ? STUDY_PIECES : STUDY_PIECES.filter((p) => p.k !== "tools");
+  const step = (d) => pick(round[(round.indexOf(piece) + d + round.length) % round.length].k);
   const [leaving, setLeaving] = useState(false);
   const pick = (k) => {
     if (k === tab || leaving) return;
@@ -170,8 +169,6 @@ export default function StudioLabel() {
           ))}
         </nav>
       )}
-      {/* in the room the study is explored by clicking it: the desk opens the story, the shelf the toolkit, the
-          sphere the languages; a quiet hint says so, and real buttons stay for keyboards and screen readers */}
       {tab === "weiqi" && <GoBar onLeave={() => pick("room")} />}
       {piece && tab !== "weiqi" && (
         <nav className="hall-bar" aria-label={piece.name}>
@@ -181,6 +178,7 @@ export default function StudioLabel() {
           <span className="hall-now piece-now">
             <span><span lang="zh-Hant">{piece.zh}</span> {piece.name}</span>
             <small>{piece.line}</small>
+            {piece.k === "tools" && <span className="sr-only">{techStack.map((g) => `${g.title}: ${g.items.map((t) => t.name).join(", ")}`).join(". ")}</span>}
           </span>
           <Action cap="D" data-touch="→" onAct={() => step(1)} aria-label="Next piece" />
           <span className="hall-tip" aria-hidden="true">Drag to look round</span>
@@ -188,13 +186,11 @@ export default function StudioLabel() {
       )}
       {!open && !onDesk && !piece && (
         <>
-          {/* the shelf and the sphere stand off to the sides, out of this view, so they're named here as quiet links */}
           <nav className="studio-hint" aria-label="The study">
             <Action hot="1" onAct={() => pick("story")}>Read my story</Action>
             <Action hot="2" onAct={() => pick("tools")}>Toolkit</Action>
-            <Action hot="3" onAct={() => pick("languages")}>Languages</Action>
-            <Action hot="4" onAct={() => pick(STUDY_PIECES[0].k)}>Look around</Action>
-            <Action hot="5" onAct={() => pick("weiqi")}>Play weiqi</Action>
+            <Action hot="3" onAct={() => pick(STUDY_PIECES[0].k)}>Look around</Action>
+            <Action hot="4" onAct={() => pick("weiqi")}>Play weiqi</Action>
           </nav>
         </>
       )}
@@ -269,20 +265,6 @@ export default function StudioLabel() {
                       </ul>
                     </div>
                   ))}
-                </div>
-              )}
-
-              {tab === "languages" && (
-                <div role="tabpanel" id="studio-panel-languages" aria-labelledby="studio-tab-languages">
-                  <p className="hall-label-lede">Four languages, pinned on the globe inside the armillary sphere by the window.</p>
-                  <ul className="studio-langs">
-                    {spokenLanguages.map((l) => (
-                      <li key={l.name}>
-                        <Image src={l.icon} alt="" width={36} height={36} />
-                        <span>{l.name}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
               )}
 

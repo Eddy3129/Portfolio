@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import WorldBoundary from "./WorldBoundary";
 import Hud from "./Hud";
+import Vinyl from "./Vinyl";
 import { ROOM_OF_ROUTE } from "@/lib/centre/world";
 import { setCentre } from "@/lib/centre/store";
 import { useSettings } from "@/lib/settings";
@@ -56,6 +57,7 @@ export default function Centre({ projects = [] }) {
     </WorldBoundary>
     {ROOM_OF_ROUTE[pathname] && <p className="world-wait" role="status">Turning on the lights…</p>}
     <Hud pathname={pathname} />
+    <Vinyl />
     </>
   );
 }

@@ -24,7 +24,7 @@ import { stir } from "./DeskAir";
 import { worn } from "@/lib/centre/worn";
 
 // ---- the machine's measurements (metres, the typewriter's own frame: x right, y up, z toward the typist) ----
-const PITCH = 0.0037; // one character's carriage step
+const PITCH = 0.0049; // one character's carriage step
 const SHEET = { w: 0.21, h: 0.297 }; // A4 letterhead
 const LEAN = 0.33; // the sheet leans back from the platen onto the paper table
 const PLATEN = { y: 0.16, z: -0.083, r: 0.021, len: 0.33 };
@@ -41,7 +41,7 @@ const bedY = (z) => 0.028 + (0.165 - z) * 0.515;
 // ---- the sheet's canvas: px per metre, margins and line spacing, so a column is exactly a carriage step ----
 const SW = 768, SH = 1086, PXM = SW / SHEET.w, PP = PITCH * PXM;
 const ML = (SW - COLS * PP) / 2;
-const LH = 34, TOP = 226; // baseline of the first typed line
+const LH = 45, TOP = 232, K = 1.5; // baseline of the first typed line; how much finer than those pixels the sheet is drawn
 const baseline = (line) => TOP + line * LH;
 const carriageX = (col) => SHEET.w / 2 - ML / PXM - (col + 0.5) * PITCH;
 
@@ -149,8 +149,9 @@ function scaleTexture() {
 // sheet's height: the transparent upper half is the air above the paper while it is still in the machine.
 function drawSheet(g, lay, letter) {
   const display = cssFont("--font-display", "Georgia, serif"), mono = cssFont("--font-mono", "monospace");
-  g.clearRect(0, 0, SW, SH * 2);
   g.save();
+  g.scale(K, K);
+  g.clearRect(0, 0, SW, SH * 2);
   g.translate(0, SH);
   g.fillStyle = "#f6f1e6";
   g.fillRect(0, 0, SW, SH);
@@ -190,12 +191,12 @@ function drawSheet(g, lay, letter) {
     const n = lay.lines.length;
     g.textAlign = "left";
     g.fillStyle = "rgba(90, 80, 72, 0.5)";
-    g.font = `italic 400 27px ${display}`;
+    g.font = `italic 400 36px ${display}`;
     if (!letter.message) g.fillText("start typing your letter…", ML + 8, baseline(4));
     if (!letter.name) g.fillText("your name", ML + 8, baseline(n - 2));
     if (!letter.email) g.fillText("your email, so I can reply", ML + 8, baseline(n - 1));
     g.fillStyle = "#b0322a";
-    g.fillRect(ML + lay.caret.col * PP - 1, baseline(lay.caret.line) - 20, 2.5, 26);
+    g.fillRect(ML + lay.caret.col * PP - 1, baseline(lay.caret.line) - 26, 3, 33);
   }
   g.restore();
 }
@@ -435,7 +436,7 @@ export default function Typewriter({ active, reduced }) {
       keys: keyAtlas(),
       scale: scaleTexture(),
       paper: (() => {
-        const t = canvasTexture(SW, SH * 2, (g) => drawSheet(g, layLetter({})));
+        const t = canvasTexture(SW * K, SH * 2 * K, (g) => drawSheet(g, layLetter({})));
         t.repeat.set(1, 0.5);
         return t;
       })(),
@@ -537,7 +538,7 @@ export default function Typewriter({ active, reduced }) {
     const at = postAt(t, { x: carriage.position.x, print: [PRINT.y, PRINT.z], lean: LEAN });
     task.current = posting && t < T.end && !reduced ? at.hands : null;
     // the paper's window: its bottom edge is the platen, the typed line just above it; rolling out feeds to the end
-    const bottom = THREE.MathUtils.lerp(baseline(st.feed) + 9, SH + 2, at.roll);
+    const bottom = THREE.MathUtils.lerp(baseline(st.feed) + 12, SH + 2, at.roll);
     paper.material.map.offset.y = 1 - (bottom + SH) / (2 * SH);
     paper.visible = at.paper;
     const { letterRef: letter, envelopeRef: env, waxRef: wax, sheet, front, flap } = things.current;

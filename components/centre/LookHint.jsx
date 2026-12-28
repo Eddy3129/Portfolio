@@ -4,13 +4,12 @@
 // and once you have the way of it, it goes. The head is a sheet of renders (scripts/render-head.py).
 import { useEffect, useRef, useState } from "react";
 import { feet } from "@/lib/centre/useOnFoot";
-import { setCentre, useCentre } from "@/lib/centre/store";
+import { setCentre } from "@/lib/centre/store";
 
 const YAWS = 17, TILTS = 3, ENOUGH = 1.5; // radians of looking round, all told
 const clamp = (v) => Math.min(1, Math.max(-1, v));
 
 export default function LookHint() {
-  const locked = useCentre((s) => s.locked);
   const face = useRef(null), bar = useRef(null);
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -50,7 +49,7 @@ export default function LookHint() {
       <span ref={face} className="look-face" aria-hidden="true" />
       <p>
         <b>{done ? "That’s it" : "Turn your head"}</b>
-        <span className="look-mouse">{done ? "Look anywhere, any time" : locked ? "Move the mouse" : "Click, then move the mouse. Or drag"}</span>
+        <span className="look-mouse">{done ? "Look anywhere, any time" : "Move the mouse"}</span>
         <span className="look-touch">{done ? "Look anywhere, any time" : "Drag anywhere on the room"}</span>
       </p>
       <i aria-hidden="true"><i ref={bar} /></i>

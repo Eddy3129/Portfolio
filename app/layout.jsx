@@ -2,6 +2,7 @@ import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Space_Grotesk } from
 import "./globals.css";
 import Navbar from "../components/layout/Navbar";
 import Centre from "../components/centre/Centre";
+import { boards } from "@/lib/centre/boards";
 import { getProjects } from "@/lib/actions";
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -47,9 +48,11 @@ export default async function RootLayout({ children }) {
     <html
       lang="en"
       data-scroll-behavior="smooth"
+      suppressHydrationWarning // data-ride is set before React is here (lib/centre/boards.js)
       className={`${jetbrainsMono.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable} ${instrumentSans.variable}`}
     >
       <body className="antialiased text-[#e0e0e0]">
+        <script dangerouslySetInnerHTML={{ __html: boards }} />
         <Centre projects={projects} />
         <Navbar />
         <main className="relative z-10 min-h-screen">{children}</main>

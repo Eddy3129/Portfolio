@@ -10,6 +10,8 @@ import { pace, speed, bob, landed, wayTo, CADENCE } from "@/lib/centre/gait";
 import { DESK, STUDIO, STUDY_PIECES, museumShot, shotFor, surfaceFor, roomAt, ROOMS, ROOM_OF_ROUTE, SEAT_PITCH } from "@/lib/centre/world";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { hear } from "@/lib/centre/music";
+import { due, pacer } from "@/lib/centre/pace";
 import { useSettings } from "@/lib/settings";
 import { blinkAt } from "@/lib/centre/projector-model";
 import Shell from "./rooms/Shell";
@@ -23,6 +25,7 @@ import { readGround } from "@/lib/centre/ground";
 import { bakeScene, isAway } from "@/lib/centre/bake";
 import { castOnce } from "@/lib/centre/lit";
 import Guide from "./rooms/Guide";
+import Scrim from "./Scrim";
 import Stroller from "./rooms/Stroller";
 import { inSight, isDrawn, show, showAll } from "@/lib/centre/sight";
 import { AIR, openRoom, roomLit } from "@/lib/centre/worn";
@@ -193,6 +196,21 @@ function CameraRig({ pathname, reduced, ground }) {
       camera.updateProjectionMatrix();
       flight.current = walkTo(start, to, null, { dur: 2.9, a: 0.2, b: 0.55 });
       setCentre({ arrived: false });
+      return;
+    }
+    if (first.current && !reduced && !room && document.documentElement.hasAttribute("data-ride")) {
+      // out of the lift: held high and close over the building till the doors open, then drawn back to take it all in
+      first.current = false;
+      const start = { p: to.p.clone().sub(to.t).multiplyScalar(0.62).add(to.t).setY(to.p.y * 0.86), t: to.t.clone().add(new THREE.Vector3(3, 0, -4)), fov: to.fov };
+      camera.position.copy(start.p);
+      look.current.copy(start.t);
+      camera.lookAt(look.current);
+      camera.fov = to.fov;
+      camera.updateProjectionMatrix();
+      setCentre({ arrived: false });
+      let gone = false;
+      const go = () => { if (gone) return; gone = true; if (!lastRoom.current && !flight.current) flight.current = { from: start, to, mid: start.p.clone().lerp(to.p, 0.5), t: 0, dur: 4.2 }; };
+      addEventListener("centre:out", go, { once: true });
       return;
     }
     if (first.current || reduced) {
@@ -474,11 +492,12 @@ function CameraRig({ pathname, reduced, ground }) {
     const walking = large && !flight.current;
     if (getCentre().onFoot !== walking) setCentre({ onFoot: walking, ...(!walking && { aim: null }) });
     SFX.place(getCentre().here, camera.position, dt);
+    hear(camera, dt);
 
     // the blink of dark between the two halves of a cut walk
     const dark = f?.entrance ? 1 - THREE.MathUtils.smoothstep(f.clock - f.start, 0.1, 1.1) : !f?.fade ? 0 : f.fade > 0 ? THREE.MathUtils.smoothstep(f.t, 0, 0.9) : 1 - THREE.MathUtils.smoothstep(f.t, 0.05, 0.6);
     dip.current ??= document.querySelector(".centre-dip");
-    if (dip.current && dip.current.dataset.v !== dark.toFixed(3)) dip.current.style.opacity = dip.current.dataset.v = dark.toFixed(3);
+    if (dip.current && dip.current.dataset.v !== dark.toFixed(3)) { dip.current.style.opacity = dip.current.dataset.v = dark.toFixed(3); dip.current.style.visibility = dark > 0 ? "visible" : "hidden"; }
 
     show(state.scene, inSight(camera)); // only the rooms in sight
 
@@ -527,8 +546,8 @@ function CameraRig({ pathname, reduced, ground }) {
 
 // Once the building is up: its floor plan is read (lib/centre/ground.js), its still parts are welded together
 // (lib/centre/bake.js), and it is warmed up. Everything a room needs on the GPU (shaders, textures, buffers) is otherwise made the first time it is seen, which
-// froze the walk into it. Once the building is up, each room is drawn once at postage-stamp size, one per idle moment,
-// starting with the shaders compiled off the main thread.
+// froze the walk into it. So once the building is up all of it is drawn once at postage-stamp size, a few things to an
+// idle moment, starting with the shaders compiled off the main thread.
 function SettleIn({ ground }) {
   const get = useThree((s) => s.get);
   useEffect(() => {
@@ -549,20 +568,39 @@ function SettleIn({ ground }) {
         hidden.forEach((o) => (o.visible = false));
       }
     };
-    const shots = [["/projects"], ["/contact"], ["/contact", "typing"], ["/about", "lobby", "room"], ["/about", "lobby", "story"], ["/experience"]];
-    const next = () => {
-      const s = shots.shift();
+    // Everything in the building is drawn once before it is met, a few things at a time and only for as long as a frame
+    // can spare: whatever is first drawn while the visitor turns their head stops them short, and so would drawing a
+    // whole room of it in one go. They are put on a layer of their own for it, which the lamps light too, or it would be
+    // another set of shaders
+    const WARM = 4;
+    let cold = null, batch = 6;
+    const warm = () => {
       if (dead) return;
-      if (!s) return rt.dispose();
-      const shot = shotFor(s[0], 16 / 9, -1, false, s[2], s[1]);
-      cam.position.set(...shot.position);
-      cam.fov = shot.fov + 12;
-      cam.lookAt(...shot.target);
-      cam.updateProjectionMatrix();
-      // never in the middle of a flight
-      if (getCentre().arrived) offscreen(() => gl.render(scene, cam));
-      else shots.unshift(s);
-      setTimeout(() => idle(next), 120);
+      if (!cold) {
+        const first = ROOM_OF_ROUTE[location.pathname], here = [], rest = [];
+        cam.layers.set(WARM);
+        cam.position.set(0, 60, 0);
+        cam.lookAt(0, 0, 0.1);
+        cam.updateMatrixWorld();
+        scene.traverse((o) => { if (o.isLight) o.layers.enable(WARM); });
+        for (const part of scene.children) part.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !isAway(o)) (part.userData.room === first ? here : rest).push(o); });
+        cold = [...rest, ...here]; // taken from the end
+      }
+      const some = cold.splice(-batch), was = some.map((o) => [o.layers.mask, o.frustumCulled]), t0 = performance.now(), hidden = [], back = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate;
+      scene.traverse((o) => { if (!o.visible && !isAway(o)) { o.visible = true; hidden.push(o); } });
+      some.forEach((o) => { o.layers.set(WARM); o.frustumCulled = false; });
+      gl.shadowMap.autoUpdate = false;
+      gl.setRenderTarget(rt);
+      gl.render(scene, cam);
+      gl.setRenderTarget(back);
+      gl.shadowMap.autoUpdate = shadows;
+      some.forEach((o, i) => { [o.layers.mask, o.frustumCulled] = was[i]; });
+      hidden.forEach((o) => (o.visible = false));
+      const took = performance.now() - t0;
+      batch = Math.round(Math.min(60, Math.max(2, batch * (took > 6 ? 0.5 : took < 3 ? 1.5 : 1))));
+      if (process.env.NODE_ENV === "development") (window.__warm ??= []).push(took);
+      if (cold.length) setTimeout(() => idle(warm), 12);
+      else rt.dispose();
     };
     const start = setTimeout(() => {
       if (dead) return;
@@ -579,11 +617,11 @@ function SettleIn({ ground }) {
       }
       // the other rooms' pictures, one to an idle moment, then their first drawing
       const pictures = new Set();
-      scene.traverse((o) => { if (!isDrawn(o)) for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isCanvasTexture) pictures.add(v); });
+      scene.traverse((o) => { if (!isDrawn(o)) for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture && !v.isCubeTexture && v.image) pictures.add(v); });
       const queue = [...pictures], hang = () => {
         if (dead) return;
         if (queue.length) { gl.initTexture(queue.pop()); return idle(hang); }
-        offscreen(() => gl.compileAsync(scene, cam)).then(() => idle(next));
+        offscreen(() => gl.compileAsync(scene, cam)).then(() => idle(warm));
       };
       hang();
     }, 500);
@@ -634,6 +672,23 @@ function Raise({ done, onNext, onReady }) {
   return null;
 }
 
+// Draws the frames, evenly (lib/centre/pace.js)
+function Ticker() {
+  const advance = useThree((s) => s.advance);
+  useEffect(() => {
+    const p = pacer();
+    if (process.env.NODE_ENV === "development") window.__pace = p;
+    let raf;
+    const beat = (now) => {
+      raf = requestAnimationFrame(beat);
+      if (due(p, now)) advance(p.time);
+    };
+    raf = requestAnimationFrame(beat);
+    return () => cancelAnimationFrame(raf);
+  }, [advance]);
+  return null;
+}
+
 function Lights() {
   return (
     <>
@@ -679,6 +734,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const y = Math.min(window.scrollY, window.innerHeight);
+        el.toggleAttribute("data-scrolled", y > 0);
         el.style.transform = y ? `translate3d(0,${-y}px,0)` : "";
       });
     };
@@ -726,7 +782,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
   };
 
   return (
-    <div ref={wrap} className="centre-canvas" style={light === 100 ? undefined : { filter: `brightness(${light}%)` }} data-live={live || undefined} aria-hidden="true">
+    <div ref={wrap} className="centre-canvas" style={light === 100 ? undefined : { filter: `brightness(${light}%)` }} data-live={live || undefined} data-scrim={(fx && room !== "cinema") || undefined} aria-hidden="true">
       <Canvas
         shadows="percentage"
         onCreated={({ gl, events, setEvents }) => {
@@ -735,9 +791,9 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           // the scene listens to the whole page, so what is done to the page's own controls would reach what stands behind
           // them too: left without a ray, it finds nothing there
           const { compute } = events;
-          setEvents({ compute: (e, ...rest) => { if (!e.target.closest?.("button, a, input, select, label, nav, aside, form, dialog, [role=dialog]")) compute(e, ...rest); } });
+          setEvents({ compute: (e, ...rest) => { if (!e.target.closest?.("button, a, input, select, label, nav, aside, form, dialog, [role=dialog], .ride")) compute(e, ...rest); } });
         }}
-        frameloop={live ? "always" : "never"}
+        frameloop="never" // Ticker draws it, once there is something to draw
         dpr={dpr}
         camera={{ position: [30, 34, 26], fov: 36, near: 0.1, far: 300 }}
         gl={{ antialias: false, powerPreference: "high-performance" }}
@@ -753,8 +809,9 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           {!live && <Raise key={built} done={built >= order.length} onNext={next} onReady={ready} />}
           {built >= order.length && <><Guide ground={ground} reduced={reduced} /><Stroller ground={ground} reduced={reduced} /></>}
           <CameraRig pathname={pathname} reduced={reduced} ground={ground} />
+          {live && <Ticker />}
           {live && <SettleIn ground={ground} />}
-          {watching && <PerformanceMonitor factor={1} step={0.5} onDecline={({ factor }) => setQuality((q) => Math.min(q, factor))} />}
+          {watching && <PerformanceMonitor bounds={() => [48, 1e4]} factor={1} step={0.5} onDecline={({ factor }) => setQuality((q) => Math.min(q, factor))} />}
           {fx && <EffectComposer multisampling={0}>
             {/* the dark where things meet: under furniture, in corners. SMAA smooths the edges, as MSAA can't run with it.
                 Not in the cinema, where the lit screen is all there is to see */}
@@ -762,6 +819,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
             <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} radius={0.7} />
             <Noise opacity={0.035} premultiply />
             <Vignette offset={0.25} darkness={0.6} />
+            <Scrim on={room !== "cinema"} />
             <SMAA />
           </EffectComposer>}
         </Suspense>

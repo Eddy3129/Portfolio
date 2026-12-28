@@ -17,6 +17,7 @@ import Staff from "./Staff";
 import Typewriter from "./Typewriter";
 import { Scans } from "./Fittings";
 import DeskAir from "./DeskAir";
+import { Gramophone } from "./Players";
 import { drawMirror, mirrored } from "@/lib/centre/mirror";
 import { block, timber, turnedGrain } from "@/lib/centre/timber";
 import { worn } from "@/lib/centre/worn";
@@ -635,6 +636,7 @@ export default function Desk({ active = false, reduced = false }) {
       <group userData={BAKE}>
         <Room />
         <Reception />
+        <Gramophone />
         <WritingTable active={active} />
       </group>
       <Scans active={active} list={PLANTS} />

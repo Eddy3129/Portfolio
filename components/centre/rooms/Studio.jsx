@@ -6,7 +6,7 @@
 // each end. In front of it stands the writing desk with Eddy's own account tied up as a scroll, a 太師椅 either
 // side (the story: click the desk and it unrolls); nearer the door the Teochew gongfu tea set brews a pot, slowly, on
 // a loop; the painting table under the lattice window holds the method as a hand scroll; the curio shelf on the left
-// wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere carries the spoken languages; the
+// wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere (Armillary.jsx) carries the spoken languages; the
 // folding screen, the notes from Copenhagen. The desk, the shelf and the sphere take the visitor's click. Every word
 // on a tablet, flag or slip comes from aboutData; the tea follows the Chaozhou standard's fourteen steps.
 import { useEffect, useMemo, useRef } from "react";
@@ -16,6 +16,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { ROOMS, STUDIO, DESK_SCROLL } from "@/lib/centre/world";
 import { getCentre, setCentre } from "@/lib/centre/store";
+import Armillary from "./Armillary";
+import { Radio } from "./Players";
 import { SFX } from "@/lib/sfx";
 import { BAKE, LIVE } from "@/lib/centre/bake";
 import { CASTS, lit, picture } from "@/lib/centre/lit";
@@ -389,10 +391,11 @@ const INK = (a) => `rgba(24,24,22,${a})`;
 // a range of peaks: the ridge is the highest of several pointed humps, roughened; filled in ink graded from the
 // crest down into a band of blank mist, worked over with hemp-fibre texture strokes (披麻皴) and moss dots (苔點)
 function range(g, x0, x1, base, peaks, seed, o = {}) {
-  const { ink = 0.5, cun = 1, tint = null, mist = 90, dots = 1 } = o;
+  const { ink = 0.5, cun = 1, tint = null, mist = 90, dots = 1, wash = null } = o; // wash: colours from crest to foot, over what is behind
   const top = (x) => {
     let hh = 0;
     for (const [px, ph, half] of peaks) hh = Math.max(hh, ph * Math.pow(Math.max(0, 1 - Math.abs(x - px) / half), 1.25));
+    if (hh < 24) return base - hh + mist * (1 - hh / 24); // where it runs out, its foot goes down into the mist
     return base - hh * (1 + 0.07 * Math.sin(x * 0.07 + seed) + 0.05 * Math.sin(x * 0.19 + seed * 3) + 0.03 * Math.sin(x * 0.5 + seed));
   };
   const hi = Math.min(...peaks.map(([, ph]) => base - ph));
@@ -403,6 +406,13 @@ function range(g, x0, x1, base, peaks, seed, o = {}) {
     g.lineTo(x1, base + mist);
     g.closePath();
   };
+  if (wash) {
+    const wg = g.createLinearGradient(0, hi, 0, base + mist);
+    wash.forEach((c, i) => wg.addColorStop(i / (wash.length - 1), c));
+    path();
+    g.fillStyle = wg;
+    g.fill();
+  }
   const gr = g.createLinearGradient(0, hi, 0, base + mist);
   gr.addColorStop(0, INK(ink * 0.55));
   gr.addColorStop(0.55, INK(ink * 0.3));
@@ -423,7 +433,9 @@ function range(g, x0, x1, base, peaks, seed, o = {}) {
   g.lineCap = "round";
   const n = Math.round(((x1 - x0) * (base - hi)) / 260 * cun);
   for (let i = 0; i < n; i++) {
-    const k = seed * 1000 + i, x = x0 + rand(k) * (x1 - x0), t = top(x), d = Math.pow(rand(k + 1), 1.6), y = t + d * (base + mist * 0.4 - t);
+    const k = seed * 1000 + i, x = x0 + rand(k) * (x1 - x0), t = top(x);
+    if (t > base) continue;
+    const d = Math.pow(rand(k + 1), 1.6), y = t + d * (base + mist * 0.4 - t);
     const slope = (top(x + 4) - top(x - 4)) / 8, L = 14 + rand(k + 2) * 36, dir = slope > 0 ? 1 : -1;
     g.strokeStyle = INK(ink * (0.85 - d * 0.75) * (0.5 + rand(k + 3) * 0.5));
     g.lineWidth = 1 + rand(k + 4) * 2.4;
@@ -437,7 +449,7 @@ function range(g, x0, x1, base, peaks, seed, o = {}) {
   g.lineCap = "round";
   for (let x = x0; x < x1; x += 7) {
     const k = seed * 77 + x;
-    if (rand(k) < 0.12) continue;
+    if (rand(k) < 0.12 || top(x) > base - 4) continue;
     g.strokeStyle = INK(ink * (0.6 + rand(k + 1) * 0.4));
     g.lineWidth = 1.5 + rand(k + 2) * 3.5 * ink;
     g.beginPath();
@@ -505,7 +517,212 @@ function pine(g, x, y, h, lean, seed) {
     }
   }
 }
-export function shanshui() {
+// a small open pavilion, the middle of its floor at lx, ly
+function pavilion(g, lx, ly) {
+  g.fillStyle = INK(0.85);
+  g.fillRect(lx - 26, ly - 3, 52, 5);
+  for (const dx of [-18, -6, 6, 18]) g.fillRect(lx + dx - 1.5, ly - 30, 3, 28);
+  g.beginPath();
+  g.moveTo(lx - 40, ly - 30);
+  g.quadraticCurveTo(lx - 20, ly - 34, lx, ly - 56);
+  g.quadraticCurveTo(lx + 20, ly - 34, lx + 40, ly - 30);
+  g.quadraticCurveTo(lx + 44, ly - 38, lx + 46, ly - 40);
+  g.lineTo(lx - 46, ly - 40);
+  g.quadraticCurveTo(lx - 44, ly - 38, lx - 40, ly - 30);
+  g.fill();
+}
+// a boat, a fisherman in it under a reed hat, his pole
+function boat(g, bx, by) {
+  g.fillStyle = INK(0.85);
+  g.beginPath();
+  g.moveTo(bx - 60, by - 8);
+  g.quadraticCurveTo(bx, by + 16, bx + 62, by - 10);
+  g.quadraticCurveTo(bx, by + 2, bx - 60, by - 8);
+  g.fill();
+  g.beginPath();
+  g.ellipse(bx + 10, by - 18, 9, 11, 0, 0, 7);
+  g.fill();
+  g.beginPath();
+  g.moveTo(bx - 4, by - 26);
+  g.lineTo(bx + 10, by - 36);
+  g.lineTo(bx + 24, by - 26);
+  g.fill();
+  g.strokeStyle = INK(0.8);
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(bx + 22, by - 30);
+  g.lineTo(bx - 50, by + 40);
+  g.stroke();
+}
+// a tree by its forks: `leaf(x, y, k)` is called at every twig's end
+function tree(g, x, y, len, a, w, k, leaf) {
+  const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+  g.strokeStyle = INK(0.82);
+  g.lineWidth = w;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo((x + ex) / 2 + (rand(k) - 0.5) * len * 0.35, (y + ey) / 2, ex, ey);
+  g.stroke();
+  if (w < 1.6) return leaf?.(ex, ey, k);
+  const n = 2 + (rand(k + 1) > 0.55 ? 1 : 0);
+  for (let i = 0; i < n; i++) tree(g, ex, ey, len * (0.62 + rand(k + i + 2) * 0.2), a + (i - (n - 1) / 2) * 0.72 + (rand(k + i + 5) - 0.5) * 0.4, w * 0.62, k * 3 + i + 7, leaf);
+}
+// a thatched house: its gable end and long side, and what lies on the roof
+function house(g, x, y, s, wall, roof) {
+  g.fillStyle = wall;
+  g.fillRect(x - 40 * s, y - 34 * s, 80 * s, 34 * s);
+  g.fillStyle = INK(0.75);
+  for (const dx of [-40, -14, 12, 38]) g.fillRect(x + dx * s, y - 34 * s, 2.4 * s, 34 * s);
+  g.fillRect(x - 12 * s, y - 25 * s, 22 * s, 25 * s);
+  g.beginPath();
+  g.moveTo(x - 58 * s, y - 30 * s);
+  g.quadraticCurveTo(x - 40 * s, y - 50 * s, x - 30 * s, y - 66 * s);
+  g.lineTo(x + 32 * s, y - 66 * s);
+  g.quadraticCurveTo(x + 42 * s, y - 50 * s, x + 58 * s, y - 30 * s);
+  g.closePath();
+  g.fillStyle = roof;
+  g.fill();
+  g.strokeStyle = INK(0.7);
+  g.lineWidth = 2 * s;
+  g.stroke();
+}
+function ripples(g, w, y0, n, x0, x1, ink = 0.14) {
+  g.strokeStyle = INK(ink);
+  g.lineWidth = 1.5;
+  for (let i = 0; i < n; i++) {
+    const y = y0 + i * 24, x = w * (x0 + rand(i + y0) * (x1 - x0));
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + 40, y - 3, x + 70 + rand(i + 3) * 60, y);
+    g.stroke();
+  }
+}
+// The paintings, no two alike: each has its title and paints itself on w by h of old silk
+const SCENES = {
+  // in ink: a gorge and its waterfall, a pavilion among pines, a fisherman below
+  gorge: ["溪山清遠", (g, w) => {
+    // far: the master peak and its attendants in pale ink with an indigo wash, mist below
+    range(g, 0, w, 560, [[w * 0.6, 470, w * 0.3], [w * 0.36, 300, w * 0.22], [w * 0.86, 330, w * 0.2], [w * 0.12, 190, w * 0.18]], 3, { ink: 0.4, tint: "rgba(60,90,112,0.22)", mist: 110, cun: 0.9 });
+    // middle: cliffs either side of a gorge; the waterfall drops between them
+    const mid = range(g, 0, w * 0.6, 1080, [[w * 0.22, 420, w * 0.26], [w * 0.46, 330, w * 0.16]], 9, { ink: 0.7, tint: "rgba(150,100,55,0.16)", mist: 100, cun: 1.3 });
+    range(g, w * 0.66, w, 1100, [[w * 0.84, 470, w * 0.2], [w * 0.72, 300, w * 0.1]], 13, { ink: 0.62, tint: "rgba(150,100,55,0.12)", mist: 100, cun: 1.2 });
+    // the waterfall: blank paper between the cliffs, a few falling lines, spray at its foot
+    g.strokeStyle = INK(0.18);
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 7; i++) {
+      const x = w * 0.615 + i * 5;
+      g.beginPath();
+      g.moveTo(x, 720 + i * 6);
+      g.lineTo(x + (rand(i) - 0.5) * 6, 1060);
+      g.stroke();
+    }
+    const spray = g.createRadialGradient(w * 0.63, 1090, 4, w * 0.63, 1090, 90);
+    spray.addColorStop(0, "rgba(236,226,200,0.9)");
+    spray.addColorStop(1, "rgba(236,226,200,0)");
+    g.fillStyle = spray;
+    g.fillRect(w * 0.63 - 90, 1000, 180, 180);
+    const lx = w * 0.2, ly = mid(w * 0.2) + 150;
+    pavilion(g, lx, ly);
+    pine(g, lx + 60, ly + 10, 150, 0.15, 5);
+    pine(g, lx - 70, ly + 20, 120, -0.2, 8);
+    // near: the foreground boulders with big pines, the river and a boat
+    const near = range(g, 0, w * 0.55, 1640, [[w * 0.16, 330, w * 0.3], [w * 0.4, 200, w * 0.16]], 21, { ink: 0.85, tint: "rgba(160,105,55,0.2)", mist: 60, cun: 1.6, dots: 1.5 });
+    range(g, w * 0.7, w, 1760, [[w * 0.92, 170, w * 0.24]], 27, { ink: 0.8, tint: "rgba(160,105,55,0.18)", mist: 40, cun: 1.4 });
+    pine(g, w * 0.14, near(w * 0.14) + 30, 520, 0.18, 11);
+    pine(g, w * 0.3, near(w * 0.3) + 40, 420, 0.3, 14);
+    pine(g, w * 0.06, near(w * 0.06) + 40, 300, -0.25, 17);
+    // the river: a few long faint ripple strokes
+    g.strokeStyle = INK(0.14);
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 16; i++) {
+      const y = 1450 + i * 24, x = w * 0.45 + rand(i) * w * 0.3;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + 40, y - 3, x + 70 + rand(i + 3) * 60, y);
+      g.stroke();
+    }
+    boat(g, w * 0.64, 1560);
+  }],
+  // blue and green (青綠): azurite crests over malachite slopes, sheer as pillars, maples turned red, a bridge, wild geese
+  green: ["青山紅樹", (g, w, h) => {
+    const wash = (a) => [`rgba(38,92,122,${a})`, `rgba(52,120,112,${a * 0.92})`, `rgba(122,142,92,${a * 0.6})`, "rgba(206,176,118,0)"];
+    const sun = g.createRadialGradient(w * 0.24, 250, 10, w * 0.24, 250, 62);
+    sun.addColorStop(0, "rgba(186,62,38,0.85)");
+    sun.addColorStop(0.92, "rgba(186,62,38,0.75)");
+    sun.addColorStop(1, "rgba(186,62,38,0)");
+    g.fillStyle = sun;
+    g.fillRect(0, 150, w, 200);
+    range(g, 0, w, 640, [[w * 0.5, 330, w * 0.09], [w * 0.62, 430, w * 0.1], [w * 0.75, 350, w * 0.08], [w * 0.9, 250, w * 0.12]], 31, { ink: 0.2, wash: wash(0.5), mist: 120, cun: 0.5, dots: 0.3 });
+    range(g, 0, w, 980, [[w * 0.1, 470, w * 0.13], [w * 0.24, 560, w * 0.1], [w * 0.37, 400, w * 0.1], [w * 0.93, 420, w * 0.14]], 37, { ink: 0.34, wash: wash(0.86), mist: 130, cun: 0.8 });
+    const cliff = range(g, w * 0.42, w, 1330, [[w * 0.66, 380, w * 0.14], [w * 0.8, 520, w * 0.13], [w * 0.96, 360, w * 0.14]], 41, { ink: 0.45, wash: wash(0.95), mist: 110, cun: 1 });
+    // two threads of water down the cliff
+    for (const [x, y0, y1] of [[w * 0.725, 1010, 1330], [w * 0.885, 1040, 1310]]) {
+      g.strokeStyle = "rgba(240,232,208,0.9)";
+      g.lineWidth = 9;
+      g.beginPath();
+      g.moveTo(x, y0);
+      g.bezierCurveTo(x + 14, y0 + 90, x - 12, y0 + 180, x + 3, y1);
+      g.stroke();
+    }
+    pavilion(g, w * 0.8, cliff(w * 0.8) + 14);
+    // steps up to it, cut into the slope
+    g.fillStyle = "rgba(238,226,192,0.85)";
+    for (let i = 0; i < 26; i++) g.fillRect(w * 0.8 - 6 + Math.sin(i * 0.42) * 34, cliff(w * 0.8) + 26 + i * 13, 17 + i * 0.4, 4.5);
+    const bank = range(g, 0, w * 0.6, 1590, [[w * 0.08, 260, w * 0.24], [w * 0.32, 170, w * 0.2]], 43, { ink: 0.5, wash: wash(1), mist: 70, cun: 1.2, dots: 1.4 });
+    range(g, w * 0.6, w, 1720, [[w * 0.92, 210, w * 0.26]], 47, { ink: 0.5, wash: wash(1), mist: 50, cun: 1.2 });
+    // a plank bridge between the banks, someone crossing with a staff
+    g.strokeStyle = INK(0.8);
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(w * 0.47, 1575);
+    g.quadraticCurveTo(w * 0.62, 1520, w * 0.77, 1640);
+    g.stroke();
+    g.lineWidth = 2.5;
+    for (const u of [0.2, 0.4, 0.6, 0.8]) { const x = w * (0.47 + 0.3 * u), y = 1575 * (1 - u) ** 2 + 2 * 1520 * u * (1 - u) + 1640 * u * u; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 56); g.stroke(); }
+    g.fillStyle = "#e9dfc6";
+    g.beginPath(); g.moveTo(w * 0.6 - 10, 1552); g.lineTo(w * 0.6 - 4, 1518); g.lineTo(w * 0.6 + 6, 1518); g.lineTo(w * 0.6 + 11, 1552); g.fill();
+    g.fillStyle = INK(0.85);
+    g.beginPath(); g.arc(w * 0.6 + 1, 1511, 6.5, 0, 7); g.fill();
+    g.fillRect(w * 0.6 + 15, 1500, 2, 54);
+    const red = (x, y, k) => { for (let i = 0; i < 9; i++) { g.fillStyle = ["rgba(176,44,28,0.85)", "rgba(208,84,34,0.8)", "rgba(142,30,28,0.85)", "rgba(222,142,48,0.75)"][Math.floor(rand(k * 9 + i) * 4)]; g.beginPath(); g.ellipse(x + (rand(k + i * 3) - 0.5) * 44, y + (rand(k + i * 5) - 0.5) * 34, 5 + rand(k + i) * 4, 3.5 + rand(k + i + 1) * 3, rand(i) * 3, 0, 7); g.fill(); } };
+    tree(g, w * 0.1, bank(w * 0.1) + 60, 150, -1.45, 17, 3, red);
+    tree(g, w * 0.27, bank(w * 0.27) + 50, 118, -1.7, 13, 12, red);
+    tree(g, w * 0.93, 1590, 96, -1.75, 10, 21, red);
+    ripples(g, w, 1650, 7, 0.3, 0.62, 0.2);
+    // geese going south
+    g.strokeStyle = INK(0.7);
+    g.lineWidth = 2.6;
+    for (let i = 0; i < 9; i++) { const n = Math.ceil(i / 2), x = w * 0.46 + (i % 2 ? n * 26 : n * 20), y = 190 + (i % 2 ? n * 16 : -n * 13); g.beginPath(); g.moveTo(x - 10, y - 6); g.quadraticCurveTo(x - 3, y - 6, x, y); g.quadraticCurveTo(x + 4, y - 7, x + 11, y - 5); g.stroke(); }
+  }],
+  // winter: a dark sky so that the mountains can be bare silk, bare trees, a house under snow, one man fishing
+  snow: ["寒江獨釣", (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "rgba(52,58,66,0.78)");
+    sky.addColorStop(0.42, "rgba(70,76,82,0.6)");
+    sky.addColorStop(0.66, "rgba(96,100,102,0.42)");
+    sky.addColorStop(1, "rgba(58,64,70,0.62)");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    const white = (a) => [`rgba(240,236,224,${a})`, `rgba(228,224,212,${a})`, `rgba(196,196,190,${a * 0.75})`, "rgba(150,152,152,0)"];
+    range(g, 0, w, 760, [[w * 0.2, 250, w * 0.34], [w * 0.55, 340, w * 0.36], [w * 0.92, 230, w * 0.3]], 51, { ink: 0.2, wash: white(0.62), mist: 130, cun: 0.35, dots: 0.2 });
+    range(g, 0, w, 1010, [[w * 0.02, 420, w * 0.3], [w * 0.3, 250, w * 0.26], [w * 0.98, 330, w * 0.36]], 57, { ink: 0.4, wash: white(0.95), mist: 100, cun: 0.5, dots: 0.6 });
+    const shore = range(g, 0, w * 0.74, 1270, [[w * 0.12, 190, w * 0.4], [w * 0.44, 100, w * 0.28]], 61, { ink: 0.5, wash: white(1), mist: 60, cun: 0.5, dots: 0.8 });
+    tree(g, w * 0.36, shore(w * 0.36) + 40, 74, -1.4, 9, 5);
+    tree(g, w * 0.42, shore(w * 0.42) + 44, 62, -1.8, 7.5, 8);
+    house(g, w * 0.21, shore(w * 0.21) + 96, 1.25, "#8d8371", "#efebdf");
+    tree(g, w * 0.07, shore(w * 0.07) + 90, 128, -1.35, 15, 15);
+    // nothing on the river but the boat
+    ripples(g, w, 1420, 5, 0.1, 0.7, 0.1);
+    boat(g, w * 0.66, 1500);
+    range(g, 0, w, h + 20, [[w * 0.06, 230, w * 0.34], [w * 0.95, 120, w * 0.3]], 67, { ink: 0.6, wash: white(1), mist: 10, cun: 0.5 });
+    // reeds bent under it, and snow still falling
+    g.strokeStyle = INK(0.7);
+    for (let i = 0; i < 46; i++) { const x = w * (0.02 + rand(i + 70) * 0.3), y = h - 120 - rand(i + 9) * 60, l = 70 + rand(i + 3) * 90; g.lineWidth = 1.4 + rand(i) * 1.6; g.beginPath(); g.moveTo(x, y + 60); g.quadraticCurveTo(x + 6, y - l * 0.6, x + 26 + rand(i + 1) * 34, y - l * 0.7); g.stroke(); }
+    for (let i = 0; i < 520; i++) { g.fillStyle = `rgba(246,243,234,${0.35 + rand(i + 5) * 0.5})`; g.beginPath(); g.arc(rand(i * 3) * w, rand(i * 3 + 1) * h, 1.2 + rand(i * 3 + 2) * 2.6, 0, 7); g.fill(); }
+  }],
+};
+export function shanshui(scene = "gorge") {
   const W = 1024, H = 2560;
   return paint(W, H, (g) => {
     brocade(g, 0, 0, W, H, "#8f9a8e", "rgba(236,232,214,0.2)", 26);
@@ -529,86 +746,14 @@ export function shanshui() {
     g.rect(px, py, pw, ph);
     g.clip();
     g.translate(px, py);
-    const w = pw;
-    // far: the master peak and its attendants in pale ink with an indigo wash, mist below
-    range(g, 0, w, 560, [[w * 0.6, 470, w * 0.3], [w * 0.36, 300, w * 0.22], [w * 0.86, 330, w * 0.2], [w * 0.12, 190, w * 0.18]], 3, { ink: 0.4, tint: "rgba(60,90,112,0.22)", mist: 110, cun: 0.9 });
-    // middle: cliffs either side of a gorge; the waterfall drops between them
-    const mid = range(g, 0, w * 0.6, 1080, [[w * 0.22, 420, w * 0.26], [w * 0.46, 330, w * 0.16]], 9, { ink: 0.7, tint: "rgba(150,100,55,0.16)", mist: 100, cun: 1.3 });
-    range(g, w * 0.66, w, 1100, [[w * 0.84, 470, w * 0.2], [w * 0.72, 300, w * 0.1]], 13, { ink: 0.62, tint: "rgba(150,100,55,0.12)", mist: 100, cun: 1.2 });
-    // the waterfall: blank paper between the cliffs, a few falling lines, spray at its foot
-    g.strokeStyle = INK(0.18);
-    g.lineWidth = 1.5;
-    for (let i = 0; i < 7; i++) {
-      const x = w * 0.615 + i * 5;
-      g.beginPath();
-      g.moveTo(x, 720 + i * 6);
-      g.lineTo(x + (rand(i) - 0.5) * 6, 1060);
-      g.stroke();
-    }
-    const spray = g.createRadialGradient(w * 0.63, 1090, 4, w * 0.63, 1090, 90);
-    spray.addColorStop(0, "rgba(236,226,200,0.9)");
-    spray.addColorStop(1, "rgba(236,226,200,0)");
-    g.fillStyle = spray;
-    g.fillRect(w * 0.63 - 90, 1000, 180, 180);
-    // a pavilion on the left cliff's ledge, among pines
-    const lx = w * 0.2, ly = mid(w * 0.2) + 150;
-    g.fillStyle = INK(0.85);
-    g.fillRect(lx - 26, ly - 3, 52, 5);
-    for (const dx of [-18, -6, 6, 18]) g.fillRect(lx + dx - 1.5, ly - 30, 3, 28);
-    g.beginPath();
-    g.moveTo(lx - 40, ly - 30);
-    g.quadraticCurveTo(lx - 20, ly - 34, lx, ly - 56);
-    g.quadraticCurveTo(lx + 20, ly - 34, lx + 40, ly - 30);
-    g.quadraticCurveTo(lx + 44, ly - 38, lx + 46, ly - 40);
-    g.lineTo(lx - 46, ly - 40);
-    g.quadraticCurveTo(lx - 44, ly - 38, lx - 40, ly - 30);
-    g.fill();
-    pine(g, lx + 60, ly + 10, 150, 0.15, 5);
-    pine(g, lx - 70, ly + 20, 120, -0.2, 8);
-    // near: the foreground boulders with big pines, the river and a boat
-    const near = range(g, 0, w * 0.55, 1640, [[w * 0.16, 330, w * 0.3], [w * 0.4, 200, w * 0.16]], 21, { ink: 0.85, tint: "rgba(160,105,55,0.2)", mist: 60, cun: 1.6, dots: 1.5 });
-    range(g, w * 0.7, w, 1760, [[w * 0.92, 170, w * 0.24]], 27, { ink: 0.8, tint: "rgba(160,105,55,0.18)", mist: 40, cun: 1.4 });
-    pine(g, w * 0.14, near(w * 0.14) + 30, 520, 0.18, 11);
-    pine(g, w * 0.3, near(w * 0.3) + 40, 420, 0.3, 14);
-    pine(g, w * 0.06, near(w * 0.06) + 40, 300, -0.25, 17);
-    // the river: a few long faint ripple strokes
-    g.strokeStyle = INK(0.14);
-    g.lineWidth = 1.5;
-    for (let i = 0; i < 16; i++) {
-      const y = 1450 + i * 24, x = w * 0.45 + rand(i) * w * 0.3;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo(x + 40, y - 3, x + 70 + rand(i + 3) * 60, y);
-      g.stroke();
-    }
-    // the boat, a fisherman under a reed hat, his pole
-    const bx = w * 0.64, by = 1560;
-    g.fillStyle = INK(0.85);
-    g.beginPath();
-    g.moveTo(bx - 60, by - 8);
-    g.quadraticCurveTo(bx, by + 16, bx + 62, by - 10);
-    g.quadraticCurveTo(bx, by + 2, bx - 60, by - 8);
-    g.fill();
-    g.beginPath();
-    g.ellipse(bx + 10, by - 18, 9, 11, 0, 0, 7);
-    g.fill();
-    g.beginPath();
-    g.moveTo(bx - 4, by - 26);
-    g.lineTo(bx + 10, by - 36);
-    g.lineTo(bx + 24, by - 26);
-    g.fill();
-    g.strokeStyle = INK(0.8);
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(bx + 22, by - 30);
-    g.lineTo(bx - 50, by + 40);
-    g.stroke();
+    const [title, draw] = SCENES[scene], ink = scene === "snow" ? "#efe9da" : "#1c1612";
+    draw(g, pw, ph);
     g.restore();
     // the title and signature at the top right, the seals; a collector's seal at the bottom left
-    g.fillStyle = "#1c1612";
+    g.fillStyle = ink;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    [..."溪山清遠"].forEach((c, i) => brushChar(g, c, px + pw - 60, py + 90 + i * 74, 62, "#1c1612", 40 + i, 0.06, 0));
+    [...title].forEach((c, i) => brushChar(g, c, px + pw - 60, py + 90 + i * 74, 62, ink, 40 + i, 0.06, 0));
     g.font = `34px ${KAI}`;
     [..."丙午冬林宏寫"].forEach((c, i) => g.fillText(c, px + pw - 120, py + 80 + i * 40));
     seal(g, px + pw - 120, py + 340, 40, 40, "林");
@@ -845,22 +990,41 @@ function bioOpening(face) {
   return paint(INK_W, 600, (g) => {
     range(g, 0, 1240, 580, [[230, 120, 230], [600, 200, 270], [860, 130, 240], [1050, 70, 180]], 31, { ink: 0.3, tint: "rgba(60,90,112,0.2)", mist: 0, cun: 0.7, dots: 0.6 });
     const [mx, my, mr] = [1090, 226, 178];
-    const moon = g.createRadialGradient(mx, my, mr * 0.5, mx, my, mr);
-    moon.addColorStop(0, "#fffaea");
-    moon.addColorStop(1, "#f3e3b4");
+    // the moon as ink painters leave it (烘雲托月): the paper itself, a little paler, and the night washed in round it
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * 6.283 + rand(i + 700) * 0.3, r = mr * (1.02 + rand(i + 730) * 0.16), q = mr * (0.34 + rand(i + 760) * 0.3), x = mx + Math.cos(a) * r, y = my + Math.sin(a) * r * 0.96, c = g.createRadialGradient(x, y, 0, x, y, q);
+      c.addColorStop(0, `rgba(66,58,46,${0.06 + rand(i + 790) * 0.05})`);
+      c.addColorStop(1, "rgba(66,58,46,0)");
+      g.fillStyle = c;
+      g.fillRect(x - q, y - q, 2 * q, 2 * q);
+    }
+    const moon = g.createRadialGradient(mx, my - mr * 0.1, mr * 0.2, mx, my, mr);
+    moon.addColorStop(0, "#e8d6aa");
+    moon.addColorStop(0.75, "#dac390");
+    moon.addColorStop(1, "#cab07a");
     g.save();
-    g.shadowColor = "rgba(120,84,30,0.55)";
-    g.shadowBlur = 34;
     g.fillStyle = moon;
     g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
-    g.shadowBlur = 0;
     g.clip();
-    g.filter = "sepia(0.2) saturate(0.9)";
-    g.imageSmoothingQuality = "high";
-    g.drawImage(face, mx - mr * 0.97, my - mr * 0.9, mr * 1.96, mr * 1.96);
+    // its seas, faint
+    for (let i = 0; i < 9; i++) { const x = mx + (rand(i + 820) - 0.5) * mr * 1.7, y = my + (rand(i + 840) - 0.5) * mr * 1.7, q = mr * (0.2 + rand(i + 860) * 0.28), c = g.createRadialGradient(x, y, 0, x, y, q); c.addColorStop(0, "rgba(150,118,70,0.13)"); c.addColorStop(1, "rgba(150,118,70,0)"); g.fillStyle = c; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+    // him, with room about the head, the collar going into mist at the rim; multiplied, so the photograph takes the paper's colour
+    const S = Math.round(mr * 1.64), cut = document.createElement("canvas"), f = cut.getContext("2d");
+    cut.width = cut.height = S;
+    f.imageSmoothingQuality = "high";
+    f.drawImage(face, 0, 0, S, S);
+    const mist = f.createLinearGradient(0, S * 0.91, 0, S);
+    mist.addColorStop(0, "rgba(0,0,0,0)");
+    mist.addColorStop(1, "rgba(0,0,0,0.85)");
+    f.globalCompositeOperation = "destination-out";
+    f.fillStyle = mist;
+    f.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = "multiply";
+    g.filter = "sepia(0.12) saturate(0.88) brightness(1.1)";
+    g.drawImage(cut, mx - mr * 0.78, my - mr * 0.655);
     g.restore();
-    g.strokeStyle = "rgba(160,116,44,0.8)";
-    g.lineWidth = 3;
+    g.strokeStyle = "rgba(122,92,46,0.4)";
+    g.lineWidth = 1.6;
     g.beginPath(); g.arc(mx, my, mr, 0, 7); g.stroke();
     g.save();
     g.translate(INK_W - 2120 * 0.47, 0);
@@ -1099,7 +1263,6 @@ const GEO = {
   orchidPot: lathe([[0, 0], [0.08, 0], [0.09, 0.01], [0.11, 0.12], [0.115, 0.14], [0.105, 0.14]], 28),
   bambooPot: lathe([[0, 0], [0.26, 0], [0.28, 0.04], [0.34, 0.36], [0.35, 0.42], [0.32, 0.42]], 36),
   censer: lathe([[0, 0], [0.04, 0], [0.065, 0.02], [0.07, 0.05], [0.06, 0.07], [0.064, 0.075], [0, 0.075]], 28),
-  column: lathe([[0, 0], [0.16, 0], [0.17, 0.02], [0.12, 0.06], [0.07, 0.1], [0.05, 0.2], [0.065, 0.24], [0.045, 0.3], [0.04, 0.42], [0.06, 0.46], [0.045, 0.49], [0, 0.49]]),
 };
 // how wide a cup is at a height: for the liquor's surface
 const CUP_IN = [[0.0058, 0.0062], [0.0064, 0.014], [0.0147, 0.0214], [0.0255, 0.0265], [0.0289, 0.0279]];
@@ -1690,7 +1853,7 @@ function CurioShelf() {
                   <Rod a={[0, 0, 0]} b={[0, -0.07, 0.006]} r={0.004} m={col(b.grp.color, 0.8)} seg={5} />
                   <mesh position={[0, -0.3, 0.008]} rotation-z={(rand(k * 9 + j) - 0.5) * 0.06}>
                     <boxGeometry args={[0.4, 0.46, 0.012]} />
-                    <meshStandardMaterial map={tex[k].tablets[j]} roughness={0.6} />
+                    <meshStandardMaterial map={tex[k].tablets[j]} emissiveMap={tex[k].tablets[j]} emissive="#ffe9cc" emissiveIntensity={0.3} roughness={0.6} />
                   </mesh>
                   <Cyl r={0.008} r2={0.003} h={0.05} m={col(b.grp.color, 0.8)} position={[0.16, -0.56, 0.01]} />
                 </group>
@@ -2380,178 +2543,6 @@ function Hall() {
       <instancedMesh ref={fillClasps} args={[undefined, M.ivory, HALL_CASES.length * 2]} frustumCulled={false}>
         <boxGeometry />
       </instancedMesh>
-    </group>
-  );
-}
-
-// ---- the armillary sphere (渾天儀): bronze rings on a cross base, the pinned globe turning inside ----
-const LAND = [
-  [[-168, 66], [-162, 70], [-140, 70], [-120, 72], [-95, 72], [-80, 73], [-62, 66], [-56, 52], [-66, 45], [-70, 42], [-76, 35], [-81, 31], [-80, 25], [-84, 30], [-90, 29], [-97, 27], [-97, 22], [-92, 18], [-87, 21], [-84, 15], [-83, 10], [-78, 8], [-80, 7], [-86, 12], [-92, 15], [-105, 20], [-110, 24], [-112, 30], [-118, 34], [-124, 40], [-124, 48], [-133, 56], [-146, 61], [-158, 58], [-165, 62]],
-  [[-50, 60], [-42, 60], [-22, 70], [-18, 80], [-35, 83], [-60, 82], [-72, 77], [-56, 70]],
-  [[-80, 8], [-72, 12], [-62, 10], [-50, 0], [-35, -6], [-38, -13], [-40, -22], [-48, -26], [-58, -35], [-63, -40], [-66, -46], [-68, -52], [-74, -52], [-74, -42], [-71, -30], [-70, -18], [-76, -14], [-81, -5], [-80, 0], [-77, 4]],
-  [[-10, 36], [-9, 43], [-2, 44], [-4, 48], [2, 51], [8, 54], [10, 57], [5, 62], [14, 67], [25, 71], [40, 68], [60, 70], [80, 73], [100, 77], [115, 73], [140, 72], [160, 70], [180, 68], [180, 62], [163, 58], [156, 51], [142, 53], [140, 46], [130, 42], [127, 38], [126, 35], [122, 37], [121, 31], [120, 26], [115, 22.4], [108, 21.5], [106, 17], [109, 12], [105, 9], [100, 13], [100.5, 10], [102, 6], [104, 2.5], [103.5, 1.3], [101, 2.6], [100.2, 5], [98.5, 8], [98, 11], [97, 16], [94, 19], [92, 22], [88, 22], [80, 15], [77, 8], [73, 17], [70, 22], [66, 25], [57, 25], [57, 23], [60, 22], [53, 17], [44, 13], [43, 17], [35, 28], [33, 31], [35, 36], [27, 37], [28, 41], [23, 40], [22, 37], [20, 40], [15, 40], [16, 38], [12, 44], [8, 44], [3, 43], [-1, 37], [-5, 36]],
-  [[-17, 21], [-16, 28], [-10, 30], [-6, 36], [10, 37], [11, 33], [20, 31], [32, 31], [35, 28], [43, 12], [51, 12], [49, 6], [40, -3], [40, -15], [35, -22], [33, -27], [27, -34], [20, -35], [17, -30], [12, -18], [13, -8], [9, -1], [9, 4], [3, 6], [-8, 4], [-14, 10], [-17, 15]],
-  [[35, 28], [39, 22], [43, 13], [52, 16], [59, 22], [57, 25], [51, 24], [48, 29], [36, 32]],
-  [[114, -22], [122, -18], [130, -12], [137, -12], [142, -11], [146, -19], [153, -26], [150, -37], [141, -38], [135, -34], [131, -31], [118, -35], [115, -33]],
-  [[-5.5, 50], [1.5, 51], [1.8, 53], [-2, 56], [-3, 58.6], [-6, 58], [-5, 55], [-3, 54], [-5, 52]],
-  [[-10, 52], [-6, 52], [-6, 55], [-8, 55]],
-  [[130, 31], [135, 34], [140, 36], [142, 40], [141, 45], [145, 44], [140, 41], [136, 37], [131, 35]],
-  [[95, 5.5], [98, 4], [104, -2], [106, -6], [101, -3], [96, 3]],
-  [[109, 1], [111, -3], [116, -4], [119, 1], [117, 7], [113, 4]],
-  [[105, -6], [114, -7], [114, -8.5], [105, -7]],
-  [[131, -1], [141, -3], [150, -10], [141, -9], [135, -4]],
-  [[44, -25], [47, -25], [50, -15], [49, -12], [44, -17]],
-  [[172, -34], [178, -38], [174, -41], [167, -46], [170, -46], [174, -41]],
-  [[-24, 64], [-14, 64], [-14, 66], [-22, 66]],
-  [[-180, -70], [-120, -73], [-60, -64], [-30, -76], [30, -69], [90, -66], [150, -68], [180, -70], [180, -90], [-180, -90]],
-];
-const LAND_TINT = ["#d8b97e", "#e7dcc0", "#c9a37f", "#b9c48f", "#d4a083", "#ccb26f", "#c7a9b5", "#d4a083", "#b9c48f", "#d8b97e", "#c9a37f", "#c9a37f", "#ccb26f", "#c7a9b5", "#d8b97e", "#b9c48f", "#d8b97e", "#eeeae0"];
-function globeTexture() {
-  return paint(2048, 1024, (g, w, h) => {
-    const X = (lon) => ((lon + 180) / 360) * w, Y = (lat) => ((90 - lat) / 180) * h;
-    const sea = g.createLinearGradient(0, 0, 0, h);
-    sea.addColorStop(0, "#a3bbb2");
-    sea.addColorStop(0.5, "#8faba3");
-    sea.addColorStop(1, "#a3bbb2");
-    g.fillStyle = sea;
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(60,90,90,0.07)";
-    g.lineWidth = 1;
-    for (let y = 0; y < h; y += 6) g.beginPath(), g.moveTo(0, y), g.lineTo(w, y), g.stroke();
-    LAND.forEach((ring, i) => {
-      g.beginPath();
-      ring.forEach(([lon, lat], k) => (k ? g.lineTo(X(lon), Y(lat)) : g.moveTo(X(lon), Y(lat))));
-      g.closePath();
-      g.fillStyle = LAND_TINT[i];
-      g.fill();
-      g.strokeStyle = "rgba(70,50,30,0.55)";
-      g.lineWidth = 2;
-      g.stroke();
-    });
-    g.strokeStyle = "rgba(50,40,30,0.22)";
-    g.lineWidth = 1.5;
-    for (let lon = -180; lon <= 180; lon += 15) g.beginPath(), g.moveTo(X(lon), 0), g.lineTo(X(lon), h), g.stroke();
-    for (let lat = -75; lat <= 75; lat += 15) g.beginPath(), g.moveTo(0, Y(lat)), g.lineTo(w, Y(lat)), g.stroke();
-    g.strokeStyle = "rgba(140,50,40,0.5)";
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(0, Y(0));
-    g.lineTo(w, Y(0));
-    g.stroke();
-  });
-}
-function flagTexture(lang) {
-  return paintWith([lang.icon], 256, 216, (g, w, h, [img]) => {
-    g.fillStyle = "#f3ecdc";
-    g.fillRect(0, 0, w, h);
-    if (img) drawFit(g, img, 10, 10, w - 20, 142, true);
-    g.strokeStyle = "rgba(40,30,20,0.6)";
-    g.lineWidth = 4;
-    g.strokeRect(2, 2, w - 4, h - 4);
-    g.fillStyle = "#2b2622";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    fitText(g, lang.name.toUpperCase(), w / 2, 184, w - 20, 36, 800);
-  });
-}
-// the horizon ring, engraved with degrees and the twenty-four directions' ticks
-function ringTexture() {
-  return paint(512, 512, (g, w) => {
-    const c = w / 2, k = c / 0.74;
-    g.fillStyle = "#a88250";
-    g.fillRect(0, 0, w, w);
-    g.strokeStyle = "#3a2a1a";
-    for (const r of [0.63, 0.645, 0.735]) {
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.arc(c, c, r * k, 0, Math.PI * 2);
-      g.stroke();
-    }
-    for (let d = 0; d < 360; d += 5) {
-      const a = (d * Math.PI) / 180, r1 = d % 15 ? 0.67 : 0.7;
-      g.lineWidth = d % 15 ? 1 : 2.5;
-      g.beginPath();
-      g.moveTo(c + Math.cos(a) * 0.645 * k, c + Math.sin(a) * 0.645 * k);
-      g.lineTo(c + Math.cos(a) * r1 * k, c + Math.sin(a) * r1 * k);
-      g.stroke();
-    }
-  });
-}
-// where each language is from: London, Beijing, Kuala Lumpur, Hong Kong (pins of different lengths so the three
-// in Asia don't overlap)
-const PINS = [[51.5, -0.13, 0.16], [39.9, 116.4, 0.22], [3.14, 101.7, 0.16], [22.3, 114.2, 0.1]];
-const GR = 0.26; // globe radius
-// the polar axis set for Beijing (39.9°N), home of the Ming armillary, and turned so its north faces the visitor
-const POLE = (Math.PI / 180) * (90 - 39.9), NORTH = 0.48;
-function Armillary() {
-  const spin = useRef();
-  const tex = useMemo(() => ({ map: globeTexture(), ring: ringTexture(), flags: aboutData.spokenLanguages.map(flagTexture) }), []);
-  const pins = useMemo(
-    () =>
-      PINS.map(([lat, lon, len]) => {
-        const la = THREE.MathUtils.degToRad(lat), lo = THREE.MathUtils.degToRad(lon);
-        const d = new THREE.Vector3(Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo));
-        return { pos: d.clone().multiplyScalar(GR).toArray(), q: new THREE.Quaternion().setFromUnitVectors(UP, d), len };
-      }),
-    []
-  );
-  const bind = useHotspot("languages");
-  useFrame((_, dt) => {
-    spin.current.rotation.y += Math.min(dt, 0.05) * 0.2;
-  });
-  const Y0 = 1.15, RO = 0.72, RI = 0.62;
-  return (
-    <group position={[G.x, 0, G.z]}>
-      <mesh position-y={1.0} material={UNSEEN} {...bind}><boxGeometry args={[1.5, 2, 1.5]} /></mesh>
-      {/* the cross base with cloud feet, four bronze pillars to the horizon ring, a column under the meridian */}
-      <group rotation-y={Math.PI / 4}>
-        {[0, Math.PI / 2].map((r) => <Box key={r} s={[1.36, 0.07, 0.11]} m={M.bronzeDark} position-y={0.07} rotation-y={r} />)}
-        {[0, 1, 2, 3].map((k) => {
-          const a = (k * Math.PI) / 2, x = Math.cos(a) * 0.62, z = Math.sin(a) * 0.62;
-          return (
-            <group key={k}>
-              <mesh material={M.patina} position={[x, 0.05, z]} scale={[1, 0.55, 1]}><sphereGeometry args={[0.08, 14, 10]} /></mesh>
-              <Rod a={[x, 0.1, z]} b={[x * 1.13, Y0 - 0.02, z * 1.13]} r={0.022} m={M.bronze} />
-              <mesh material={M.patina} position={[x * 1.02, Y0 * 0.55, z * 1.02]} rotation-x={Math.PI / 2}><torusGeometry args={[0.034, 0.012, 8, 16]} /></mesh>
-            </group>
-          );
-        })}
-      </group>
-      <mesh geometry={GEO.column} material={M.bronzeDark} position-y={0.04} />
-      {/* the horizon ring, engraved */}
-      <mesh position-y={Y0} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[0.68, 0.8, 72]} />
-        <meshStandardMaterial map={tex.ring} roughness={0.4} metalness={0.6} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh material={M.bronze} position-y={Y0} rotation-x={Math.PI / 2}><torusGeometry args={[0.8, 0.012, 6, 72]} /></mesh>
-      {/* the meridian, fixed, and inside it the polar axis set to Beijing's latitude */}
-      <mesh material={M.bronze} position-y={Y0} rotation-y={NORTH + Math.PI / 2}><torusGeometry args={[RO, 0.016, 6, 96]} /></mesh>
-      <group position-y={Y0} rotation={[POLE, NORTH, 0, "YXZ"]}>
-        <Rod a={[0, -RO, 0]} b={[0, RO, 0]} r={0.006} m={M.bronze} />
-        {[-1, 1].map((s) => <mesh key={s} material={M.bronze} position-y={s * RO}><sphereGeometry args={[0.024, 10, 8]} /></mesh>)}
-        {/* the rings that turn with the sky: equator, ecliptic, a colure; and the globe at the centre */}
-        <group ref={spin} userData={LIVE}>
-          <mesh material={M.bronze} rotation-x={Math.PI / 2}><torusGeometry args={[RI, 0.011, 6, 96]} /></mesh>
-          <mesh material={M.bronze} rotation-x={Math.PI / 2 + 0.409}><torusGeometry args={[RI - 0.02, 0.009, 6, 96]} /></mesh>
-          <mesh material={M.bronze}><torusGeometry args={[RI + 0.02, 0.009, 6, 96]} /></mesh>
-          <mesh>
-            <sphereGeometry args={[GR, 48, 32]} />
-            <meshStandardMaterial map={tex.map} roughness={0.42} />
-          </mesh>
-          {pins.map((p, i) => (
-            <group key={i} position={p.pos} quaternion={p.q}>
-              <Cyl r={0.0025} h={p.len} seg={6} m={M.pewter} position-y={p.len / 2} />
-              <mesh material={M.red} position-y={p.len}><sphereGeometry args={[0.011, 10, 8]} /></mesh>
-              {[0, Math.PI].map((r) => (
-                <mesh key={r} position={[0.085, p.len - 0.072, 0]} rotation-y={r}>
-                  <planeGeometry args={[0.16, 0.135]} />
-                  <meshStandardMaterial map={tex.flags[i]} roughness={0.7} />
-                </mesh>
-              ))}
-            </group>
-          ))}
-        </group>
-      </group>
     </group>
   );
 }
@@ -3723,9 +3714,10 @@ export default function Studio() {
       <Piece focus="hall" at={[HX, 2.1, -11.5]} box={[5.4, 4, 0.6]}><Hall /></Piece>
       <Piece focus="table" at={[T.x, 0.6, T.z]} box={[2.2, 1.2, 0.95]}><PaintingTable /></Piece>
       <CurioShelf />
-      <Armillary />
+      <Piece focus="languages" at={[G.x, 1.0, G.z]} box={[1.7, 2, 1.7]}><Armillary x={G.x} z={G.z} /></Piece>
       <Piece focus="screen" at={[C.x, 1.02, C.z - 0.05]} box={[2.25, 2, 0.4]}><FoldingScreen /></Piece>
       <Piece focus="tea" at={[TEA.x, 0.42, TEA.z]} box={[2.35, 0.84, 1.15]}><group userData={LIVE}><TeaSet /></group></Piece>
+      <Radio room="studio" ry={0.12} />
       <Bamboo position={[-1.0, 0, -10.9]} />
       {/* the back-left corner: a tall celadon vase of rolled paintings */}
       <group position={[-21.35, 0, -10.5]}>

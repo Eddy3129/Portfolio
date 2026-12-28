@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Image from "next/image";
 import { setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { film } from "@/lib/centre/music";
 import { wayOf } from "@/lib/keys";
 import Action from "@/components/ui/Action";
 import { getSettings } from "@/lib/settings";
@@ -275,6 +276,7 @@ export default function Cinema({ experiences = [] }) {
   // auto-advance like a running reel
   useEffect(() => {
     setCentre({ playing, lamp: 1 });
+    Object.assign(film, { on: playing && seated, voice: false }); // the score runs with the reel
     // the film waits for you to sit down
     if (!seated) {
       progress.current = 0;
@@ -292,6 +294,7 @@ export default function Cinema({ experiences = [] }) {
         // the voice is the clock while it speaks; the reel follows it
         a.muted = !SFX.on; // the site's sound switch silences the narrator too
         if (a.paused && !a.ended) a.play().catch(() => {});
+        film.voice = SFX.on && !a.paused && !a.ended;
         const spoken = (a.ended ? a.duration : a.currentTime) / lengths[scene];
         progress.current = a.ended ? progress.current + (now - last) / 1000 / lengths[scene] : Math.max(progress.current, spoken);
       } else progress.current += (now - last) / 1000 / lengths[scene];
@@ -317,6 +320,7 @@ export default function Cinema({ experiences = [] }) {
       document.removeEventListener("sfx", toggled);
       motor.current?.stop(0.3);
       motor.current = null;
+      film.on = film.voice = false;
       setCentre({ playing: true, lamp: 1, look: "screen" });
     };
   }, []);

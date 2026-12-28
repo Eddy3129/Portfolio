@@ -11,6 +11,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { worn } from "@/lib/centre/worn";
 import { ANKLE, LEG as MODELLED } from "@/lib/centre/entrance";
 import { BONES } from "@/lib/centre/fingers";
+import { at as walked } from "@/lib/centre/walk";
 import { across, all, bend, bone, cyl, FORE, KNUCKLE, linkAt, M, PALM, palm, put, S, setArm, setFinger, SIDES, UPPER } from "./Robot";
 import { FOOT, SHIN, THIGH } from "./Moviegoer";
 
@@ -199,7 +200,7 @@ export function pose({ at, rig }, q) {
     at.base.compose(A.set(0, WHEEL.r, 0), Q.setFromEuler(E.set(-q.wheel.tilt, 0, 0)), ONE);
     SIDES.forEach((s, i) => at[`wheel${s}`].compose(A.set(s * WHEEL.x, WHEEL.r, 0), Q.setFromEuler(E.set(q.wheel.spin[i], 0, 0)), ONE));
   } else for (const n of q.feet) hy = min(hy, n.y + ANKLE + (n.rise ?? 0.05 * n.lift) + Math.sqrt(max(0.1, (LEG - 0.004) ** 2 - (n.x - hx) ** 2 - (n.z - hz) ** 2)));
-  at.pelvis.compose(A.set(hx, hy, hz), Q.setFromEuler(E.set(-q.lean * 0.3, q.twist * 0.35, q.sway * 0.5)), ONE);
+  at.pelvis.compose(A.set(hx, hy, hz), Q.setFromEuler(q.pelvis ? E.set(...q.pelvis) : E.set(-q.lean * 0.3, q.twist * 0.35, q.sway * 0.5)), ONE);
   if (q.wheel) at.pelvis.copy(at.base).multiply(T.compose(A.set(0, COLUMN, 0), Q.setFromEuler(E.set(-q.lean * 0.3, q.twist * 0.35, q.sway * 0.5)), ONE));
   at.torso.compose(A.set(0, WAIST, 0).applyMatrix4(at.pelvis), Q.setFromEuler(E.set(-q.lean, q.twist, q.sway)), ONE);
   at.neck.copy(at.torso).multiply(T.makeTranslation(0, NECK, 0));
@@ -222,7 +223,7 @@ export function pose({ at, rig }, q) {
       B.set(K[0] * s * (thumb ? 1.35 : 1.1 - 0.15 * c), K[1] - 0.004 - (thumb ? 0.024 : 0.05) * c ** 0.8, K[2] - (thumb ? 0.06 : 0.105 - 0.09 * c)).applyMatrix4(hand);
       setFinger(rig, side, n, hand, back, B);
     }
-    setArm(rig, side, hand, C, B.set(s * (h.out ?? 0.35), -0.85, 0.4)); // elbows hang
+    setArm(rig, side, hand, C, h.pole ? B.set(...h.pole) : B.set(s * (h.out ?? 0.35), -0.85, 0.4)); // elbows hang
     if (q.wheel) return;
     const n = q.feet[side], fx = -sin(n.yaw), fz = -cos(n.yaw);
     A.set(s * 0.095, 0, 0).applyMatrix4(at.pelvis);
@@ -232,6 +233,28 @@ export function pose({ at, rig }, q) {
     linkAt(at[`thigh${s}`], A, knee, P, SHORT);
     linkAt(at[`shin${s}`], knee, B, P, SHORT);
     at[`foot${s}`].compose(B, Q.setFromEuler(E.set(n.pitch ?? -0.3 * n.lift, n.yaw, 0)), ONE);
+  });
+}
+
+// Walking, all but the feet: puts into `q` how the recorded walker (lib/centre/walk.js) held the rest at `u` of the
+// stride, `big` (0 to 1) of it. Standing still it leaves `q` as it was
+const mix = (a, b, k) => a + (b - a) * k, SH = new THREE.Matrix4(), HP = new THREE.Matrix4();
+export function gait(q, u, big) {
+  const w = (n) => walked(n, u);
+  q.hip = [mix(q.hip[0], w("hipX"), big), mix(q.hip[1], ANKLE + w("hipY"), big), mix(q.hip[2], w("hipZ"), big)];
+  q.pelvis = [mix(-q.lean * 0.3, -0.04, big), mix(q.twist * 0.35, w("pelvisYaw"), big), mix(q.sway * 0.5, w("pelvisRoll") * 0.6, big)];
+  q.lean = mix(q.lean, 0.055 + w("lean"), big);
+  q.twist = mix(q.twist, w("yaw") * 1.15, big);
+  q.sway = mix(q.sway, w("roll"), big);
+  // the arms swing from wherever the shoulders have got to
+  HP.compose(A.set(...q.hip), Q.setFromEuler(E.set(...q.pelvis)), ONE);
+  SH.compose(A.set(0, WAIST, 0).applyMatrix4(HP), Q.setFromEuler(E.set(-q.lean, q.twist, q.sway)), ONE);
+  q.hands = q.hands.map((h, i) => {
+    const s = SIDES[i], v = u + i * 0.5, fore = walked("fore", v);
+    C.set(s * SHOULDER[0], SHOULDER[1], 0).applyMatrix4(SH);
+    const wrist = [C.x - s * (walked("handX", v) - 0.03), C.y + walked("handY", v), C.z + walked("handZ", v)];
+    const to = [wrist[0], wrist[1] + sin(fore) * PALM, wrist[2] - cos(fore) * PALM], turn = [fore, 0, -s * 1.3];
+    return { ...h, at: h.at.map((x, n) => mix(x, to[n], big)), turn: h.turn.map((x, n) => mix(x, turn[n], big)), curl: mix(h.curl, 0.42, big), pole: [s * 0.3, -0.5, 0.35 + 0.75 * big] };
   });
 }
 

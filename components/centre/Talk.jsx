@@ -3,7 +3,10 @@
 // What a robot says, along the foot of the view as in a game: the name, the line spelled out, and what you can ask.
 import { useEffect, useState } from "react";
 import Action from "@/components/ui/Action";
-import { TALK } from "@/lib/centre/crowd";
+import { crowd, TALK } from "@/lib/centre/crowd";
+import { heard, side } from "@/lib/centre/heard";
+import { ear } from "@/lib/centre/music";
+import { roomAt } from "@/lib/centre/world";
 import { act, placeOf } from "@/lib/centre/tour";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { textKey } from "@/lib/centre/cues";
@@ -40,19 +43,26 @@ function Line({ talk }) {
   // recorded, the words come in with the voice
   useEffect(() => {
     if (!clip) return;
-    const a = new Audio(clip.src), stop = () => { setSpoken(true); setN(line.length); };
+    const a = new Audio(clip.src), stop = () => { setSpoken(true); setN(line.length); }, out = SFX.ready ? SFX.through(a) : null;
+    // the voice comes from the robot, wherever it has got to, but never too faint to follow
+    const place = (tc) => {
+      const p = crowd[talk.who], h = heard([p.x, 0, p.z], roomAt(p.x, p.z), getCentre().here, ear.x, ear.z);
+      out?.set({ gain: 0.7 + 0.3 * (h?.gain ?? 0), tone: h ? Math.max(3200, h.tone) : 3200, pan: h ? side(h.from, ear.x, ear.z, ear.yaw) : 0 }, tc);
+    };
     let raf;
     const follow = () => {
       a.volume = getSettings().volume / 100;
-      a.muted = !SFX.on;
+      if (!SFX.on) { a.pause(); stop(); return; }
+      place(0.12);
       setN((was) => Math.max(was, Math.min(line.length, Math.ceil((a.currentTime / (clip.length * 0.94)) * line.length))));
       raf = requestAnimationFrame(follow);
     };
     a.onended = stop;
     a.onerror = () => { setTyped(true); setSpoken(true); };
+    place(0.001);
     a.play().then(follow, (e) => { if (e.name !== "AbortError") { setTyped(true); setSpoken(true); } });
-    return () => { cancelAnimationFrame(raf); a.onended = a.onerror = null; a.pause(); };
-  }, [clip, line]);
+    return () => { cancelAnimationFrame(raf); a.onended = a.onerror = null; a.pause(); out?.done(); };
+  }, [clip, line, talk.who]);
   // otherwise a letter at a time, a small voice with it
   useEffect(() => {
     if (!typed || n >= line.length) return;
