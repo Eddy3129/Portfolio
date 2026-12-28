@@ -3,7 +3,7 @@
 // The study room (書房, about), after a Qing hall: grey-green damask walls, dark red-brown hardwood, pierced
 // fretwork and brass, palace lanterns, a carved 落地罩 round the back doorway. The back wall is laid out as a 中堂,
 // strictly symmetric: the 大展鴻圖 plaque above, an ink landscape (山水) hanging in the middle, the long everted-flange table (翹頭案) below with its pairs of vases and cased books, and a 博古架 at
-// each end. In front of it stands the writing desk with Eddy's own account tied up as a hand scroll, a 太師椅 either
+// each end. In front of it stands the writing desk with Eddy's own account tied up as a scroll, a 太師椅 either
 // side (the story: click the desk and it unrolls); nearer the door the Teochew gongfu tea set brews a pot, slowly, on
 // a loop; the painting table under the lattice window holds the method as a hand scroll; the curio shelf on the left
 // wall hangs the tech stack as tablets (the toolkit); the bronze armillary sphere carries the spoken languages; the
@@ -32,10 +32,10 @@ const WX = R.x0 + 0.175; // inner face of the left wall
 const WZ = R.z0 + 0.175; // inner face of the back partition
 const RX = R.x1 - 0.175; // inner face of the right partition
 const FZ = R.z1 - 0.175; // inner face of the street sill
-// the bio hand scroll on the writing desk: the head (stave) at the left, opening rightward. The tie loosens and the
-// head lifts off the roll (TIE s), then the roll travels right (UNROLL s). The roll is the bare roller (R_CORE) with
-// the whole scroll wound on it (R_FULL); WRAP is the wrapper silk (包首) at the head, all a rolled scroll shows
-const SCROLL_W = DESK_SCROLL.w, TIE = 0.35, UNROLL = 1.6, R_CORE = 0.011, R_FULL = 0.034, WRAP = 0.018, STRAP = 0.2;
+// the bio scroll on the writing desk: the head (stave) at the far side, opening toward the reader. The tie loosens and
+// the head lifts off the roll (TIE s), then the roll comes forward (UNROLL s). R_CORE is a bare roller, R_FULL one with
+// the whole scroll wound on it; WRAP is the wrapper silk (包首) at the head, all a rolled scroll shows
+const TIE = 0.35, UNROLL = 1.3, R_CORE = 0.011, R_FULL = 0.034, WRAP = 0.018, STRAP = 0.08;
 const T = STUDIO.table, P = STUDIO.pegboard, G = STUDIO.globe, C = STUDIO.cork, TEA = STUDIO.tea, HX = STUDIO.hall.x;
 const BEAM_Y = 4.3; // the lantern beam: nothing in the room stands above 4.4 m
 
@@ -805,66 +805,100 @@ function handScroll() {
   });
 }
 
-// Eddy's own account (自述) as a hand scroll mounted to open from the left, in the order a scroll is mounted: the
-// wrapper silk (包首) at the head, a pale silk separator (隔水), the frontispiece 自述 with EDDY LIM under it, another
-// separator, the text field ruled in faint columns (烏絲欄) for the HTML bio to sit on, a third separator, and the
-// colophon with the name seal at the tail, by the roller. No body text: the page sets the words on the field.
-function bioScroll() {
-  const D = DESK_SCROLL;
-  return paintWith(["/portrait.webp"], 3200, Math.round(3200 * (D.h / D.w)), (g, w, h, [face]) => {
-    const bt = Math.round(h * D.band), fw = Math.round(w * D.front), cw = Math.round(w * D.colophon);
-    const wrap = Math.round(w * WRAP), sep = 18, x1 = w - cw; // the text field runs from fw to x1
-    brocade(g, 0, 0, w, h, "#4c6670", "rgba(214,192,140,0.22)", 18);
-    ricePaper(g, 0, bt, w, h - 2 * bt, "#ece0c4", 7);
-    brocade(g, 0, 0, wrap, h, "#b39a62", "rgba(120,80,40,0.3)", 14);
-    g.fillStyle = "#d8ccae";
-    for (const x of [wrap, fw - sep, x1]) g.fillRect(x, bt, sep, h - 2 * bt);
-    g.fillStyle = "#b79b5d";
-    g.fillRect(0, bt - 5, w, 5);
-    g.fillRect(0, h - bt, w, 5);
-    g.fillStyle = "rgba(120,90,50,0.35)";
-    for (const x of [wrap, wrap + sep, fw - sep, fw, x1, x1 + sep]) g.fillRect(x - 1, bt, 2, h - 2 * bt);
-    // the column rules, cinnabar hairlines, barely there
-    g.fillStyle = "rgba(150,60,40,0.07)";
-    for (let k = 1; k < 24; k++) g.fillRect(fw + ((x1 - fw) * k) / 24, bt + 12, 2, h - 2 * bt - 24);
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    // the frontispiece at the left, read first: 自述, "in his own words"
-    const fx = (wrap + fw) / 2;
-    g.fillStyle = "#17120f";
-    g.font = `190px ${BRUSH}`;
-    g.fillText("自", fx, h * 0.31);
-    g.fillText("述", fx, h * 0.57);
-    g.font = `600 26px ${SERIF}`;
-    g.fillText("EDDY LIM", fx, h - bt - 44);
-    seal(g, wrap + sep + 30, bt + 66, 34, 64, "如意", false);
-    // the colophon at the right end: his portrait, cut out of its photo and set straight on the paper, head and
-    // collar whole, the shoulders fading out at the foot; then the name and its seal
-    const cx = (x1 + sep + w) / 2, os = cw - sep - 40, oy = bt + 40;
-    if (face) {
-      const o = document.createElement("canvas");
-      o.width = o.height = os;
-      const q = o.getContext("2d");
-      q.imageSmoothingQuality = "high";
-      q.drawImage(face, 0, 0, os, os);
-      q.globalCompositeOperation = "destination-in";
-      const fade = q.createLinearGradient(0, os * 0.74, 0, os);
-      fade.addColorStop(0, "rgba(0,0,0,1)");
-      fade.addColorStop(0.5, "rgba(0,0,0,0.5)");
-      fade.addColorStop(1, "rgba(0,0,0,0)");
-      q.fillStyle = fade;
-      q.fillRect(0, 0, os, os);
-      // a touch warm, as if printed on the paper
-      g.save();
-      g.filter = "sepia(0.2) saturate(0.9)";
-      g.drawImage(o, cx - os / 2, oy);
-      g.restore();
+// the paper of Eddy's own account (自述), one roller-to-roller length of it: rice paper between two brocade borders,
+// mirrored end to end so it can wind on for as long as the text needs. x runs down the page; the page sets the words.
+function bioPaper() {
+  const D = DESK_SCROLL, w = 1200, h = Math.round((w * D.h) / D.w), b = Math.round(h * D.band);
+  const t = paint(w, h, (g) => {
+    brocade(g, 0, 0, w, h, "#33505c", "rgba(214,186,120,0.28)", 14);
+    // gold medallions along the borders, a flower in a ring, with a small diamond between each pair
+    g.strokeStyle = g.fillStyle = "#c9a65c";
+    g.lineWidth = 2.2;
+    for (const y of [b / 2 - 3, h - b / 2 + 3]) for (let x = 0; x <= w; x += 100) {
+      g.beginPath(); g.arc(x, y, 25, 0, 7); g.stroke();
+      g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill();
+      for (let p = 0; p < 6; p++) { g.beginPath(); g.ellipse(x + 13 * Math.cos(p * 1.0472), y + 13 * Math.sin(p * 1.0472), 7, 4, p * 1.0472, 0, 7); g.stroke(); }
+      g.beginPath(); g.moveTo(x + 41, y); g.lineTo(x + 50, y - 11); g.lineTo(x + 59, y); g.lineTo(x + 50, y + 11); g.closePath(); g.stroke();
     }
-    g.fillStyle = "#17120f";
-    g.font = `600 30px ${SERIF}`;
-    g.fillText("E. LIM", cx, oy + os + 26);
-    seal(g, cx, oy + os + 126, 80, 130, "林印");
-  });
+    ricePaper(g, 0, b, w, h - 2 * b, "#ece0c4", 7);
+    // flecks of gold leaf in the paper (灑金)
+    for (let i = 0; i < 420; i++) {
+      const r = 1 + rand(i * 5 + 1) ** 5 * 8, x = rand(i * 5 + 2) * w, y = b + rand(i * 5 + 3) * (h - 2 * b);
+      g.fillStyle = `rgba(${rand(i) > 0.5 ? "196,146,52" : "226,184,92"},${0.35 + rand(i * 5 + 4) * 0.4})`;
+      g.beginPath();
+      for (let p = 0; p < 5; p++) g.lineTo(x + r * Math.cos(p * 1.257 + i) * (0.5 + rand(i + p)), y + r * Math.sin(p * 1.257 + i) * (0.5 + rand(i + p + 9)));
+      g.fill();
+    }
+    for (const [d, t, c] of [[-7, 7, "#b79b5d"], [8, 2, "#b79b5d"], [34, 3, "rgba(150,52,36,0.55)"], [41, 1.5, "rgba(150,52,36,0.45)"]]) {
+      g.fillStyle = c;
+      g.fillRect(0, b + d, w, t);
+      g.fillRect(0, h - b - d - t, w, t);
+    }
+  }, [1, 1]);
+  t.wrapS = THREE.MirroredRepeatWrapping;
+  return t;
+}
+// the pictures the account opens and closes with, in ink on nothing, for the page to lay on that paper: a plum branch
+// with its magpies under a full moon, and his face in the moon; then a river among hills, a boat going home, the seals
+const INK_W = 1600;
+function bioOpening(face) {
+  return paint(INK_W, 600, (g) => {
+    range(g, 0, 1240, 580, [[230, 120, 230], [600, 200, 270], [860, 130, 240], [1050, 70, 180]], 31, { ink: 0.3, tint: "rgba(60,90,112,0.2)", mist: 0, cun: 0.7, dots: 0.6 });
+    const [mx, my, mr] = [1090, 226, 178];
+    const moon = g.createRadialGradient(mx, my, mr * 0.5, mx, my, mr);
+    moon.addColorStop(0, "#fffaea");
+    moon.addColorStop(1, "#f3e3b4");
+    g.save();
+    g.shadowColor = "rgba(120,84,30,0.55)";
+    g.shadowBlur = 34;
+    g.fillStyle = moon;
+    g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
+    g.shadowBlur = 0;
+    g.clip();
+    g.filter = "sepia(0.2) saturate(0.9)";
+    g.imageSmoothingQuality = "high";
+    g.drawImage(face, mx - mr * 0.97, my - mr * 0.9, mr * 1.96, mr * 1.96);
+    g.restore();
+    g.strokeStyle = "rgba(160,116,44,0.8)";
+    g.lineWidth = 3;
+    g.beginPath(); g.arc(mx, my, mr, 0, 7); g.stroke();
+    g.save();
+    g.translate(INK_W - 2120 * 0.47, 0);
+    g.scale(0.47, 0.47);
+    plum(g);
+    g.restore();
+    seal(g, 640, 122, 46, 84, "如意", false);
+  }).image;
+}
+function bioClosing() {
+  return paint(INK_W, 620, (g) => {
+    const w = INK_W;
+    range(g, 0, w, 400, [[260, 170, 330], [620, 270, 330], [960, 150, 300], [1330, 220, 330]], 41, { ink: 0.28, tint: "rgba(60,90,112,0.22)", mist: 70, cun: 0.8, dots: 0.6 });
+    range(g, 0, 760, 560, [[120, 270, 330], [430, 170, 250], [640, 70, 140]], 47, { ink: 0.6, tint: "rgba(150,100,55,0.2)", mist: 0, cun: 1.2 });
+    const near = range(g, 1070, w, 590, [[1500, 190, 330], [1260, 80, 190]], 53, { ink: 0.8, tint: "rgba(150,100,55,0.2)", mist: 0, cun: 1.4 });
+    pine(g, 1400, near(1400) + 20, 250, -0.25, 11);
+    pine(g, 1300, near(1300) + 20, 170, 0.1, 14);
+    // the river, and one boat on it with its fisherman
+    g.lineWidth = 1.6;
+    for (let i = 0; i < 26; i++) {
+      const x = 420 + rand(i + 60) * 700, y = 470 + rand(i + 90) * 130, l = 50 + rand(i) * 110;
+      g.strokeStyle = INK(0.12 + rand(i + 5) * 0.14);
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 4, x + l, y); g.stroke();
+    }
+    g.fillStyle = INK(0.85);
+    g.beginPath(); g.moveTo(800, 498); g.quadraticCurveTo(880, 530, 968, 492); g.quadraticCurveTo(890, 512, 800, 498); g.fill();
+    g.beginPath(); g.moveTo(846, 506); g.quadraticCurveTo(872, 466, 902, 507); g.fill();
+    g.beginPath(); g.moveTo(918, 505); g.quadraticCurveTo(920, 478, 930, 476); g.quadraticCurveTo(942, 482, 942, 503); g.fill();
+    g.beginPath(); g.moveTo(914, 476); g.lineTo(930, 462); g.lineTo(947, 477); g.fill();
+    g.strokeStyle = INK(0.7);
+    g.beginPath(); g.moveTo(936, 490); g.lineTo(1010, 452); g.lineTo(1012, 508); g.stroke();
+    // geese, going over
+    for (let i = 0; i < 7; i++) {
+      const x = 900 + i * 34, y = 96 + Math.abs(i - 2) * 16;
+      g.beginPath(); g.moveTo(x - 11, y - 5); g.quadraticCurveTo(x - 4, y - 6, x, y); g.quadraticCurveTo(x + 5, y - 7, x + 12, y - 4); g.stroke();
+    }
+    seal(g, 250, 80, 74, 124, "林印");
+  }).image;
 }
 
 // ---- small parts ----
@@ -999,7 +1033,8 @@ function Piece({ focus, box, at, children }) {
 
 // the shapes made once: the mountain brush rest, the qin, the vessels on lathes
 const GEO = {
-  scrollPaper: new THREE.PlaneGeometry(SCROLL_W, DESK_SCROLL.h).translate(SCROLL_W / 2, 0, 0), // left edge at the head
+  scrollPaper: new THREE.PlaneGeometry(DESK_SCROLL.w, DESK_SCROLL.h).translate(DESK_SCROLL.w / 2, 0, 0), // left edge at the head
+  scrollRoll: new THREE.CylinderGeometry(1, 1, DESK_SCROLL.h, 32),
   // incense smoke: a thread rising and wandering, turned slowly so it seems to drift
   smoke: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0.004, 0.06, 0.002], [-0.006, 0.12, 0.004], [0.008, 0.19, -0.004], [-0.004, 0.26, 0.01], [0.016, 0.33, 0.004]].map((p) => new THREE.Vector3(...p))), 48, 0.0011, 4),
   ridge: (() => {
@@ -1963,7 +1998,7 @@ function Shelf({ mats, ...p }) {
 // A Qing painting table on the hall's axis: a framed top with a beaded edge and brass angle mounts at its corners,
 // over a recessed waist; aprons with two shallow drawers in front (brass backplates, bail pulls) and pierced fret
 // between them; cloud-scroll spandrels where the aprons meet the square legs; horse-hoof feet; paired stretchers at
-// the ends. On it Eddy's account lies tied up as a hand scroll; the scholar's things stand along its far side; the
+// the ends. On it Eddy's account lies tied up as a scroll; the scholar's things stand along its far side; the
 // pair of 太師椅 flank it, turned a little in. Desk, scroll and chairs all take the click that opens the story.
 const DK = STUDIO.desk, DH = DESK_SCROLL.top - 0.003, DW = 2.3, DD = 0.96;
 const DESK_BRASS = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sz) => {
@@ -2029,66 +2064,99 @@ function StudyDesk({ mats, spandrel }) {
   );
 }
 
-// The bio hand scroll, in the desk top's frame (x right, z toward the visitor). Tied up it is a roll of wrapper silk
-// at the left with the head (天杆) lying on it under the silk tie, the jade toggle (別子) tucked in. Opening, the tie
-// slips off and lies out leftward with its toggle, the head rolls off onto the desk and stays there, and the roll
-// travels right, thinning as the paper comes off it; the paper's texture is revealed from the head, never squashed.
-// Rolling up runs the same film backward.
+// The bio scroll, in a frame turned so that x runs down the page, toward the reader, and z across it. Tied up it is a
+// roll of wrapper silk with the head (天杆) lying on it under the silk tie, the jade toggle (別子) tucked in. Opening,
+// the tie slips off with its toggle, the head rolls off onto the desk and stays there, and the roll comes forward,
+// thinning as the paper comes off it. Read on, and the paper itself moves: it winds off the near roller onto the far
+// one, both turning, as far as the page has scrolled. Rolling up runs the same film backward.
 function DeskScroll() {
-  const map = useMemo(() => bioScroll(), []);
-  const r = useRef({}), t = useRef(0);
+  const [map, wound] = useMemo(() => {
+    const m = bioPaper(), k = m.clone();
+    k.repeat.x = 0.36; // about one turn of a roll
+    return [m, k];
+  }, []);
+  const r = useRef({}), t = useRef(0), read = useRef(0);
+  // its pictures are painted in the visitor's idle time, one at a time, well before the desk is opened
+  useEffect(() => {
+    if (getCentre().scrollInk) return;
+    const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 6000 }) : setTimeout(fn, 1500));
+    loadImg("/portrait.webp").then((face) => idle(() => {
+      const opening = bioOpening(face);
+      idle(() => setCentre({ scrollInk: { opening, closing: bioClosing() } }));
+    }));
+  }, []);
   useFrame((_, dt) => {
     const o = r.current, D = DESK_SCROLL, end = TIE + UNROLL, step = Math.min(dt, 0.05);
-    t.current = getCentre().studio === "story" ? Math.min(end, t.current + step) : Math.max(0, t.current - step * 1.3);
+    const { studio, scrollOpen, scrollRead, scrollRest } = getCentre(), reading = studio === "story";
+    t.current = reading ? Math.min(end, t.current + step) : Math.max(0, t.current - step * 1.3);
     const a = ss(0, TIE, t.current), u = ss(TIE, end, t.current);
     // tell the page when the paper is fully open (the ink then comes up) or starts to close (it goes at once)
     const opened = u > 0.995;
-    if (opened !== getCentre().scrollOpen) setCentre({ scrollOpen: opened });
-    const w = Math.max(u, 0.0005);
-    // never hidden: shut, it is a sliver under the roll, so its big texture uploads on arrival, not mid-unroll
+    if (opened !== scrollOpen) setCentre({ scrollOpen: opened });
+    // the page's scroll is the paper's; put away, it winds back to the start as it closes
+    read.current = reading && opened ? scrollRead : read.current * Math.exp(-step * 6);
+    // a roll keeps the paper's area: its radius goes as the square root of what is wound on it
+    const all = D.w + scrollRest, radius = (len) => Math.sqrt(R_CORE ** 2 + (R_FULL ** 2 - R_CORE ** 2) * Math.max(0, len / all));
+    const rr = radius(all - D.w * u - read.current), far = radius(read.current);
+    // never hidden: shut, it is a sliver under the roll, so its texture uploads on arrival, not mid-unroll
+    const w = Math.max(u * (1 + rr / D.w), 0.0005); // on under the roll, to where it lifts off the desk
     o.paper.scale.x = w;
     o.paper.material.map.repeat.x = w;
-    // the roll keeps the paper's area: its radius falls as the square root of what is left on it
-    const rr = Math.sqrt(R_CORE ** 2 + (R_FULL ** 2 - R_CORE ** 2) * (1 - u));
-    o.roll.position.set(D.stave + D.w * u + rr, rr, D.z);
+    o.paper.material.map.offset.x = read.current / D.w;
+    o.roll.position.set(D.stave + D.w * u + rr, rr, 0);
     o.body.scale.set(rr, 1, rr);
+    o.body.rotation.y = (D.w * u - read.current) / R_FULL;
+    o.far.visible = read.current > 0.002;
+    o.far.position.y = far;
+    o.farBody.scale.set(far, 1, far);
+    o.farBody.rotation.y = -read.current / R_FULL;
     o.wrap.visible = u < WRAP;
-    // the head: on top of the roll while tied, then round its left side and down onto the desk at the stave line
+    // the head: on top of the roll while tied, then round its far side and down onto the desk at the stave line
     const ph = (Math.PI / 2) * (1 + a), dn = ss(0.6, 1, a), cx = D.stave + R_FULL, ro = R_FULL + 0.005;
-    o.head.position.set(lerp(cx + ro * Math.cos(ph), D.stave, dn), lerp(R_FULL + ro * Math.sin(ph), 0.005, dn), D.z);
+    o.head.position.set(lerp(cx + ro * Math.cos(ph), D.stave, dn), lerp(R_FULL + ro * Math.sin(ph), 0.005, dn), 0);
     o.head.rotation.z = (ph - Math.PI / 2) * (1 - dn);
     // the tie: the wrapped band slackens and is gone; the strap lies out from the head; the toggle hops across
     const k = 1 + 0.45 * ss(0, 0.45, a);
     o.band.visible = a < 0.45;
     o.band.scale.set(k, 1, k);
     o.strap.visible = a > 0.3;
-    o.strap.position.set(o.head.position.x, 0.0012, D.z);
+    o.strap.position.set(o.head.position.x, 0.0012, 0);
     o.strap.scale.x = Math.max(0.001, ss(0.3, 1, a));
     const g = ss(0.25, 1, a);
-    o.toggle.position.set(lerp(cx + 0.026, D.stave - STRAP - 0.014, g), lerp(R_FULL + 0.026, 0.004, g) + Math.sin(Math.PI * g) * 0.03, D.z);
+    o.toggle.position.set(lerp(cx + 0.026, D.stave - STRAP - 0.014, g), lerp(R_FULL + 0.026, 0.004, g) + Math.sin(Math.PI * g) * 0.03, 0);
     o.toggle.rotation.z = (1 - g) * -0.8;
   });
-  const D = DESK_SCROLL, BAND = D.h * D.band;
-  const silk = col("#4c6670", 0.8), wrapper = M.silkWrap, tie = col("#8c6a3c", 0.7);
+  const D = DESK_SCROLL, wrapper = M.silkWrap, tie = col("#8c6a3c", 0.7);
+  const knobs = [-1, 1].map((s) => (
+    <group key={s} position-y={(s * D.h) / 2}>
+      <Cyl r={0.0135} h={0.007} seg={24} m={M.brass} position-y={s * 0.0035} />
+      <Cyl r={s > 0 ? 0.0125 : 0.0095} r2={s > 0 ? 0.0095 : 0.0125} h={0.026} seg={24} m={M.jade} position-y={s * 0.02} />
+      <Cyl r={0.0135} h={0.004} seg={24} m={M.brass} position-y={s * 0.035} />
+    </group>
+  ));
   return (
-    <group>
-      <mesh ref={(el) => el && (r.current.paper = el)} geometry={GEO.scrollPaper} position={[D.stave, 0.002, D.z]} rotation-x={-Math.PI / 2}>
+    <group rotation-y={-Math.PI / 2}>
+      <mesh ref={(el) => el && (r.current.paper = el)} geometry={GEO.scrollPaper} position={[D.stave, 0.002, 0]} rotation-x={-Math.PI / 2}>
         <meshStandardMaterial map={map} roughness={0.85} />
       </mesh>
       {/* the head: a half-round stave faced in silk */}
-      <group ref={(el) => el && (r.current.head = el)} position={[D.stave + R_FULL, 2 * R_FULL + 0.005, D.z]}>
+      <group ref={(el) => el && (r.current.head = el)} position={[D.stave + R_FULL, 2 * R_FULL + 0.005, 0]}>
         <Box s={[0.016, 0.009, D.h + 0.01]} m={M.zitan} />
         <Box s={[0.012, 0.002, D.h]} m={wrapper} position-y={0.0055} />
       </group>
-      {/* the roll: the roller's jade knobs, and wound on it the paper's back with the brocade bands at its edges and,
-          while it is shut, the wrapper silk outermost; the tie round its middle */}
-      <group ref={(el) => el && (r.current.roll = el)} position={[D.stave + R_FULL, R_FULL, D.z]} rotation-x={Math.PI / 2}>
+      {/* the far roller: what has been read */}
+      <group ref={(el) => el && (r.current.far = el)} position={[D.stave, R_CORE, 0]} rotation-x={Math.PI / 2} visible={false}>
+        <mesh ref={(el) => el && (r.current.farBody = el)} geometry={GEO.scrollRoll}><meshStandardMaterial map={wound} roughness={0.85} /></mesh>
+        {knobs}
+      </group>
+      {/* the near one: what is still to come, on its jade-knobbed roller, and while it is shut the wrapper silk
+          outermost; the tie round its middle */}
+      <group ref={(el) => el && (r.current.roll = el)} position={[D.stave + R_FULL, R_FULL, 0]} rotation-x={Math.PI / 2}>
         <group ref={(el) => el && (r.current.body = el)} scale={[R_FULL, 1, R_FULL]}>
-          <Cyl r={1} h={D.h - 2 * BAND} seg={20} m={M.paper} />
-          {[-1, 1].map((s) => <Cyl key={s} r={1} h={BAND} seg={20} m={silk} position-y={s * (D.h - BAND) / 2} />)}
+          <mesh geometry={GEO.scrollRoll}><meshStandardMaterial map={wound} roughness={0.85} /></mesh>
           <Cyl ref={(el) => el && (r.current.wrap = el)} r={1.03} h={D.h} seg={20} m={wrapper} />
         </group>
-        {[-1, 1].map((s) => <Cyl key={s} r={0.012} h={0.026} seg={12} m={M.jade} position-y={s * (D.h / 2 + 0.013)} />)}
+        {knobs}
         <mesh ref={(el) => el && (r.current.band = el)} material={tie}>
           <cylinderGeometry args={[R_FULL * 1.06, R_FULL * 1.06, 0.018, 20, 1, true]} />
         </mesh>
@@ -2630,6 +2698,30 @@ function magpie(g, x, y, s, flip, tilt) {
 }
 // a slip's outline: a rectangle with its corners bitten in (海棠)
 const begonia = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.arc(x + w, y, r, Math.PI, Math.PI / 2, true); g.lineTo(x + w, y + h - r); g.arc(x + w, y + h, r, -Math.PI / 2, Math.PI, true); g.lineTo(x + r, y + h); g.arc(x, y + h, r, 0, -Math.PI / 2, true); g.lineTo(x, y + r); g.arc(x, y, r, Math.PI / 2, 0, true); g.closePath(); };
+// the whole plum tree, in the four leaves' units
+function plum(g) {
+  // the limbs: dabs of a loaded brush, dry along the lit side, knots and moss
+  limbCurve.forEach(([curve, a, b], n) => {
+    const len = curve.getLength(), steps = Math.ceil(len / 2.2);
+    for (let k = 0; k <= steps; k++) {
+      const u = k / steps, p = curve.getPoint(u), q = n * 977 + k, w = (a + (b - a) * u) * (0.86 + 0.28 * rand(Math.floor(q / 9)) + 0.1 * Math.sin(k * 0.13 + n));
+      g.fillStyle = `rgba(${34 + rand(q) * 18},${24 + rand(q) * 12},${18 + rand(q) * 8},0.92)`;
+      g.beginPath(); g.ellipse(p.x + (rand(q + 1) - 0.5) * w * 0.16, p.y + (rand(q + 2) - 0.5) * w * 0.16, w * 0.5, w * 0.46, rand(q + 3) * 3, 0, 7); g.fill();
+      if (w > 9 && rand(q + 4) > 0.35) { g.fillStyle = `rgba(150,112,66,${0.12 + rand(q + 5) * 0.28})`; g.fillRect(p.x - w * 0.2 + rand(q + 6) * w * 0.3, p.y - w * 0.42 + rand(q + 7) * w * 0.34, 2 + rand(q + 8) * 9, 1 + rand(q + 9) * 1.8); }
+      if (w > 14 && rand(q + 10) > 0.93) { g.fillStyle = "rgba(74,104,66,0.8)"; g.beginPath(); g.arc(p.x + (rand(q + 11) - 0.5) * w, p.y - w * 0.4, 2 + rand(q + 12) * 4, 0, 7); g.fill(); }
+    }
+  });
+  // blossom and bud along the thinner wood, thick at the tips
+  limbCurve.forEach(([curve, a, b], n) => {
+    const count = Math.round(curve.getLength() / (a > 50 ? 90 : 17));
+    for (let k = 0; k < count; k++) {
+      const q = n * 311 + k * 7, u = 0.12 + 0.88 * Math.sqrt(rand(q)), p = curve.getPoint(u), off = 8 + a * (1 - u) * 0.4;
+      const x = p.x + (rand(q + 1) - 0.5) * 2 * (off + 16), y = p.y + (rand(q + 2) - 0.5) * 2 * (off + 14);
+      if (rand(q + 3) > 0.3) blossom(g, x, y, 11 + rand(q + 4) * 7, q);
+      else { g.fillStyle = "#b23a48"; g.beginPath(); g.arc(x, y, 3.4 + rand(q + 5) * 2.4, 0, 7); g.fill(); g.fillStyle = "#3c2a1c"; g.beginPath(); g.arc(x, y + 3.6, 2, 0, 7); g.fill(); }
+    }
+  });
+}
 function screenPanel(i) {
   const [W, H] = LEAF, Q = 1.5;
   return paint(W * Q, H * Q, (g) => {
@@ -2660,27 +2752,7 @@ function screenPanel(i) {
       m.addColorStop(1, "rgba(246,232,196,0)");
       g.save(); g.translate(x, y); g.scale(1.5, 0.3); g.fillStyle = m; g.fillRect(-170, -170, 340, 340); g.restore();
     }
-    // the limbs: dabs of a loaded brush, dry along the lit side, knots and moss
-    limbCurve.forEach(([curve, a, b], n) => {
-      const len = curve.getLength(), steps = Math.ceil(len / 2.2);
-      for (let k = 0; k <= steps; k++) {
-        const u = k / steps, p = curve.getPoint(u), q = n * 977 + k, w = (a + (b - a) * u) * (0.86 + 0.28 * rand(Math.floor(q / 9)) + 0.1 * Math.sin(k * 0.13 + n));
-        g.fillStyle = `rgba(${34 + rand(q) * 18},${24 + rand(q) * 12},${18 + rand(q) * 8},0.92)`;
-        g.beginPath(); g.ellipse(p.x + (rand(q + 1) - 0.5) * w * 0.16, p.y + (rand(q + 2) - 0.5) * w * 0.16, w * 0.5, w * 0.46, rand(q + 3) * 3, 0, 7); g.fill();
-        if (w > 9 && rand(q + 4) > 0.35) { g.fillStyle = `rgba(150,112,66,${0.12 + rand(q + 5) * 0.28})`; g.fillRect(p.x - w * 0.2 + rand(q + 6) * w * 0.3, p.y - w * 0.42 + rand(q + 7) * w * 0.34, 2 + rand(q + 8) * 9, 1 + rand(q + 9) * 1.8); }
-        if (w > 14 && rand(q + 10) > 0.93) { g.fillStyle = "rgba(74,104,66,0.8)"; g.beginPath(); g.arc(p.x + (rand(q + 11) - 0.5) * w, p.y - w * 0.4, 2 + rand(q + 12) * 4, 0, 7); g.fill(); }
-      }
-    });
-    // blossom and bud along the thinner wood, thick at the tips
-    limbCurve.forEach(([curve, a, b], n) => {
-      const count = Math.round(curve.getLength() / (a > 50 ? 90 : 17));
-      for (let k = 0; k < count; k++) {
-        const q = n * 311 + k * 7, u = 0.12 + 0.88 * Math.sqrt(rand(q)), p = curve.getPoint(u), off = 8 + a * (1 - u) * 0.4;
-        const x = p.x + (rand(q + 1) - 0.5) * 2 * (off + 16), y = p.y + (rand(q + 2) - 0.5) * 2 * (off + 14);
-        if (rand(q + 3) > 0.3) blossom(g, x, y, 11 + rand(q + 4) * 7, q);
-        else { g.fillStyle = "#b23a48"; g.beginPath(); g.arc(x, y, 3.4 + rand(q + 5) * 2.4, 0, 7); g.fill(); g.fillStyle = "#3c2a1c"; g.beginPath(); g.arc(x, y + 3.6, 2, 0, 7); g.fill(); }
-      }
-    });
+    plum(g);
     for (let k = 0; k < 34; k++) { g.fillStyle = "rgba(240,190,185,0.85)"; g.beginPath(); g.ellipse(rand(k * 3 + 900) * 2048, 1080 + rand(k * 5 + 900) * 260, 5, 3, rand(k) * 3, 0, 7); g.fill(); } // petals coming down
     magpie(g, 1262, 822, 0.92, true, 0.04);
     magpie(g, 742, 852, 0.84, false, -0.06);

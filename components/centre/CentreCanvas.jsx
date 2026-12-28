@@ -22,6 +22,8 @@ import Furnish from "./rooms/Furnish";
 import { readGround } from "@/lib/centre/ground";
 import { bakeScene, isAway } from "@/lib/centre/bake";
 import { castOnce } from "@/lib/centre/lit";
+import Guide from "./rooms/Guide";
+import Stroller from "./rooms/Stroller";
 import { inSight, isDrawn, show, showAll } from "@/lib/centre/sight";
 import { AIR, openRoom, roomLit } from "@/lib/centre/worn";
 import { AGAIN, CUES as SEAT_CUES, enter, entry, LENGTH as ENTRANCE, STEPS } from "@/lib/centre/entrance";
@@ -734,6 +736,7 @@ export default function CentreCanvas({ pathname, reduced, projects = [] }) {
           {PANELS}
           {order.slice(0, built).map((k) => <group key={k} userData={OF[k]}>{parts[k]}</group>)}
           {!live && <Raise key={built} done={built >= order.length} onNext={next} onReady={ready} />}
+          {built >= order.length && <><Guide ground={ground} reduced={reduced} /><Stroller ground={ground} reduced={reduced} /></>}
           <CameraRig pathname={pathname} reduced={reduced} ground={ground} />
           {live && <SettleIn ground={ground} />}
           {watching && <PerformanceMonitor factor={1} step={0.5} onDecline={({ factor }) => setQuality((q) => Math.min(q, factor))} />}

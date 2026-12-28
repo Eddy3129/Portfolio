@@ -4,9 +4,6 @@
 import { useEffect, useRef } from "react";
 import { GearSixIcon, XIcon } from "../PhosphorIcons";
 import { DEFAULTS, loadSettings, setSettings, useSettings, useSound } from "@/lib/settings";
-import { ROOM_OF_ROUTE } from "@/lib/centre/world";
-import { atLarge } from "@/lib/centre/useOnFoot";
-import { getCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
 
 function Toggle({ label, note, checked, onChange }) {
@@ -27,27 +24,20 @@ function Slider({ label, k, min, max, value, disabled }) {
   );
 }
 const PICTURE = [["auto", "Auto"], ["sharp", "Sharper"], ["fast", "Faster"]];
-const KEYS = [["W A S D", "Move"], ["Shift", "Run"], ["Mouse", "Look round (click to capture)"], ["E", "Use, open"], ["F", "Main action"], ["A D", "Previous, next"], ["Space", "Play, pause, skip"], ["R", "New game"], ["Z", "Undo"], ["M", "Sound on or off"], ["Esc", "Back, or this menu"]];
+const KEYS = [["W A S D", "Move"], ["Shift", "Run"], ["Mouse", "Look round (click to capture)"], ["E", "Use, open"], ["F", "Main action"], ["A D", "Previous, next"], ["Space", "Play, pause, skip"], ["R", "New game"], ["Z", "Undo"], ["M", "Sound on or off"], ["Esc", "Step back, free the mouse"]];
 
 export default function Settings() {
   const box = useRef(null), s = useSettings(), sound = useSound();
   useEffect(loadSettings, []);
   const open = () => { box.current.showModal(); SFX.play("tick"); };
-  // Esc with nothing to step back from opens the menu, as in any game; M is the sound. Heard on the way down, before
-  // whatever Esc is about to close has closed
+  // M is the sound. Esc is left alone: it steps back and frees the mouse, and a menu on it kept springing up
   useEffect(() => {
     const key = (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]") || e.target.closest?.("input, textarea, [contenteditable]")) return;
-      const room = ROOM_OF_ROUTE[location.pathname];
       if (e.code === "KeyM") SFX.setOn(!SFX.on);
-      else if (e.key === "Escape" && room && (room === "cinema" || atLarge(room, getCentre()))) {
-        e.preventDefault();
-        e.stopPropagation();
-        open();
-      }
     };
-    addEventListener("keydown", key, true);
-    return () => removeEventListener("keydown", key, true);
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
   }, []);
   return (
     <>

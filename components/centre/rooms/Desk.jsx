@@ -14,9 +14,11 @@ import { SFX } from "@/lib/sfx";
 import { chairAt } from "@/lib/centre/sit";
 import { BAKE, LIVE } from "@/lib/centre/bake";
 import { CASTS, lit, picture } from "@/lib/centre/lit";
+import Staff from "./Staff";
 import Typewriter from "./Typewriter";
 import DeskAir from "./DeskAir";
 import { drawMirror, mirrored } from "@/lib/centre/mirror";
+import { block, timber, turnedGrain } from "@/lib/centre/timber";
 import { worn } from "@/lib/centre/worn";
 
 const R = ROOMS.desk;
@@ -424,28 +426,80 @@ function Reception() {
 
 // the visitors' writing table: turned legs, a leather top, a drawer; the lamp, envelopes and a pen; the chair
 const tmp = new THREE.Vector3();
+// Walnut and beech from the scanned veneer, toned and French-polished: the room's HDRI lies in the polish
+const FINE = {
+  walnut: timber("#8fa58c", 0.3, 0.42), // the frame and the legs
+  burr: timber("#65725f", 0.26, 0.5), // the drawer's front and the mouldings
+  bent: timber("#4c4a3c", 0.24, 0.55), // the chair's bent beech
+  brass: worn(S("#b8904f", 0.24, { metalness: 0.92 }), { print: 0.16, scratch: 0.2, env: 0.8, glint: 0.7 }),
+};
+const turnOn = (pts, round, seg = 36) => { const h = pts[pts.length - 1][1]; return turnedGrain(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg), round, h); };
+// a table leg, turned: a brass-shod foot, the long taper, a ring, the vase, and square again under the frame
+const LEG = turnOn([[0, 0.05], [0.0145, 0.05], [0.0165, 0.09], [0.021, 0.24], [0.0255, 0.38], [0.0275, 0.43], [0.025, 0.452], [0.0205, 0.46], [0.031, 0.468], [0.0335, 0.476], [0.031, 0.484], [0.021, 0.492], [0.024, 0.505], [0.0315, 0.525], [0.0335, 0.545], [0.029, 0.565], [0.0215, 0.578], [0.032, 0.588], [0.032, 0.596], [0, 0.596]], 0.2);
+const SHOE = new THREE.LatheGeometry([[0, 0], [0.013, 0], [0.0175, 0.004], [0.0185, 0.014], [0.0165, 0.03], [0.0172, 0.05], [0.0182, 0.054], [0.0155, 0.058]].map((p) => new THREE.Vector2(...p)), 32);
+const KNOB = new THREE.LatheGeometry([[0, 0], [0.013, 0], [0.013, 0.002], [0.0055, 0.005], [0.005, 0.012], [0.011, 0.019], [0.0125, 0.024], [0.009, 0.029], [0, 0.0305]].map((p) => new THREE.Vector2(...p)), 28);
+// a rod of steamed beech bent through points
+const bent = (pts, r, closed = false, n = 72) => {
+  const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed, "centripetal"), g = new THREE.TubeGeometry(c, n, r, 14, closed), uv = g.attributes.uv, l = c.getLength();
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) * r * 6.28) / 1.2 + 0.3, (uv.getX(i) * l) / 2.4); // the grain runs with the bend
+  return g;
+};
+// the café chair (after Thonet's No. 14, 1859): a hoop for the back that runs down into the rear legs, a smaller hoop
+// inside it, a round seat of woven cane, splayed front legs, and a ring to brace them
+const CHAIR = (() => {
+  const ring = (r, y, n = 20) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * 6.2832) * r, y, Math.sin((i / n) * 6.2832) * r]);
+  const both = (half) => [...half, ...half.slice(0, -1).reverse().map(([x, y, z]) => [-x, y, z])];
+  return {
+    back: bent(both([[0.178, 0, 0.225], [0.172, 0.2, 0.195], [0.168, 0.44, 0.172], [0.178, 0.6, 0.19], [0.19, 0.74, 0.215], [0.172, 0.86, 0.238], [0.105, 0.925, 0.25], [0, 0.942, 0.254]]), 0.0135, false, 140),
+    inner: bent(both([[0.098, 0.466, 0.168], [0.106, 0.6, 0.19], [0.118, 0.7, 0.209], [0.102, 0.79, 0.226], [0.056, 0.835, 0.234], [0, 0.846, 0.236]]), 0.009, false, 90),
+    front: [-1, 1].map((s) => bent([[s * 0.142, 0.435, -0.128], [s * 0.15, 0.3, -0.142], [s * 0.166, 0.12, -0.166], [s * 0.18, 0, -0.186]], 0.0135, false, 30)),
+    brace: bent(ring(0.148, 0.235), 0.0075, true, 90),
+    seat: bent(ring(0.192, 0.452, 24), 0.0185, true, 110),
+  };
+})();
+// woven cane: strands both ways and on both slants, over a dark that is the gap between them
+function caneMap() {
+  const t = paint(256, 256, (g) => {
+    g.fillStyle = "#2a1c10";
+    g.fillRect(0, 0, 256, 256);
+    const strand = (a, step, w, c) => { g.save(); g.translate(128, 128); g.rotate(a); for (let x = -192; x <= 192; x += step) for (const dx of [-w * 0.62, w * 0.62]) { const f = g.createLinearGradient(x + dx - w / 2, 0, x + dx + w / 2, 0); f.addColorStop(0, "#7d5a2e"); f.addColorStop(0.45, c); f.addColorStop(1, "#8a6535"); g.fillStyle = f; g.fillRect(x + dx - w / 2, -192, w, 384); } g.restore(); };
+    strand(0, 32, 4.6, "#d9b678");
+    strand(Math.PI / 2, 32, 4.6, "#d2ad6d");
+    strand(Math.PI / 4, 45.255, 4.2, "#e2c288");
+    strand(-Math.PI / 4, 45.255, 4.2, "#dbb87a");
+  }, [7, 7]);
+  return t;
+}
+
 function WritingTable({ active }) {
   const W = 1.6, Dp = 0.82, H = TB.top;
   const m = [MC.x - TB.x, MC.z - TB.z];
   const top = useRef();
-  const lacquer = useMemo(() => mirrored(worn(new THREE.MeshStandardMaterial({ color: "#1d3a2d", roughness: 0.2 }), { print: 0.14, scratch: 0.16, grain: 0.04, size: 0.3, grime: 0.1, bump: 0.03, env: 0.06, glint: 0.12 }), { layer: 2, width: 1280, blur: 0.0035, soft: 1.2, face: 0.3, graze: 0.8 }), []);
+  const cane = useMemo(() => worn(new THREE.MeshStandardMaterial({ map: caneMap(), roughness: 0.5, side: THREE.DoubleSide }), { print: 0, scratch: 0, grain: 0.1, env: 0.35 }), []);
+  const lacquer = useMemo(() => mirrored(worn(new THREE.MeshStandardMaterial({ color: "#1d3a2d", roughness: 0.2 }), { print: 0.14, scratch: 0.16, grain: 0.04, size: 0.3, grime: 0.1, bump: 0.03, env: 0.16, glint: 0.12 }), { layer: 2, width: 1280, blur: 0.0035, soft: 1.2, face: 0.3, graze: 0.8 }), []);
   useFrame(({ gl, scene, camera }) => {
     const near = getCentre().here === "desk" ? THREE.MathUtils.smoothstep(4.2 - camera.position.distanceTo(tmp.set(TB.x, H, TB.z)), 0, 1.2) : 0;
     drawMirror(gl, scene, camera, top.current.material.userData.mirror, H + 0.0008, near);
   });
   return (
     <group position={[TB.x, 0, TB.z]}>
-      <Box s={[W, 0.04, Dp]} m={M.oak} position-y={H - 0.02} />
+      {/* the top's frame, a bead under its edge */}
+      <mesh geometry={block([W, 0.034, Dp], 0.007)} material={FINE.walnut} position-y={H - 0.017} />
+      <mesh geometry={block([W - 0.03, 0.014, Dp - 0.03], 0.006)} material={FINE.burr} position-y={H - 0.04} />
       {/* the top: deep green lacquer, polished enough to hold the machine and the hands over it */}
       <mesh ref={top} userData={LIVE} material={lacquer} position-y={H + 0.0008} rotation-x={-Math.PI / 2}><planeGeometry args={[W - 0.16, Dp - 0.16]} /></mesh>
-      <Box s={[W - 0.14, 0.11, Dp - 0.14]} m={M.walnut} position-y={H - 0.095} />
-      <Box s={[0.5, 0.07, 0.02]} m={M.oak} position={[0, H - 0.095, Dp / 2 - 0.06]} />
-      <mesh material={M.brass} position={[0, H - 0.095, Dp / 2 - 0.045]} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.008, 0.008, 0.12, 10]} /></mesh>
+      {/* a brass line let into the frame round the lacquer */}
+      {[-1, 1].flatMap((k) => [<Box key={"x" + k} s={[W - 0.152, 0.0012, 0.004]} m={FINE.brass} position={[0, H + 0.0006, k * (Dp / 2 - 0.078)]} />, <Box key={"z" + k} s={[0.004, 0.0012, Dp - 0.152]} m={FINE.brass} position={[k * (W / 2 - 0.078), H + 0.0006, 0]} />])}
+      {/* the frieze, the drawer in its cock bead, a turned pull */}
+      <mesh geometry={block([W - 0.16, 0.112, Dp - 0.16], 0.004)} material={FINE.walnut} position-y={H - 0.103} />
+      <mesh geometry={block([0.536, 0.086, 0.012], 0.003)} material={FINE.walnut} position={[0, H - 0.103, Dp / 2 - 0.077]} />
+      <mesh geometry={block([0.52, 0.07, 0.02], 0.004)} material={FINE.burr} position={[0, H - 0.103, Dp / 2 - 0.074]} />
+      {[-0.13, 0.13].map((x) => <mesh key={x} geometry={KNOB} material={FINE.brass} position={[x, H - 0.103, Dp / 2 - 0.064]} rotation-x={Math.PI / 2} />)}
       {[-1, 1].map((sx) => [-1, 1].map((sz) => (
-        <group key={`${sx}${sz}`} position={[sx * (W / 2 - 0.08), 0, sz * (Dp / 2 - 0.08)]}>
-          <Cyl r={0.018} r2={0.03} h={H - 0.15} m={M.walnut} position-y={(H - 0.15) / 2} />
-          <mesh material={M.walnut} position-y={H - 0.2}><sphereGeometry args={[0.035, 12, 8]} /></mesh>
-          <Cyl r={0.022} h={0.02} m={M.brass} position-y={0.01} />
+        <group key={`${sx}${sz}`} position={[sx * (W / 2 - 0.105), 0, sz * (Dp / 2 - 0.105)]}>
+          <mesh geometry={LEG} material={FINE.walnut} />
+          <mesh geometry={block([0.066, 0.122, 0.066], 0.004)} material={FINE.walnut} position-y={0.655} />
+          <mesh geometry={SHOE} material={FINE.brass} />
         </group>
       )))}
       {/* the banker's lamp: brass base and stem, green glass shade, pull chain */}
@@ -466,15 +520,8 @@ function WritingTable({ active }) {
         <Box s={[0.04, 0.002, 0.003]} m={M.brass} position={[-0.035, 0.006, 0]} />
       </group>
       <Chair x={m[0]} z={Dp / 2 + 0.26} active={active}>
-        <Cyl r={0.21} h={0.04} m={M.walnut} position-y={0.46} seg={28} />
-        <mesh material={M.walnutDark} position-y={0.43} rotation-x={Math.PI / 2}><torusGeometry args={[0.17, 0.012, 8, 28]} /></mesh>
-        {[0, 1, 2, 3].map((k) => {
-          const a = Math.PI / 4 + k * (Math.PI / 2);
-          return <Cyl key={k} r={0.016} r2={0.013} h={0.46} m={M.walnut} position={[Math.cos(a) * 0.17, 0.23, Math.sin(a) * 0.17]} rotation={[Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12]} />;
-        })}
-        <mesh material={M.walnut} position={[0, 0.78, 0.17]} rotation={[0.08, 0, 0]}><torusGeometry args={[0.18, 0.013, 8, 28, Math.PI]} /></mesh>
-        {[-1, 1].map((s) => <Cyl key={s} r={0.013} h={0.32} m={M.walnut} position={[s * 0.18, 0.62, 0.175]} />)}
-        {[-0.07, 0, 0.07].map((x) => <Cyl key={x} r={0.007} h={0.3} m={M.walnut} position={[x, 0.63, 0.18]} />)}
+        {[CHAIR.back, CHAIR.inner, ...CHAIR.front, CHAIR.brace, CHAIR.seat].map((g) => <mesh key={g.uuid} geometry={g} material={FINE.bent} />)}
+        <mesh material={cane} position-y={0.458} rotation-x={-Math.PI / 2}><circleGeometry args={[0.182, 48]} /></mesh>
       </Chair>
     </group>
   );
@@ -524,6 +571,7 @@ export default function Desk({ active = false, reduced = false }) {
         <WritingTable active={active} />
       </group>
       <Typewriter active={active} reduced={reduced} />
+      <Staff reduced={reduced} />
       <DeskAir reduced={reduced} />
     </group>
   );

@@ -12,18 +12,18 @@ import { across, all, along, Arms, bend, KNUCKLE, linkAt, newRig, put, setArm, s
 
 const HALF = LEG / 2;
 // a leg's parts, from the joint at the origin along -z: the thigh and shin are of a length, the foot is from the ankle
-const THIGH = {
+export const THIGH = {
   shell: turned([[0.06, 0.03], [0.065, 0.062], [0.1, 0.07], [0.25, 0.064], [0.355, 0.052], [0.36, 0.03]], 36),
   frame: all(across(0.05, 0.1, 0, 0, 0, 32), along(0.032, 0.03, HALF, 0, 0, 0)),
   steel: all(across(0.022, 0.116, 0, 0, 0, 24), along(0.009, 0.009, 0.3, 0, -0.066, -0.06, 14)),
   brass: along(0.0715, 0.0715, 0.005, 0, 0, -0.112, 36),
 };
-const SHIN = {
+export const SHIN = {
   shell: turned([[0.05, 0.025], [0.055, 0.05], [0.1, 0.056], [0.2, 0.05], [0.335, 0.035], [0.34, 0.02]], 36),
   frame: all(across(0.046, 0.094, 0, 0, 0, 32), along(0.024, 0.02, HALF, 0, 0, 0)),
   steel: all(across(0.02, 0.11, 0, 0, 0, 24), along(0.007, 0.007, 0.3, 0, 0.05, -0.05, 14), along(0.013, 0.013, 0.12, 0, 0.05, -0.05, 16)),
 };
-const FOOT = {
+export const FOOT = {
   shell: all(put(new RoundedBoxGeometry(0.092, 0.05, 0.15, 4, 0.022), 0, -0.038, -0.06), put(new RoundedBoxGeometry(0.086, 0.036, 0.075, 4, 0.016), 0, -0.047, -0.175)),
   frame: all(across(0.03, 0.07, 0, 0, 0, 28), put(new RoundedBoxGeometry(0.07, 0.045, 0.07, 3, 0.012), 0, -0.04, 0.035)),
   steel: across(0.013, 0.082, 0, 0, 0, 20),
@@ -44,7 +44,7 @@ export default function Moviegoer({ active }) {
     q.hands.forEach(({ at, rest }, side) => {
       const s = SIDES[side];
       // hanging, the fingers point down and the palm is turned in; on the armrest it lies flat, the fingers over its front
-      E.set(-1.25 * (1 - rest) - 0.04, q.turn * (1 - rest), s * 1.2 * (1 - rest));
+      E.set(-1.25 * (1 - rest) - 0.04, q.turn * (1 - rest), -s * 1.2 * (1 - rest));
       hand.compose(A.set(...at), Q.setFromEuler(E), ONE);
       back.copy(hand).invert();
       for (let f = 0; f < 5; f++) {

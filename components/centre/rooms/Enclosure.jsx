@@ -24,6 +24,7 @@ const M = {
   plaster: mat("#cfc4b0", 0.95),
   wainscot: mat("#4f6b63", 0.6),
   walnut: mat("#4e3322", 0.5),
+  bronze: mat("#3a2a1c", 0.45, { metalness: 0.7 }),
   brass: mat("#b8904f", 0.3, { metalness: 0.85 }),
   glass: new THREE.MeshStandardMaterial({ color: "#a9c0cc", transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.4, depthWrite: false }),
 };
@@ -47,7 +48,7 @@ function velvetTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function signTexture(text = "CINEMA") {
+function signTexture() {
   const c = document.createElement("canvas");
   c.width = 1024;
   c.height = 200;
@@ -62,10 +63,99 @@ function signTexture(text = "CINEMA") {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.letterSpacing = "26px";
-  g.fillText(text, 525, 106);
+  g.fillText("CINEMA", 525, 106);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// the studio light over the way to the cinema: ribbed red glass lit by two tubes behind it, the words cut out of a black
+// mask and shining through, a gold line round them and the room's name beneath
+function onAirTexture() {
+  const c = document.createElement("canvas"), W = 1400, H = 480;
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d");
+  g.fillStyle = "#5a0906";
+  g.fillRect(0, 0, W, H);
+  for (const y of [150, 330]) {
+    const tube = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    tube.addColorStop(0, "rgba(255,74,40,0.95)");
+    tube.addColorStop(0.5, "rgba(214,34,20,0.6)");
+    tube.addColorStop(1, "rgba(150,14,10,0)");
+    g.save();
+    g.translate(W / 2, y);
+    g.scale(W * 0.6, 210);
+    g.fillStyle = tube;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  }
+  for (let x = 0; x < W; x += 14) { // the ribs in the glass
+    g.fillStyle = "rgba(40,0,0,0.22)";
+    g.fillRect(x, 0, 5, H);
+    g.fillStyle = "rgba(255,170,130,0.1)";
+    g.fillRect(x + 8, 0, 3, H);
+  }
+  g.strokeStyle = "#f0bd6a";
+  g.lineWidth = 7;
+  g.strokeRect(30, 30, W - 60, H - 60);
+  g.lineWidth = 2.5;
+  g.strokeRect(46, 46, W - 92, H - 92);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = '700 236px "Futura", "Century Gothic", "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+  g.letterSpacing = "30px";
+  g.lineJoin = "round";
+  g.strokeStyle = "rgba(48,2,0,0.85)"; // each letter's return, where the mask is cut
+  g.lineWidth = 20;
+  g.strokeText("ON AIR", W / 2 + 15, 210);
+  g.shadowColor = "#ff7a48";
+  g.shadowBlur = 34;
+  g.fillStyle = "#fff3df";
+  g.fillText("ON AIR", W / 2 + 15, 210);
+  g.shadowBlur = 0;
+  g.font = '500 50px "Futura", "Century Gothic", "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+  g.letterSpacing = "26px";
+  g.fillStyle = "#ffd99a";
+  g.fillText("CINEMA", W / 2 + 13, 376);
+  for (const s of [-1, 1]) g.fillRect(W / 2 + s * 390 - 190, 373, 380, 4);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+// its light on the wall round it: a painted glow, not a lamp
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+  r.addColorStop(0, "rgba(255,60,30,0.55)");
+  r.addColorStop(0.5, "rgba(255,50,24,0.16)");
+  r.addColorStop(1, "rgba(255,40,20,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// a stepped brass case in the manner of the 1930s, round-ended
+function OnAir({ glass, glow, ...p }) {
+  return (
+    <group {...p}>
+      <mesh material={glow} position-z={-0.045}><planeGeometry args={[2.7, 1.2]} /></mesh>
+      <Box s={[1.3, 0.4, 0.09]} m={M.bronze} p={[0, 0, 0]} />
+      <Box s={[1.2, 0.46, 0.075]} m={M.brass} p={[0, 0, 0]} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh material={M.brass} position-x={s * 0.65}><cylinderGeometry args={[0.045, 0.045, 0.4, 24]} /></mesh>
+          {[-1, 1].map((k) => <mesh key={k} material={M.brass} position={[s * 0.65, k * 0.21, 0]}><sphereGeometry args={[0.032, 24, 16]} /></mesh>)}
+          <Box s={[1.16, 0.014, 0.12]} m={M.brass} p={[0, s * 0.2, 0]} />
+          <Box s={[0.014, 0.41, 0.12]} m={M.brass} p={[s * 0.573, 0, 0]} />
+        </group>
+      ))}
+      <mesh material={glass} position-z={0.05}><planeGeometry args={[1.132, 0.388]} /></mesh>
+    </group>
+  );
 }
 
 // framed posters by the reception's east wall, one for each of the other rooms
@@ -136,7 +226,8 @@ export default function Enclosure({ pathname }) {
       silk: new THREE.MeshStandardMaterial({ map: silk, roughness: 0.8 }),
       velvet: new THREE.MeshStandardMaterial({ map: velvetTexture(), roughness: 0.9 }),
       sign: new THREE.MeshBasicMaterial({ map: signTexture() }),
-      sign2: new THREE.MeshBasicMaterial({ map: signTexture("影 院") }),
+      onAir: new THREE.MeshBasicMaterial({ map: onAirTexture() }),
+      glow: new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
       posters: POSTERS.map((p) => new THREE.MeshStandardMaterial({ map: posterTexture(p), roughness: 0.6 })),
       ink: new THREE.MeshStandardMaterial({ map: shanshui(), roughness: 0.9 }),
       street: farView({ url: "/textures/square.webp", part: [0.56, 1, 0.2, 0.72], ahead: 0.79, facing: 1, tint: [0.66, 0.62, 0.6] }) /* a lit square at night */,
@@ -156,7 +247,7 @@ export default function Enclosure({ pathname }) {
       {/* over the daybed and the books, a landscape scroll apiece; velvet across the way to the cinema */}
       {[-18.7, -12.6].map((x) => <mesh key={x} material={tex.ink} position={[x, 2.5, S.z1 - 0.175]} rotation-y={Math.PI}><planeGeometry args={[0.95, 2.3]} /></mesh>)}
       <mesh material={tex.velvet} position={[-12.25, 1.5, S.z0 - 0.12]}><planeGeometry args={[3.4, 3]} /></mesh>
-      <mesh material={tex.sign2} position={[-12.25, 3.98, S.z0 + 0.2]}><planeGeometry args={[1.5, 0.29]} /></mesh>
+      <OnAir glass={tex.onAir} glow={tex.glow} position={[-12.25, 4.0, S.z0 + 0.235]} />
 
       {/* the front desk: a coffered plaster ceiling; plaster over green panelling to the east and the street */}
       <Span a={[D.x0, TOP, D.z0]} b={[D.x1, TOP + 0.08, D.z1]} m={M.ceiling} />

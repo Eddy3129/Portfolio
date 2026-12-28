@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
+import { hail } from "@/lib/centre/things";
 import { SFX } from "@/lib/sfx";
 import Action from "@/components/ui/Action";
 
@@ -131,8 +132,9 @@ export default function FrontDesk() {
         <>
           <h1 className="sr-only">Write Eddy a letter</h1>
           {/* on foot, the typewriter's own prompt says this whenever it is in reach (components/centre/Hud.jsx) */}
-          <nav className="desk-line" data-near={near || !arrived || undefined} aria-label="The front desk">
+          <nav className="desk-line" data-near={near || undefined} data-off={!arrived || undefined} aria-label="The front desk">
             <Action ref={sitButton} hot="f" onAct={sit}>Type a letter</Action>
+            <Action hot="t" onAct={hail("reception")}>Talk to reception</Action>
           </nav>
         </>
       )}

@@ -4,12 +4,12 @@
 // set like the museum's (paper, inset frame, a tombstone of facts). Its three tabs are the three things the study
 // holds, and each one turns the camera to its part of the room: the painting table and the tea set (the story),
 // the curio shelf (the toolkit), the armillary sphere (the languages).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { aboutData } from "./aboutData";
 import { setCentre, useCentre } from "@/lib/centre/store";
-import { STUDY_PIECES } from "@/lib/centre/world";
+import { DESK_SCROLL, STUDY_PIECES } from "@/lib/centre/world";
 import { SFX } from "@/lib/sfx";
 import { wayOf } from "@/lib/keys";
 import Action from "@/components/ui/Action";
@@ -42,6 +42,13 @@ function withLinks(text) {
   });
 }
 
+// one of the scroll's pictures: the canvas the room painted, put on the page as it is
+function Ink({ of }) {
+  const host = useRef(null);
+  useEffect(() => host.current.replaceChildren(of), [of]);
+  return <div ref={host} className="desk-ink" aria-hidden="true" />;
+}
+
 export default function StudioLabel() {
   const { profile, techStack, spokenLanguages } = aboutData;
   const tab = useCentre((s) => s.studio);
@@ -62,6 +69,7 @@ export default function StudioLabel() {
   }, []);
   const rect = useCentre((s) => s.screenRect);
   const scrollOpen = useCentre((s) => s.scrollOpen);
+  const ink = useCentre((s) => s.scrollInk);
   const onDesk = tab === "story" && wide;
   const at = STUDY_PIECES.findIndex((p) => p.k === tab), piece = STUDY_PIECES[at]; // up close to a piece of the room
   const open = tab !== "room" && !onDesk && !piece;
@@ -82,11 +90,49 @@ export default function StudioLabel() {
     }, 220);
     return () => clearTimeout(id);
   }, [leaving]);
+  // the page's scroll winds the paper: how far it has gone, and how far there is to go, told to the room in metres
+  const text = useRef(null);
+  const [atEnd, setAtEnd] = useState(false);
+  const wind = () => {
+    const el = text.current;
+    if (!el) return;
+    const m = (DESK_SCROLL.w - DESK_SCROLL.inset) / el.clientHeight, rest = el.scrollHeight - el.clientHeight;
+    setCentre({ scrollRead: Math.max(0, el.scrollTop) * m, scrollRest: rest * m });
+    setAtEnd(el.scrollTop > rest - 8);
+  };
+  const readOn = (d) => {
+    const el = text.current;
+    if (!el) return;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    el.scrollBy({ top: d * el.clientHeight * 0.8, behavior });
+  };
+  const written = !!(onDesk && rect && scrollOpen);
+  useEffect(() => {
+    if (!written) return;
+    wind();
+    // the wheel winds it from anywhere on the desk, not only over the words
+    const wheel = (e) => {
+      if (!text.current?.contains(e.target) && !e.target.closest?.("dialog")) text.current?.scrollBy({ top: e.deltaY, behavior: "instant" });
+    };
+    addEventListener("wheel", wheel, { passive: true });
+    return () => {
+      removeEventListener("wheel", wheel);
+      setCentre({ scrollRead: 0 });
+      setAtEnd(false);
+    };
+  }, [written]);
+  useEffect(wind, [rect]);
   // Esc rolls the scroll back up
   useEffect(() => {
     if (tab === "room") return;
     const key = (e) => {
       if (e.key === "Escape") pick("room");
+      const space = e.code === "Space" && !e.target.closest?.("button, a, dialog"); // Space reads on, Shift with it goes back
+      const way = space ? (e.shiftKey ? "up" : "down") : wayOf(e);
+      if (onDesk && (way === "up" || way === "down")) {
+        e.preventDefault();
+        readOn(way === "down" ? 1 : -1);
+      }
       if (!piece || tab === "weiqi") return; // over the board, those keys move the stone
       if (wayOf(e) === "left") step(-1);
       if (wayOf(e) === "right") step(1);
@@ -99,21 +145,29 @@ export default function StudioLabel() {
   return (
     <section className="studio" aria-label="About Eddy Lim, in the study room">
       {/* in the room, only a bar: the story is the scroll on the desk, rolled up until the visitor opens it */}
-      {/* the story, laid out on the unrolled hand scroll: the rig pins this box onto the paper's text field
-          (CSS matrix3d) every frame; it reads from the left, as the scroll opened */}
-      {onDesk && rect && scrollOpen && (
+      {/* the story, laid out on the unrolled scroll: the rig pins this box onto the paper's text field
+          every frame; it reads downward, and the paper winds from the near roller to the far one as it goes */}
+      {written && (
         <div className="desk-quad" data-leaving={leaving || undefined} data-screen-quad style={{ width: rect.width, height: rect.height }}>
-          {/* the wheel reads on: down moves rightward along the scroll, the way it unrolled */}
-          <div className="desk-text" style={{ fontSize: Math.max(12, Math.min(19, rect.height / 21)) }} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
-            <p className="desk-lede" style={{ "--i": 0 }}>{opening}</p>
-            {rest.map((p, i) => <p key={i} style={{ "--i": i + 1 }}>{withLinks(p)}</p>)}
+          <div className="desk-text" ref={text} tabIndex={0} role="region" aria-label="My story" onScroll={wind} style={{ fontSize: Math.max(14, Math.min(21, rect.width / 42)) }}>
+            <header style={{ "--i": 0 }}>
+              {ink && <Ink of={ink.opening} />}
+              <h1><span lang="zh-Hant">自述</span> {profile.name}</h1>
+            </header>
+            <p className="desk-lede" style={{ "--i": 1 }}>{opening}</p>
+            {rest.map((p, i) => <p key={i} style={{ "--i": i + 2 }}>{withLinks(p)}</p>)}
+            <footer>{ink && <Ink of={ink.closing} />}</footer>
           </div>
         </div>
       )}
       {onDesk && (
         <nav className="studio-bar" aria-label="The story">
           <Action cap="Esc" main onAct={() => pick("room")}>Roll it up</Action>
-          <span className="hall-tip" aria-hidden="true">Scroll to read on</span>
+          {written && (atEnd ? (
+            <Action cap="W" data-touch="↑" onAct={() => readOn(-1)}>Back up</Action>
+          ) : (
+            <Action cap="S" data-touch="↓" onAct={() => readOn(1)}>Read on</Action>
+          ))}
         </nav>
       )}
       {/* in the room the study is explored by clicking it: the desk opens the story, the shelf the toolkit, the

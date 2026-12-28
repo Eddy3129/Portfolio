@@ -1294,9 +1294,33 @@ body:has(.hud) { user-select: none; -webkit-user-select: none; }
 .hud-how .hud-touch, .hud-touch { display: none; }
 @media (hover: none) { .hud-how p:not(.hud-touch) { display: none; } .hud-how .hud-touch { display: block; } .hud-how { left: 0; right: 0; bottom: 116px; text-align: center; } .hud[data-walked] .hud-how { display: none; } }
 @media (max-width: 1180px) and (hover: hover) { .hud-how { bottom: 108px; } }
-.desk-line[data-near] { visibility: hidden; }
+.desk-line[data-near] > :first-child { display: none; }
+.desk-line[data-off] { visibility: hidden; }
 .hall-head { transition: opacity 0.6s; }
 body:has(.hud[data-walked]) .hall-head { opacity: 0; }
+/* a robot speaking: its name, its line, what you can ask */
+.talk { position: absolute; inset: auto 0 0; display: grid; justify-items: center; gap: 8px; padding: 96px var(--edge) 22px; text-align: center; background: linear-gradient(transparent, rgba(6, 5, 4, 0.72) 45%, rgba(6, 5, 4, 0.92)); animation: cin-in 0.3s ease both; pointer-events: none; }
+.talk-who { font: 400 19px/1 var(--font-display), Georgia, serif; color: #e9c98f; }
+.talk-line { max-width: 34em; font: 400 28px/1.25 var(--font-display), Georgia, serif; color: #fbf7ef; text-wrap: balance; }
+.talk-line span { opacity: 0; }
+.talk nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px clamp(8px, 1.6vw, 24px); margin-top: 8px; opacity: 0.55; transition: opacity 0.3s; pointer-events: auto; }
+.talk nav[data-ready] { opacity: 1; }
+body:has(.talk, .tour) :is(.desk-line, .hall-prompt, .studio-hint) { display: none; }
+.hall-guide { position: absolute; inset: auto 0 72px; width: fit-content; margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 20px; padding: 12px 44px; background: radial-gradient(closest-side, rgba(6, 5, 4, 0.86), rgba(6, 5, 4, 0.66) 62%, transparent); animation: cin-in 0.5s ease 0.5s both; pointer-events: none; }
+.hall-guide > span { font: italic 400 20px/1.2 var(--font-display), Georgia, serif; color: #e9c98f; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+.hall-guide .act { pointer-events: auto; }
+@media (max-aspect-ratio: 6/5) {
+  .hall-guide { bottom: 96px; padding: 4px 30px; }
+  .hall-guide > span { display: none; } /* the button says enough, under the work's own words */
+  .hall:has(.hall-guide) .hall-brief { bottom: 156px; }
+}
+.tour { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px clamp(10px, 2vw, 28px); padding: 72px var(--edge) 22px; background: linear-gradient(transparent, rgba(6, 5, 4, 0.6) 55%, rgba(6, 5, 4, 0.88)); animation: cin-in 0.4s ease both; pointer-events: none; }
+.tour span[role] { font: italic 400 21px/1.2 var(--font-display), Georgia, serif; color: #e9c98f; }
+.tour .act { pointer-events: auto; }
+@media (max-width: 760px) {
+  .talk-line { font-size: 22px; }
+  .talk nav { display: grid; grid-template-columns: 1fr 1fr; }
+}
 /* with the mouse captured nothing on the page can be clicked, so it stands back and leaves the view */
 body:has(.hud[data-locked]) :is(.hall-prompt, .studio-hint, .hall-head, .desk-line) { opacity: 0; transition: opacity 0.4s; }
 body:has(.hud[data-locked]) .nav { opacity: 0.35; }
@@ -2026,7 +2050,7 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   .studio-bar-who, .studio-bar .hall-sep, .studio-bar .hall-tip { display: none; }
 }
 
-/* the story on the desk: HTML pinned onto the hand scroll's paper; ink on rice paper, columns read right to left */
+/* the story on the desk: HTML pinned onto the scroll's paper, read downward; ink on rice paper */
 .desk-quad {
   position: absolute;
   left: 0;
@@ -2035,35 +2059,39 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
   visibility: hidden;
   pointer-events: auto;
 }
-/* the ink comes up slowly once the paper has unrolled, a paragraph at a time, left to right */
-.desk-text p {
+/* the ink comes up slowly once the paper has unrolled, a paragraph at a time */
+.desk-text > * {
   animation: desk-ink 0.9s ease both;
   animation-delay: calc(var(--i, 0) * 0.16s);
 }
 .desk-quad { transition: opacity 0.2s ease; }
 .desk-quad[data-leaving] { opacity: 0; }
-/* opacity only: a filter or transform on a paragraph split across two columns leaves its second half stuck */
 @keyframes desk-ink { from { opacity: 0; } to { opacity: 1; } }
 .desk-text {
   height: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 4% 2.2%;
-  /* columns run left to right, the way the scroll opened */
-  column-width: 22em;
-  column-gap: 2.4em;
-  column-fill: auto;
-  column-rule: 1px solid rgba(120, 90, 50, 0.28);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   color: #231a14;
   font-family: var(--font-display), Georgia, serif;
   line-height: 1.5;
   scrollbar-width: none;
+  outline: none;
+  /* the lines go under the rollers */
+  mask-image: linear-gradient(transparent, #000 1.4em calc(100% - 1.4em), transparent);
 }
+.desk-text p { margin-inline: max(3.4em, calc(50% - 16.5em)); }
+/* the pictures run the width of the paper, their boxes held open so the paper's length never changes under the reader */
+.desk-ink, .desk-ink canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.desk-ink { mask-image: linear-gradient(90deg, transparent 4.5%, #000 13% 91%, transparent 95.5%); }
+.desk-text header { position: relative; aspect-ratio: 1600 / 600; margin-bottom: 1.4em; }
+.desk-text footer { position: relative; aspect-ratio: 1600 / 620; margin-top: 1.6em; }
+.desk-text h1 { position: absolute; left: max(2em, calc(50% - 9.7em)); top: 13%; font-size: 1.7em; font-weight: 400; line-height: 1.1; }
+.desk-text h1 span { display: block; font: 400 3.4em/1.1 "Xingkai TC", "Xingkai SC", STXingkai, "Kaiti TC", STKaiti, KaiTi, serif; }
 .desk-text::-webkit-scrollbar { display: none; }
-.desk-text p { text-align: left; margin: 0 0 0.8em; hyphens: auto; }
-.desk-text .desk-lede { font-style: italic; font-size: 1.25em; }
+.desk-text p { text-align: left; margin-block: 0 0.8em; hyphens: auto; }
+.desk-text .desk-lede { font-style: italic; font-size: 1.25em; margin-inline: max(2.72em, calc(50% - 13.2em)); }
 .desk-text a { color: #8e2a1f; border-bottom: 1px solid rgba(142, 42, 31, 0.5); }
-@media (prefers-reduced-motion: reduce) { .desk-text p { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .desk-text > * { animation: none; } }
 
 
 /* on a phone the cinema's bar already has the arrows, and its film strip is lower, to leave the subtitles in view */

@@ -39,7 +39,7 @@ export const all = (...g) => mergeGeometries(g);
 // a turned shell round the -z axis: [how far along, radius] pairs
 export const turned = (pts, seg = 24) => put(new THREE.LatheGeometry(pts.map(([l, r]) => new THREE.Vector2(r, l)), seg), 0, 0, 0, -Math.PI / 2);
 
-function bone(k, len) {
+export function bone(k, len) {
   const r = R[k], tip = k === 2, a = r * 0.95, b = tip ? len * 0.62 : len - r * 0.92;
   return {
     frame: all(across(r * 0.86, r * 1.5, 0, 0, 0), along(r * 0.62, r * 0.55, len - r * 0.6, 0, 0, 0, 14)),
@@ -50,7 +50,7 @@ function bone(k, len) {
   };
 }
 // the hand: s is its side
-function palm(s) {
+export function palm(s) {
   const back = new THREE.Shape(); // seen from above: x across, y toward the fingers
   [[-0.036, 0.0], [-0.032, 0.008], [0.026, 0.004], [0.034, -0.006], [0.029, -0.036], [0.017, -0.066], [-0.015, -0.066], [-0.034, -0.042]].forEach(([x, y], i) => (i ? back.lineTo(x * s, y) : back.moveTo(x * s, y)));
   back.closePath();
@@ -64,13 +64,13 @@ function palm(s) {
     steel: all(across(0.0032, 0.074, 0, -0.001, 0.011, 14), ...[-0.012, 0, 0.012].map((x) => along(0.0011, 0.0011, 0.03, x, -0.0145, PALM - 0.01, 8)), ...[[-0.014, 0.026], [0.014, 0.026], [-0.006, 0.054], [0.007, 0.054]].map(([x, z]) => put(cyl(0.0019, 0.0019, 0.0014, 6), x * s, 0.0092, z)), ...[-0.026, 0.0255].map((x) => along(0.0014, 0.0014, 0.034, x * s, 0.0035, 0.054, 10))),
   };
 }
-const FORE = {
+export const FORE = {
   shell: turned([[0.03, 0.013], [0.032, 0.0185], [0.05, 0.0225], [0.1, 0.0215], [0.155, 0.0165], [0.163, 0.0145], [0.164, 0.01]], 32),
   frame: all(across(0.0165, 0.034, 0, 0, 0, 28), along(0.0115, 0.0105, LINK - 0.008, 0, 0, 0), along(0.0155, 0.0155, 0.008, 0, 0, -(LINK - 0.022))),
   steel: all(across(0.0075, 0.043, 0, 0, 0), along(0.0032, 0.0032, 0.15, 0, -0.024, -0.02, 12), along(0.0125, 0.0125, 0.004, 0, 0, -(LINK - 0.034), 28)),
   brass: along(0.0232, 0.0232, 0.0025, 0, 0, -0.066, 32),
 };
-const UPPER = {
+export const UPPER = {
   shell: turned([[0.03, 0.013], [0.032, 0.02], [0.05, 0.0235], [0.13, 0.0225], [0.166, 0.0185], [0.168, 0.012]], 32),
   frame: all(across(0.0185, 0.038, 0, 0, 0, 28), along(0.0125, 0.0125, LINK, 0, 0, 0)),
   steel: all(across(0.0085, 0.047, 0, 0, 0), along(0.0036, 0.0036, 0.15, 0.021, -0.012, -0.025, 12), along(0.0055, 0.0055, 0.075, 0.021, -0.012, -0.025, 14)),
@@ -109,10 +109,11 @@ export function bend(from, to, pole, half) {
   pole.addScaledVector(D, -pole.dot(D) / D.lengthSq()).normalize(); // square to the line between them
   return D.multiplyScalar(0.5).add(from).addScaledVector(pole, Math.sqrt(half * half - (d * d) / 4));
 }
-// the arm: from a shoulder to the wrist, in two links, the elbow out to the side
-export function setArm(rig, side, hand, shoulder) {
+// the arm: from a shoulder to the wrist, in two links; the elbow out to the side, as over a keyboard, or toward `pole`
+export function setArm(rig, side, hand, shoulder, pole) {
   const s = SIDES[side], wrist = A.set(0, 0, PALM).applyMatrix4(hand);
-  P.set(s * 0.9, 0.12, 0.25);
+  if (pole) P.copy(pole);
+  else P.set(s * 0.9, 0.12, 0.25);
   const elbow = bend(shoulder, wrist, P, REACH);
   rig.parts[`palm${s}`].matrix.copy(hand);
   linkAt(rig.parts[`upper${s}`].matrix, shoulder, elbow, P);

@@ -1,0 +1,67 @@
+"use client";
+
+// What a robot says, along the foot of the view as in a game: the name, the line spelled out, and what you can ask.
+import { useEffect, useState } from "react";
+import Action from "@/components/ui/Action";
+import { TALK } from "@/lib/centre/crowd";
+import { act, placeOf } from "@/lib/centre/tour";
+import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
+import { SFX } from "@/lib/sfx";
+
+export default function Talk() {
+  const talk = useCentre((s) => s.talk), tour = useCentre((s) => s.tour);
+  return talk ? <Line key={talk.who + talk.line} talk={talk} /> : tour && <Tour tour={tour} />;
+}
+// on the way with the guide: where to, and how to get out of it
+function Tour({ tour }) {
+  const { name, route } = placeOf(tour.to), work = tour.to.startsWith("work");
+  return (
+    <nav className="tour" aria-label="With the guide">
+      <span role="status">{tour.phase === "lead" ? `Following the guide to ${name}` : "The guide is on its way"}</span>
+      {!work && <Action hot="g" onAct={() => { setCentre({ tour: null }); act(["centre:navigate", route]); }}>Go straight there</Action>}
+      <Action hot="Escape" cap="Esc" onAct={() => setCentre({ tour: null })}>Leave the tour</Action>
+    </nav>
+  );
+}
+function Line({ talk }) {
+  const { name } = TALK[talk.who], ask = talk.ask ?? TALK[talk.who].ask ?? [], line = talk.line, chosen = talk.act;
+  const [n, setN] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? line.length : 0));
+  const done = n >= line.length;
+  // a letter at a time, a small voice with it
+  useEffect(() => {
+    if (done) {
+      const s = getCentre().talk;
+      if (s?.live) setCentre({ talk: { ...s, live: false } });
+      return;
+    }
+    const id = setTimeout(() => {
+      if (n % 3 === 0 && /\w/.test(line[n])) SFX.play("speak", { who: talk.who });
+      setN(n + 1);
+    }, /[.,?]/.test(line[n - 1]) ? 190 : 26);
+    return () => clearTimeout(id);
+  }, [n, done, line, talk.who]);
+  // an answer is heard out, and then you are taken there
+  useEffect(() => {
+    if (!done || !chosen) return;
+    const id = setTimeout(() => {
+      setCentre({ talk: null });
+      if (chosen[0] !== "tour") act(chosen);
+    }, 900);
+    return () => clearTimeout(id);
+  }, [done, chosen]);
+  const choose = ({ a, to, act: what }) => {
+    setCentre({ talk: a ? { who: talk.who, line: a, to, act: what, from: getCentre().talk.from, live: true } : null });
+    if (!a || what[0] === "tour") act(what); // the guide sets off while the way is still being pointed out
+  };
+  return (
+    <section className="talk" aria-label={name}>
+      <p className="talk-who">{name}</p>
+      <p className="talk-line" aria-hidden="true">{line.slice(0, n)}<span>{line.slice(n)}</span></p>
+      <p className="sr-only" role="status">{line}</p>
+      <nav data-ready={done || undefined}>
+        {!chosen && ask.map((it, i) => <Action key={it.q} hot={String(i + 1)} onAct={() => choose(it)}>{it.q}</Action>)}
+        <Action hot="Escape" cap="Esc" onAct={() => setCentre({ talk: null, ...(chosen && { tour: null }) })}>{chosen ? "Never mind" : "Goodbye"}</Action>
+      </nav>
+    </section>
+  );
+}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCentre, setCentre, useCentre } from "@/lib/centre/store";
 import { SFX } from "@/lib/sfx";
+import { act, nextOf } from "@/lib/centre/tour";
 import { wayOf } from "@/lib/keys";
 import Action from "@/components/ui/Action";
 import { briefOf, entityOf, hang, shortName } from "@/lib/centre/briefs";
@@ -20,6 +21,7 @@ export default function MuseumHall({ projects = [] }) {
   const at = useCentre((s) => s.exhibit);
   const arrived = useCentre((s) => s.arrived);
   const inspect = useCentre((s) => s.inspect);
+  const touring = useCentre((s) => s.touring), next = nextOf(at);
   const here = at >= 0 ? items[at] : null;
   const details = useCentre((s) => s.details);
   const setDetails = (v) => setCentre({ details: typeof v === "function" ? v(getCentre().details) : v });
@@ -82,6 +84,14 @@ export default function MuseumHall({ projects = [] }) {
       {!here && (
         <nav className="hall-prompt" aria-label="The hall">
           <Action hot="f" onAct={() => go(0)}>Tour the seven works</Action>
+        </nav>
+      )}
+
+      {/* on a tour, the guide is waiting beside the work, and says what is next */}
+      {here && touring?.startsWith("work") && !details && shown < 0 && (
+        <nav className="hall-guide" aria-label="With the guide">
+          <span>{next.last ? "The guide: that was the last. The cinema is next." : `The guide: next is ${next.name}.`}</span>
+          <Action hot="g" onAct={() => act(["tour", next.to])}>Go on with the guide</Action>
         </nav>
       )}
 
