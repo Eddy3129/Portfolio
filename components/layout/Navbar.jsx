@@ -12,6 +12,22 @@ const NAV_LINKS = [
   { name: "Contact", href: "/contact", colorClass: "text-neon-green" },
 ];
 
+// The site comes in two: this one, and the immersive 3D one, deployed by itself from its own branch. The switch goes to the
+// same page of the other; until NEXT_PUBLIC_IMMERSIVE_URL says where that is, there is no switch.
+const IMMERSIVE = process.env.NEXT_PUBLIC_IMMERSIVE_URL;
+
+function VersionSwitch({ pathname, className = "" }) {
+  if (!IMMERSIVE) return null;
+  return (
+    <div role="group" aria-label="Version of this site" className={`rounded border border-white/15 p-0.5 font-mono text-xs ${className}`}>
+      <span aria-current="true" className="rounded-sm bg-white/10 px-3 py-1.5 text-center text-white">Sleek</span>
+      <a href={IMMERSIVE + pathname} className="px-3 py-1.5 text-center text-gray-400 transition-colors hover:text-white">
+        Immersive <span className="ml-1 text-[10px] text-neon-green">[New]</span>
+      </a>
+    </div>
+  );
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -83,6 +99,7 @@ export default function Navbar() {
               </Link>
             ))}
           </div>
+          <VersionSwitch pathname={pathname} className="hidden md:flex" />
 
           {/* Mobile Menu Button */}
           <button
@@ -112,6 +129,7 @@ export default function Navbar() {
               {link.name}
             </Link>
           ))}
+          <VersionSwitch pathname={pathname} className="grid grid-cols-2 text-sm" />
         </div>
       )}
     </nav>
