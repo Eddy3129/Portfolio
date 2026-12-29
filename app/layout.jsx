@@ -23,7 +23,7 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
-// a pen's handwriting, for the one word beside the brush on the bio scroll: fetched only where it is used
+// a pen's handwriting, for his signature on the bio scroll: fetched only where it is used
 const delafield = Mrs_Saint_Delafield({
   subsets: ["latin"],
   weight: "400",

@@ -1986,10 +1986,10 @@ body:has(.hud[data-locked]) .nav { opacity: 0.35; }
 .desk-ink { mask-image: linear-gradient(90deg, transparent 4.5%, #000 13% 91%, transparent 95.5%); }
 .desk-text header { position: relative; aspect-ratio: 1600 / 600; margin-bottom: 1.4em; }
 .desk-text footer { position: relative; aspect-ratio: 1600 / 620; margin-top: 1.6em; }
-.desk-text h1 { position: absolute; left: max(2em, calc(50% - 9.7em)); top: 13%; font-size: 1.7em; font-weight: 400; line-height: 1.1; }
+.desk-text h1 { position: absolute; left: max(2em, calc(50% - 9.7em)); top: 9%; white-space: nowrap; font-size: 1.7em; font-weight: 400; line-height: 1.1; }
 .desk-text h1 span { display: block; font: 400 3.4em/1.1 "House Brush", "House Boku", "House Kai", "Kaiti TC", STKaiti, KaiTi, serif; }
-/* what the two characters say, in a pen's hand and a seal's red, where a seal would be */
-.desk-text h1 em { position: absolute; left: calc(100% + 0.12em); top: 0.62em; font: 400 1.3em/1 var(--font-hand), cursive; color: #a8352b; transform: rotate(-4deg); transform-origin: 0 100%; }
+/* what the two characters say, and his name signed after it, in a pen's hand and a seal's red */
+.desk-text h1 em { display: inline-block; margin-left: 0.12em; font: 400 1.2em/0 var(--font-hand), cursive; color: #a8352b; transform: rotate(-3deg); transform-origin: 0 100%; }
 .desk-text::-webkit-scrollbar { display: none; }
 .desk-text p { text-align: left; margin-block: 0 0.8em; hyphens: auto; }
 .desk-text .desk-lede { font-style: italic; font-size: 1.25em; margin-inline: max(2.72em, calc(50% - 13.2em)); }
