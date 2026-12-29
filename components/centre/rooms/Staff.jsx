@@ -7,7 +7,7 @@ import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { LIVE } from "@/lib/centre/bake";
-import { crowd } from "@/lib/centre/crowd";
+import { crowd, mouth } from "@/lib/centre/crowd";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import { DESK, ROOMS } from "@/lib/centre/world";
 import { SFX } from "@/lib/sfx";
@@ -32,14 +32,15 @@ export function ease(q, to, dt, slow = 0.16) {
   for (const n of ["lean", "twist", "sway"]) q[n] += (to[n] - q[n]) * k;
   list(q.look, to.look, quick);
   q.eyes = to.eyes;
+  q.jaw += (to.jaw - q.jaw) * (1 - Math.exp(-dt / (to.jaw > q.jaw ? 0.03 : 0.06))); // opens quicker than it shuts
   q.pelvis = to.pelvis;
   q.hands.forEach((h, i) => { const t = to.hands[i]; spring(h.at, t.at, dt, slow); spring(h.turn, t.turn, dt, slow); spring((h.more ??= [h.tip, h.curl]), [t.tip, t.curl], dt, slow); [h.tip, h.curl] = h.more; h.out = t.out; h.pole = t.pole; });
   q.feet = to.feet;
 }
-// eyes that blink now and then, and glow a little with each word while talking
+// eyes that blink now and then
 export const blink = (t, seed) => { const u = (t + seed * 1.7) % (3.7 + seed * 0.6); return u < 0.16 ? abs(u - 0.08) / 0.08 : 1; };
 const talking = (who) => getCentre().talk?.who === who;
-export const chatter = (t) => 0.5 + 0.5 * sin(t * 11) * sin(t * 6.3 + 1);
+export const jawOf = (who) => (mouth.who === who ? mouth.open : 0);
 // the head's turn toward a point of the room, for a body at x, z turned `yaw`; the neck goes only so far
 export function lookAt(x, z, yaw, to, y = 1.6, eye = 1.64) {
   const dx = to[0] - x, dz = to[1] - z;
@@ -97,7 +98,8 @@ function Receptionist({ reduced }) {
     to.look[1] += to.lean;
     if (chat && !reduced) { to.look[1] += sin(t * 5.2) * 0.022; to.look[2] = 0.05 * sin(t * 0.9); }
     if (wave > 0) to.look[2] = 0.09 * wave;
-    to.eyes = blink(t, 1) * (chat && talk.live ? 0.72 + 0.28 * chatter(t) : 1);
+    to.eyes = blink(t, 1);
+    to.jaw = jawOf("reception");
     // large gestures take their time; the pen and the wave have to keep up
     s.pace += ((wave > 0.9 ? 0.1 : busy && t - s.last > 5.6 ? 0.09 : 0.27) - s.pace) * (1 - Math.exp(-dt / 0.25));
     ease(q.current, to, dt, s.pace);
@@ -195,7 +197,8 @@ function Guest({ reduced }) {
     to.look = up ? lookAt(X, Z, PI, [you.x, you.z], you.y, 1.27) : [sin(t * 0.7) * 0.16, -0.26 + sin(t * 0.21) * 0.08, 0];
     to.look[1] += to.lean;
     if (up && !chat) to.look[1] -= 0.16 * sin(PI * S(0.4, 1.2, t % 14)); // a nod
-    to.eyes = blink(t, 3) * (chat && getCentre().talk.live ? 0.72 + 0.28 * chatter(t) : 1);
+    to.eyes = blink(t, 3);
+    to.jaw = jawOf("guest");
     ease(q.current, to, dt, 0.13);
     pose(b, q.current);
   });

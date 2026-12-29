@@ -11,7 +11,7 @@ import { getCentre } from "@/lib/centre/store";
 import { rolled, stride, strider } from "@/lib/centre/strider";
 import { localTo, PLINTHS } from "@/lib/centre/world";
 import { Android, gait, pose, rest, STAND } from "./Android";
-import { blink, chatter, ease, lookAt } from "./Staff";
+import { blink, ease, jawOf, lookAt } from "./Staff";
 
 const { sin, cos, min, hypot, atan2, PI } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, Math.max(a, x)), wrap = (a) => atan2(sin(a), cos(a));
@@ -62,7 +62,8 @@ export default function Stroller({ ground, reduced }) {
     pose_.look[0] -= pose_.twist;
     pose_.look[1] += pose_.lean;
     if (looking) pose_.look[2] = 0.07 * sin(t * 0.33);
-    pose_.eyes = blink(t, 2) * (chat && st.talk.live ? 0.72 + 0.28 * chatter(t) : 1);
+    pose_.eyes = blink(t, 2);
+    pose_.jaw = jawOf("visitor");
     // standing, one bearing melts into the next; walking, nothing may lag behind the feet
     ease(q.current, pose_, dt, 0.26 * (1 - big) ** 2 + 0.012);
     pose(b, q.current);

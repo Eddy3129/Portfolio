@@ -15,7 +15,7 @@ import { at as walked } from "@/lib/centre/walk";
 import { across, all, bend, bone, cyl, FORE, KNUCKLE, linkAt, M, PALM, palm, put, S, setArm, setFinger, SIDES, UPPER } from "./Robot";
 import { FOOT, SHIN, THIGH } from "./Moviegoer";
 
-const NAMES = ["base", "wheel-1", "wheel1", "pelvis", "torso", "neck", "head", "eyes", ...SIDES.flatMap((s) => ["upper", "fore", "palm", "thigh", "shin", "foot"].map((n) => n + s)), ...[0, 1, 2].flatMap((k) => Array.from({ length: 10 }, (_, i) => `finger${k}.${i}`))];
+const NAMES = ["base", "wheel-1", "wheel1", "pelvis", "torso", "neck", "head", "jaw", "eyes", ...SIDES.flatMap((s) => ["upper", "fore", "palm", "thigh", "shin", "foot"].map((n) => n + s)), ...[0, 1, 2].flatMap((k) => Array.from({ length: 10 }, (_, i) => `finger${k}.${i}`))];
 const BONE = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 const LEG = 0.92, HALF = LEG / 2, SHORT = LEG / MODELLED; // the visitor's legs, a little shorter
 export const STAND = 0.99; // the hips' height, standing
@@ -62,6 +62,7 @@ const plate = (lon, lat, k = 1, n = [20, 14], shape = null) => sheet((u, v, q) =
   return skin(...(shape ? shape(a, b, u, v) : [a, b]).map((t) => t * d), k * q);
 }, ...n);
 const visorTop = (a) => 9 + 26 * (1 - 0.42 * min(1, abs(a) / 74) ** 3), visorFoot = (a) => 9 - 28 * (1 - 0.42 * min(1, abs(a) / 74) ** 3);
+const LIP = -27, HINGE = [0.04 * SKULL, 0.02 * SKULL], GAPE = 15 * d; // the upper lip's foot; where the jaw turns, in line with the ears; how far
 function headParts() {
   const shell = [], side = (s, a, b) => (s > 0 ? [a, b] : [-b, -a]);
   for (const s of SIDES) {
@@ -70,11 +71,17 @@ function headParts() {
     shell.push(plate(side(s, 30, 78), [0, 1], 1, [14, 12], (a, b, u, v) => [a, -52 * (1 - v) + visorFoot(a) * v]));
     shell.push(put(cyl(0.185 * SKULL, 0.185 * SKULL, 0.16 * SKULL, 28), s * 0.8 * SKULL, 0.04 * SKULL, 0.02 * SKULL, 0, 0, PI / 2));
   }
-  shell.push(plate([-27.5, 27.5], [-58, -20], 1, [14, 10]));
+  shell.push(plate([-27.5, 27.5], [LIP, -20], 1, [14, 4])); // the upper lip
   const eye = (s, r, g) => { const [x, y, z] = skin(23 * d * s, 9 * d, 0.998); return put(g, x, y, z, 0, -23 * d * s, 0); };
   return {
     shell: all(...shell),
-    frame: all(plate([-180, 180], [-88, 88], 0.945, [36, 24]), ...SIDES.map((s) => put(cyl(0.25 * SKULL, 0.25 * SKULL, 0.1 * SKULL, 28), s * 0.78 * SKULL, 0.04 * SKULL, 0.02 * SKULL, 0, 0, PI / 2)), ...[0, 1, 2].map((i) => { const [, y, z] = skin(0, (-31 - i * 6.5) * d); return across(0.014 * SKULL, (0.22 - i * 0.03) * SKULL, 0, y, z, 8); })),
+    frame: all(plate([-180, 180], [-88, 88], 0.945, [36, 24]), ...SIDES.map((s) => put(cyl(0.25 * SKULL, 0.25 * SKULL, 0.1 * SKULL, 28), s * 0.78 * SKULL, 0.04 * SKULL, 0.02 * SKULL, 0, 0, PI / 2))),
+    jaw: {
+      shell: plate([-27.5, 27.5], [-60, LIP - 1.6], 1, [14, 10]),
+      frame: all(...[0, 1, 2].map((i) => { const [, y, z] = skin(0, (-38 - i * 6) * d); return across(0.014 * SKULL, (0.22 - i * 0.03) * SKULL, 0, y, z, 8); })),
+    },
+    // a warm light in the mouth, seen as it opens
+    voice: plate([-16, 16], [LIP - 6.6, LIP - 5.2], 0.955, [10, 1]),
     glass: plate([-74, 74], [0, 1], 0.985, [32, 12], (a, b, u, v) => [a, visorFoot(a) * (1 - v) + visorTop(a) * v]),
     brass: all(...SIDES.map((s) => put(cyl(0.21 * SKULL, 0.21 * SKULL, 0.13 * SKULL, 28), s * 0.8 * SKULL, 0.04 * SKULL, 0.02 * SKULL, 0, 0, PI / 2))),
     eyes: all(...SIDES.flatMap((s) => [eye(s, 1, new THREE.TorusGeometry(0.095 * SKULL, 0.017 * SKULL, 8, 28)), eye(s, 1, new THREE.CircleGeometry(0.034 * SKULL, 16).rotateY(PI))])),
@@ -154,9 +161,11 @@ function geometry(wheeled) {
     (parts[mat] ??= []).push(own);
   };
   const each = (name, of, as = {}) => Object.entries(of).forEach(([m, g]) => add(name, as[m] ?? m, g));
-  const body = bodyParts(), { eyes, ...head } = headParts();
+  const body = bodyParts(), { eyes, jaw, voice, ...head } = headParts();
   for (const n of ["torso", "pelvis", "neck"]) each(n, body[n]);
   each("head", head);
+  each("jaw", jaw);
+  add("head", "lamp", voice);
   add("eyes", "lamp", eyes);
   const ride = wheeled && rideParts();
   if (ride) each("base", ride.base);
@@ -185,10 +194,10 @@ const v = () => new THREE.Vector3(), Q = new THREE.Quaternion(), R = new THREE.Q
 const A = v(), B = v(), C = v(), P = v(), T = new THREE.Matrix4(), hand = new THREE.Matrix4(), back = new THREE.Matrix4();
 
 // How it stands: `hip` [x, y, z]; the trunk's `lean` (forward), `twist` and `sway`; the head's `look` [yaw, pitch, tilt]
-// over the shoulders; `eyes`, 1 open to 0 shut; `hands` [left, right], each { at, turn: [pitch, yaw, roll] (roll: 0 palm down, -s a quarter turn palm in, on to palm up), tip (a tilt
+// over the shoulders; `eyes`, 1 open to 0 shut; `jaw`, 0 shut to 1 open; `hands` [left, right], each { at, turn: [pitch, yaw, roll] (roll: 0 palm down, -s a quarter turn palm in, on to palm up), tip (a tilt
 // in the picture's plane), curl: 0 flat to 1 a fist }; `feet` [{ x, z, y, yaw, lift }] (or, for `lift`, a strider's `pitch` and `rise`), or `wheel` { tilt, spin: [left, right] }
 export const rest = () => ({
-  hip: [0, STAND, 0], lean: 0, twist: 0, sway: 0, look: [0, 0, 0], eyes: 1,
+  hip: [0, STAND, 0], lean: 0, twist: 0, sway: 0, look: [0, 0, 0], eyes: 1, jaw: 0,
   hands: SIDES.map((s) => ({ at: [s * 0.25, 0.83, -0.06], turn: [-1.3, 0, -s * 1.25], tip: 0, curl: 0.45 })),
   feet: SIDES.map((s) => ({ x: s * 0.095, y: 0, z: 0, yaw: -s * 0.1, lift: 0 })),
 });
@@ -205,6 +214,7 @@ export function pose({ at, rig }, q) {
   at.torso.compose(A.set(0, WAIST, 0).applyMatrix4(at.pelvis), Q.setFromEuler(E.set(-q.lean, q.twist, q.sway)), ONE);
   at.neck.copy(at.torso).multiply(T.makeTranslation(0, NECK, 0));
   at.head.copy(at.torso).multiply(T.compose(A.set(0, HEAD, -0.012), Q.setFromEuler(E.set(q.look[1], q.look[0], q.look[2])), ONE));
+  at.jaw.copy(at.head).multiply(T.makeTranslation(0, ...HINGE)).multiply(T.makeRotationX(-GAPE * q.jaw)).multiply(T.makeTranslation(0, -HINGE[0], -HINGE[1]));
   at.eyes.copy(at.head).multiply(T.makeTranslation(0, EYE_Y * (1 - q.eyes), 0)).multiply(T.makeScale(1, max(0.06, q.eyes), 1));
   q.hands.forEach((h, side) => {
     const s = SIDES[side];

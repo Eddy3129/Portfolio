@@ -15,7 +15,7 @@ import { feet } from "@/lib/centre/useOnFoot";
 import { roomAt } from "@/lib/centre/world";
 import { SFX } from "@/lib/sfx";
 import { Android, pose, rest, STAND, WHEEL } from "./Android";
-import { blink, chatter, ease, lookAt } from "./Staff";
+import { blink, ease, jawOf, lookAt } from "./Staff";
 
 const { sin, cos, min, max, abs, PI, hypot, atan2 } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, k) => a + (b - a) * k, wrap = (a) => atan2(sin(a), cos(a));
@@ -154,7 +154,8 @@ export default function Guide({ ground, reduced }) {
       to.hands[i] = { at: [side * 0.2 + sin(r) * 0.42, 1.29 + wave, -cos(r) * 0.42], turn: [0.1 + wave * 3, -r, -side * 2.2], tip: 0, curl: 0.1 };
       if (show) to.twist = clamp(a, -1, 1) * 0.3;
     }
-    to.eyes = docked && !look ? 0.3 + 0.1 * sin(t * 1.2) : blink(t, 4) * (chat && st.talk.live ? 0.72 + 0.28 * chatter(t) : 1);
+    to.eyes = docked && !look ? 0.3 + 0.1 * sin(t * 1.2) : blink(t, 4);
+    to.jaw = jawOf("guide");
     ease(q.current, to, dt, 0.24);
     q.current.wheel = to.wheel;
     pose(b, q.current);

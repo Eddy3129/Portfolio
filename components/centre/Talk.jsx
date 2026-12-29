@@ -3,7 +3,7 @@
 // What a robot says, along the foot of the view as in a game: the name, the line spelled out, and what you can ask.
 import { useEffect, useState } from "react";
 import Action from "@/components/ui/Action";
-import { crowd, TALK } from "@/lib/centre/crowd";
+import { crowd, mouth, TALK } from "@/lib/centre/crowd";
 import { heard, side } from "@/lib/centre/heard";
 import { ear } from "@/lib/centre/music";
 import { roomAt } from "@/lib/centre/world";
@@ -29,6 +29,8 @@ function Tour({ tour }) {
     </nav>
   );
 }
+// how wide a letter opens the mouth
+const wide = (c = "") => (/[aeiou]/i.test(c) ? 0.85 : /[bmpfv]/i.test(c) ? 0.08 : /\w/.test(c) ? 0.38 : 0);
 function Line({ talk }) {
   const { name } = TALK[talk.who], ask = talk.ask ?? TALK[talk.who].ask ?? [], line = talk.line, chosen = talk.act;
   const clip = SFX.on ? voices.lines[textKey(`${talk.who}|${line}`)] : null;
@@ -40,10 +42,14 @@ function Line({ talk }) {
     const s = getCentre().talk;
     if (s?.live) setCentre({ talk: { ...s, live: false } });
   }, [done]);
+  useEffect(() => {
+    Object.assign(mouth, { who: talk.who, open: 0 });
+    return () => { mouth.open = 0; };
+  }, [talk.who, line]);
   // recorded, the words come in with the voice
   useEffect(() => {
     if (!clip) return;
-    const a = new Audio(clip.src), stop = () => { setSpoken(true); setN(line.length); }, out = SFX.ready ? SFX.through(a) : null;
+    const a = new Audio(clip.src), stop = () => { mouth.open = 0; setSpoken(true); setN(line.length); }, out = SFX.ready ? SFX.through(a) : null;
     // the voice comes from the robot, wherever it has got to, but never too faint to follow
     const place = (tc) => {
       const p = crowd[talk.who], h = heard([p.x, 0, p.z], roomAt(p.x, p.z), getCentre().here, ear.x, ear.z);
@@ -54,7 +60,10 @@ function Line({ talk }) {
       a.volume = getSettings().volume / 100;
       if (!SFX.on) { a.pause(); stop(); return; }
       place(0.12);
-      setN((was) => Math.max(was, Math.min(line.length, Math.ceil((a.currentTime / (clip.length * 0.94)) * line.length))));
+      // the mouth goes with the voice; with no way to listen in, it goes with the words
+      const said = Math.ceil((a.currentTime / (clip.length * 0.94)) * line.length);
+      mouth.open = out ? Math.min(1, Math.max(0, out.level() - 0.012) * 4.4) ** 0.8 : wide(line[said]);
+      setN((was) => Math.max(was, Math.min(line.length, said)));
       raf = requestAnimationFrame(follow);
     };
     a.onended = stop;
@@ -65,7 +74,9 @@ function Line({ talk }) {
   }, [clip, line, talk.who]);
   // otherwise a letter at a time, a small voice with it
   useEffect(() => {
-    if (!typed || n >= line.length) return;
+    if (!typed) return;
+    mouth.open = n < line.length ? wide(line[n]) : 0;
+    if (n >= line.length) return;
     const id = setTimeout(() => {
       if (n % 3 === 0 && /\w/.test(line[n])) SFX.play("speak", { who: talk.who });
       setN(n + 1);

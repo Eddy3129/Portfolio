@@ -10,6 +10,25 @@ import { useSettings, useSound } from "@/lib/settings";
 
 const of = (id) => SONGS.find((s) => s.id === id);
 
+// What is printed on each record's label: one petal, ray or arm, turned about the spindle, so that it reads the same
+// however far round the record is
+const EMBLEM = {
+  shanghai: [12, (i) => <path d={i % 2 ? "M-1.6-15 0-31 1.6-15z" : "M-3.4-15 0-41 3.4-15z"} />], // the sunburst of a Bund dance hall
+  opera: [4, () => <><path className="line" d="M-13-13C-22-30-10-39 0-39S22-30 13-13" /><path d="M0-31 5-23 0-15-5-23z" /></>], // a begonia-shaped garden window
+  plum: [5, () => <><circle cy="-25.5" r="14" /><path className="cut" d="M0-10V-21" /></>], // its five round petals
+  snow: [6, () => <path className="line" d="M0-9V-40M-8.5-36 0-27.5 8.5-36M-6.5-24.5 0-18 6.5-24.5" />],
+};
+function Emblem({ id }) {
+  const [n, part] = EMBLEM[id];
+  return (
+    <svg viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle className="rim" r="46" />
+      {Array.from({ length: n }, (_, i) => <g key={i} transform={`rotate(${(i * 360) / n})`}>{part(i)}</g>)}
+      <circle className="hole" r="5" />
+    </svg>
+  );
+}
+
 function Plate({ song, playing }) {
   const el = useRef(null);
   // it gathers speed and runs down, as a turntable does
@@ -28,7 +47,7 @@ function Plate({ song, playing }) {
     return () => cancelAnimationFrame(raf);
   }, [playing]);
   return (
-    <span className="vinyl-plate" style={{ "--label": song.colour }}><b ref={el}>{song.mark}</b></span>
+    <span className="vinyl-plate" style={{ "--label": song.colour }}><b ref={el}><Emblem id={song.id} /></b></span>
   );
 }
 

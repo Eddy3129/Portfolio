@@ -1,7 +1,7 @@
 "use client";
 
 // The way in, and the loading screen: a lift, going up for as long as the building is being got ready behind its doors,
-// which open on reception. The dial over them is how far along that is. Once it has stopped, the cab standing in the hall
+// which open on reception. The needle over them comes round as that is done. Once it has stopped, the cab standing in the hall
 // (components/centre/rooms/Lift.jsx) takes over from the picture, and its doors open.
 // It stands in the layout, since the page changes from the lobby to reception while it is under way. The cab
 // and the doors are pictures (scripts/render-lift.py) and everything that moves is moved by CSS on the compositor, so it
@@ -12,12 +12,15 @@ import { useRouter } from "next/navigation";
 import { usePath } from "@/lib/usePath";
 import { getCentre, setCentre } from "@/lib/centre/store";
 import Action from "@/components/ui/Action";
+import { DIAL, dialNear, dialPace } from "@/lib/centre/lift";
 import { rideMusic } from "@/lib/centre/music";
 import { SFX } from "@/lib/sfx";
 
 const NEARLY = 0.85; // how much is ready when it begins to slow for its floor
 const HOLD = 800; // how long Space, or a finger on the button, is held to skip it: as .ride-hold in globals.css
 const LONGEST = 18000; // and nobody is kept in it longer than this
+
+const past = () => { try { return localStorage.getItem("ride"); } catch { return null; } }; // seconds, the last time
 
 export default function Ride() {
   const root = useRef(null), leave = useRef(null), hold = useRef(null), [held, setHeld] = useState(false), router = useRouter();
@@ -26,6 +29,9 @@ export default function Ride() {
     const html = document.documentElement;
     if (!html.hasAttribute("data-ride") || html.dataset.ride === "open") return;
     const born = performance.now(), ride = root.current, shaft = ride.querySelector(".ride-shaft i"), timers = [], page = document.querySelectorAll("main, .nav");
+    const needle = ride.querySelector(".ride-needle"), sweep = needle.getAnimations()[0], usual = Math.min(12, Math.max(3, +past() || 7));
+    let v = DIAL.slow, was = born;
+    const at = () => Math.min(DIAL.sweep, ((sweep?.currentTime ?? 0) / 1000) * DIAL.slow);
     let open = false, sent = false, still = false, ready = 0, holding = 0, hum = null;
     page.forEach((e) => { e.inert = true; }); // nothing behind the doors can be reached
     rideMusic(true);
@@ -67,13 +73,22 @@ export default function Ride() {
       if (e.target !== shaft || open) return;
       if (e.animationName === "ride-stop") { still = true; return; }
       if (SFX.ready) SFX.play("floor");
-      if (getCentre().loaded >= NEARLY && !ride.hasAttribute("data-stop")) ride.setAttribute("data-stop", "");
+      if (getCentre().loaded < NEARLY || ride.hasAttribute("data-stop") || !dialNear(at(), v)) return;
+      ride.setAttribute("data-stop", "");
+      try { localStorage.setItem("ride", ((performance.now() - born) / 1000).toFixed(1)); } catch {}
+      // the needle comes to rest with the lift, from the pace it has
+      const from = at(), left = DIAL.sweep - from, slope = left > 0.1 ? (v * DIAL.stop) / left : 2, turn = (d) => ({ transform: `rotate(${d - DIAL.sweep / 2}deg)` });
+      needle.animate([turn(from), turn(DIAL.sweep)], { duration: DIAL.stop * 1000, easing: `cubic-bezier(0.25, ${Math.min(1, slope / 4).toFixed(3)}, 0.5, 1)`, fill: "forwards" });
     };
     ride.addEventListener("animationiteration", landing);
     ride.addEventListener("animationend", landing);
     const watch = setInterval(() => {
-      const loaded = getCentre().loaded;
-      ride.style.setProperty("--up", loaded);
+      const now = performance.now();
+      if (!ride.hasAttribute("data-stop")) {
+        v = dialPace({ at: at(), v, t: (now - born) / 1000, ready: getCentre().loaded, usual, dt: Math.min(0.5, (now - was) / 1000) });
+        sweep?.updatePlaybackRate(v / DIAL.slow);
+      }
+      was = now;
       if (SFX.ready && !still) hum ??= SFX.loop("lift", { gain: 0.05 });
       else if (hum) hum.gain(0.0001, 0.3);
       if (document.querySelector(".world-error, .centre-fallback") || performance.now() - born > LONGEST) return leave.current();
