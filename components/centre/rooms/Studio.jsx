@@ -234,7 +234,9 @@ function paintWith(srcs, w, h, draw) {
 }
 const SANS = "ui-sans-serif, system-ui, -apple-system, Helvetica, Arial, sans-serif";
 const SERIF = "Baskerville, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
-const BRUSH = '"Xingkai TC", "Xingkai SC", "STXingkai", "Kaiti TC", "Kaiti SC", "House Kai", "STKaiti", "KaiTi", serif'; // running script
+// the masters' own writing, nearly all Dong Qichang's (董其昌), traced from rubbings: scripts/make-brush-font.py. Bundled, and
+// named before any face of the system's, so the room reads the same on every machine
+const BRUSH = '"House Brush", "House Boku", "House Kai", "Kaiti TC", "STKaiti", "KaiTi", serif';
 const KAI = '"Kaiti TC", "Kaiti SC", "House Kai", "STKaiti", "KaiTi", "Songti TC", "Songti SC", serif';
 // write text no wider than maxW, shrinking the type until it fits
 function fitText(g, text, x, y, maxW, size, weight = 600, family = SANS) {
@@ -350,36 +352,19 @@ function seal(g, x, y, w, h, chars, white = true) {
   g.restore();
 }
 
-// one character, boldly brushed: the glyph filled and then stroked again in the same ink with a fat round pen (about
-// a tenth of the type size, so every stroke is several times the font's own weight), then a few dry-brush streaks
-// (飛白) scraped out where the brush ran short of ink
-function brushChar(g, ch, x, y, fs, ink, seed, weight = 0.11, dry = 1) {
-  const s = Math.ceil(fs * 1.45), c = document.createElement("canvas");
-  c.width = c.height = s;
-  const k = c.getContext("2d");
-  k.font = `${fs}px ${BRUSH}`;
-  k.textAlign = "center";
-  k.textBaseline = "middle";
-  k.fillStyle = k.strokeStyle = ink;
-  k.lineJoin = k.lineCap = "round";
-  k.lineWidth = fs * weight;
-  k.fillText(ch, s / 2, s / 2);
-  k.strokeText(ch, s / 2, s / 2);
-  k.globalCompositeOperation = "destination-out";
-  k.lineCap = "butt";
-  for (let i = 0; i < 7 * dry; i++) {
-    const q = seed * 31 + i * 7, a = -0.5 + (rand(q) - 0.5) * 0.5, cx = s * (0.22 + rand(q + 1) * 0.56), cy = s * (0.22 + rand(q + 2) * 0.56), L = fs * (0.12 + rand(q + 3) * 0.2);
-    for (let j = 0; j < 4; j++) {
-      k.globalAlpha = 0.25 + rand(q + j + 4) * 0.45;
-      k.lineWidth = 1 + rand(q + j + 9) * fs * 0.008;
-      const o = (j - 1.5) * fs * 0.014;
-      k.beginPath();
-      k.moveTo(cx - Math.cos(a) * L - Math.sin(a) * o, cy - Math.sin(a) * L + Math.cos(a) * o);
-      k.lineTo(cx + Math.cos(a) * L * (0.5 + rand(q + j)) - Math.sin(a) * o, cy + Math.sin(a) * L + Math.cos(a) * o);
-      k.stroke();
-    }
-  }
-  g.drawImage(c, x - s / 2, y - s / 2);
+// one character, boldly brushed: the glyph filled and then stroked again in the same ink with a fine round pen, a little
+// more ink than the rubbing kept but not so much that the counters close
+function brushChar(g, ch, x, y, fs, ink, weight = 0.02) {
+  g.save();
+  g.font = `${fs}px ${BRUSH}`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = g.strokeStyle = ink;
+  g.lineJoin = g.lineCap = "round";
+  g.lineWidth = fs * weight;
+  g.fillText(ch, x, y);
+  g.strokeText(ch, x, y);
+  g.restore();
 }
 
 // ---- the plaque: 大展鴻圖 on old paper in a carved frame, read right to left, the traditional 圖 ----
@@ -395,8 +380,8 @@ function plaqueTexture() {
     g.fillStyle = vg;
     g.fillRect(px, py, pw, ph);
     // the pen's weight eases off as the character gets denser, so 圖 keeps its counters open
-    const fs = 430, step = 492, right = w - 250, weight = [0.13, 0.1, 0.07, 0.06];
-    ["大", "展", "鴻", "圖"].forEach((c, i) => brushChar(g, c, right - step / 2 - i * step + (rand(i) - 0.5) * 20, h / 2 + 8 + (rand(i + 4) - 0.5) * 28, fs, "#120e0b", i + 1, weight[i]));
+    const fs = 430, step = 492, right = w - 250, weight = [0.04, 0.045, 0.03, 0.02];
+    ["大", "展", "鴻", "圖"].forEach((c, i) => brushChar(g, c, right - step / 2 - i * step + (rand(i) - 0.5) * 20, h / 2 + 8 + (rand(i + 4) - 0.5) * 28, fs, "#120e0b", weight[i]));
     // the leisure seal opens the piece at the right; the date and the name seals close it at the left
     seal(g, w - 120, 150, 66, 124, "長樂", false);
     g.fillStyle = "#1a1410";
@@ -776,7 +761,7 @@ export function shanshui(scene = "gorge") {
     g.fillStyle = ink;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    [...title].forEach((c, i) => brushChar(g, c, px + pw - 60, py + 90 + i * 74, 62, ink, 40 + i, 0.06, 0));
+    [...title].forEach((c, i) => brushChar(g, c, px + pw - 60, py + 90 + i * 74, 62, ink));
     g.font = `34px ${KAI}`;
     [..."丙午冬林宏寫"].forEach((c, i) => g.fillText(c, px + pw - 120, py + 80 + i * 40));
     seal(g, px + pw - 120, py + 340, 40, 40, "林");
@@ -1906,8 +1891,8 @@ const stackPlaque = () => paint(1536, 400, (g, w, h) => {
   board(g, w, h, 20);
   g.lineWidth = 2;
   g.strokeRect(34, 34, w - 68, h - 68);
-  brushChar(g, "技", w / 2 + 130, h / 2 - 42, 210, "#edc470", 71, 0.08);
-  brushChar(g, "藝", w / 2 - 130, h / 2 - 42, 210, "#edc470", 72, 0.05);
+  brushChar(g, "技", w / 2 + 130, h / 2 - 42, 210, "#edc470", 0.01);
+  brushChar(g, "藝", w / 2 - 130, h / 2 - 42, 210, "#edc470", 0.03);
   g.textAlign = "center";
   g.fillStyle = "#f7e6bf";
   g.letterSpacing = "16px";
@@ -2888,7 +2873,7 @@ function screenPanel(i) {
     medallion(g, W / 2, sy + 146, 98, "#8d2a22", () => {
       if (flag) { const h = 200, w = (h * flag.width) / flag.height; g.drawImage(flag, W / 2 - w * s.mid, sy + 146 - h / 2, w, h); }
     });
-    [...s.zh].forEach((c, k) => brushChar(g, c, W / 2 + (k ? -50 : 50), sy + 322, 92, "#17120f", i * 9 + k, 0.09)); // read from the right
+    [...s.zh].forEach((c, k) => brushChar(g, c, W / 2 + (k ? -50 : 50), sy + 322, 92, "#17120f", 0.025)); // read from the right
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillStyle = "#1d1714";
