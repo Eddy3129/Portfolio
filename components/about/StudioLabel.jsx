@@ -154,7 +154,7 @@ export default function StudioLabel() {
           <div className="desk-text" ref={text} tabIndex={0} role="region" aria-label="My story" onScroll={wind} style={{ fontSize: Math.max(14, Math.min(21, rect.width / 42)) }}>
             <header style={{ "--i": 0 }}>
               {ink && <Ink of={ink.opening} />}
-              <h1><span lang="zh-Hant">自述</span> {profile.name}</h1>
+              <h1><span lang="zh-Hant">自述</span> <em>Biography</em> {profile.name}</h1>
             </header>
             <p className="desk-lede" style={{ "--i": 1 }}>{opening}</p>
             {rest.map((p, i) => <p key={i} style={{ "--i": i + 2 }}>{withLinks(p)}</p>)}

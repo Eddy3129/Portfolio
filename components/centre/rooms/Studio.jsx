@@ -185,6 +185,7 @@ const M = {
   pewter: S("#a3a49d", 0.35, { metalness: 0.7 }),
   feather: S("#a99f8f", 0.9, { side: THREE.DoubleSide }),
   teaLeaf: S("#4b4a2c", 0.9),
+  cupLeaf: S("#ffffff", 0.45, { side: THREE.DoubleSide }), // wet; each bit has its own colour
   tassel: S("#a32c26", 0.8),
   joss: S("#3a1a12", 0.9, { emissive: "#ff5a1a", emissiveIntensity: 1.6 }), // the incense stick's lit tip
   lacquerRed: aged("#6a1711", 0.18, 0, GLAZE), // cinnabar lacquer: the seal box
@@ -1045,7 +1046,6 @@ function bioOpening(face) {
     g.scale(0.47, 0.47);
     plum(g);
     g.restore();
-    seal(g, 640, 122, 46, 84, "如意", false);
   }).image;
 }
 function bioClosing() {
@@ -3023,6 +3023,17 @@ const POT_POURS = [[14.1, 16.9, "warm", 0.03, 1.25], [27.5, 29.9, "over", 0.036,
 const LID_OFF = [[10.9, 13.0], [20.2, 25.8], [29.9, 32.4]];
 const ROLLS = [17.1, 33.6];
 const ORDER = [2, 0, 1]; // the cups, round: right, near, left
+// the rolls are hand work, and are given longer: from, to, how many times slower the ceremony's clock runs
+const LINGER = [[17, 20.1, 1.9], [33.5, 36.7, 1.9]];
+const LOOP = LINGER.reduce((n, [a, b, k]) => n + (b - a) * (k - 1), END);
+function ceremony(u) {
+  for (const [a, b, k] of LINGER) {
+    if (u <= a) return u;
+    if (u < a + (b - a) * k) return a + (u - a) / k;
+    u -= (b - a) * (k - 1);
+  }
+  return u;
+}
 const ss = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 const lerp = THREE.MathUtils.lerp;
 const clamp = THREE.MathUtils.clamp;
@@ -3046,7 +3057,7 @@ const stepAt = (t) => STEPS.findIndex(([a, b]) => t >= a && t < b);
 const KP = { x: 0, y: 0, z: 0, tilt: 0, pour: 0, tx: 0, ty: 0, tz: 0 };
 const PP = { x: 0, y: 0, z: 0, yaw: 0, tilt: 0, pour: 0, mode: "", tx: 0, ty: 0, tz: 0, cup: -1, tipY: 0, drop: 0 };
 const LP = { x: 0, y: 0, z: 0, yaw: 0, tilt: 0, spin: 0 };
-const CP = [0, 1, 2].map(() => ({ x: 0, y: 0, z: 0, yaw: 0, tip: 0, spin: 0, drain: false }));
+const CP = [0, 1, 2].map(() => ({ x: 0, y: 0, z: 0, yaw: 0, tip: 0, spin: 0, pour: 0, next: 0 }));
 const _col = new THREE.Color();
 // a stream leaves the spout going forward: how far ahead of the lip it lands, having fallen h
 const drift = (h) => 0.075 * Math.sqrt(Math.max(0, h));
@@ -3185,6 +3196,7 @@ function lidPose(t) {
     }
   }
 }
+const ROLL = { tip: 1.42, over: 0.49, up: 0.0434 };
 function cupPose(t, i, o) {
   o.x = CUP_AT[i][0];
   o.y = TRAY_H;
@@ -3192,25 +3204,59 @@ function cupPose(t, i, o) {
   o.yaw = 0;
   o.tip = 0;
   o.spin = 0;
-  o.drain = false;
-  // 滾杯: each cup in turn is tipped mouth-in onto the next, rolled once round against its rim, and set back
+  // 滾杯: each cup in turn is lifted, laid on its side over the next with its lip down in the water there, rolled once
+  // round on that rim, and set back. ROLL is where it then rests, worked out from the cup's own outline: how far it is
+  // tipped, how far over (of the way to the next) and how high its foot is
+  o.pour = 0;
   for (const a0 of ROLLS) {
-    const k2 = ORDER.indexOf(i), j = ORDER[(k2 + 1) % 3], a = a0 + k2, b = a + 1;
-    if (t <= a || t >= b) continue;
+    const k2 = ORDER.indexOf(i), j = ORDER[(k2 + 1) % 3], u = t - a0 - k2;
+    if (u <= 0 || u >= 1) continue;
     const dx = CUP_AT[j][0] - o.x, dz = CUP_AT[j][1] - o.z;
-    const k = ss(a, a + 0.26, t) * (1 - ss(a + 0.72, b, t));
+    const up = ss(0, 0.17, u) - ss(0.84, 1, u), over = ss(0.07, 0.3, u) - ss(0.72, 0.93, u);
     o.yaw = Math.atan2(-dz, dx);
-    o.tip = k * 1.1;
-    o.spin = clamp((t - a - 0.26) / 0.4, 0, 1) * Math.PI * 2;
-    o.x += dx * 0.42 * k;
-    o.z += dz * 0.42 * k;
-    o.y += 0.032 * k;
-    o.drain = k > 0.9;
+    o.tip = ROLL.tip * over;
+    o.spin = ss(0.29, 0.73, u) * Math.PI * 2 - o.yaw; // the way it is turned to tip is taken back out: the cup itself never jumps round
+    o.x += dx * ROLL.over * over;
+    o.z += dz * ROLL.over * over;
+    o.y += ROLL.up * up + 4 * over * (1 - over) * 0.012;
+    o.next = j;
+    o.pour = u < 0.5 ? over : 1; // how much of its water has been let go
   }
   // 請茶: each cup is set before its guest; after the pause, back to the tray
   const serve = ss(43.7 + i * 0.4, 44.5 + i * 0.4, t) * (1 - ss(51.5, 53, t));
   o.z += serve * 0.1;
   o.y += 4 * serve * (1 - serve) * 0.02 - serve * TRAY_H;
+}
+
+// the rinsing water in the tray: it fills the basin, comes up through the holes and stands over the plate from rim to
+// rim, then drains away before the tea is served. [time, height]
+const FLOOD = [[14.5, 0.0055], [16.6, 0.0118], [17.8, 0.0143], [20.1, 0.0158], [27.4, 0.0146], [29.6, 0.0166], [37, 0.0166], [41, 0.0105], [52, 0.0105], [54, 0.0055]];
+function floodAt(t) {
+  for (let i = 1; i < FLOOD.length; i++) if (t < FLOOD[i][0]) return lerp(FLOOD[i - 1][1], FLOOD[i][1], ss(FLOOD[i - 1][0], FLOOD[i][0], t));
+  return FLOOD[0][1];
+}
+const trayR = (y) => (y < 0.013 ? lerp(0.07, 0.085, clamp((y - 0.006) / 0.007, 0, 1)) : lerp(0.085, 0.088, (y - 0.013) / 0.0065)); // the tray's inside, at a height
+
+// what slips through the spout with the tea: a few bits of opened leaf, some afloat and dark, some just under, amber
+// with the liquor over them. Set out for a full cup (its surface 1 across), and drifting round together
+const BITS = 7;
+const leafBit = (() => {
+  const g = new THREE.PlaneGeometry(1, 1, 8, 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * 2, side = p.getY(i) * 2, wide = 0.2 * Math.pow(Math.max(0, 1 - x * x), 0.7) * (1 - 0.3 * x); // pointed at both ends, fuller toward the stalk
+    p.setXYZ(i, x * 0.5, 0.05 * Math.abs(side) + 0.07 * x * x, side * wide + 0.06 * x * x);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+function fillBits(mesh, cup) {
+  if (!mesh) return;
+  for (let i = 0; i < BITS; i++) {
+    const k = cup * 17 + i * 5 + 900, a = i * 2.4 + rand(k) * 0.9, q = 0.2 + 0.52 * Math.sqrt(rand(k + 1)), under = i > 2, l = (i < 5 ? 0.34 : 0.17) * (0.8 + rand(k + 2) * 0.45);
+    mesh.setMatrixAt(i, _m.compose(_p.set(Math.cos(a) * q, under ? 0.004 : 0.012, Math.sin(a) * q), _q.setFromEuler(_e.set(0, rand(k + 3) * 6.3, 0)), _s.set(l, under ? 0.05 : l * 0.8, l)));
+    mesh.setColorAt(i, _col.set(under ? ["#93571b", "#a0641f"][i % 2] : ["#3d3a1c", "#54401d", "#464420"][i % 3]));
+  }
+  mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
 }
 
 function stepTexture() {
@@ -3373,14 +3419,14 @@ const from = new THREE.Vector3(), to = new THREE.Vector3();
 // tongues of flame round the bowl's edge and in its middle, and two small ones in the fire door
 const TONGUES = [...Array.from({ length: 9 }, (_, i) => [Math.cos(i * 0.698) * 0.04, 0.134, Math.sin(i * 0.698) * 0.04, 0.036, 0.062 + 0.02 * rand(i + 3)]), [0, 0.136, 0, 0.05, 0.07], [0.016, 0.137, -0.012, 0.04, 0.06], [-0.009, 0.036, 0.0635, 0.024, 0.034], [0.01, 0.036, 0.0635, 0.022, 0.028]];
 function TeaSet() {
-  const p = useRef({ flows: [{ head: 0, tail: 0 }, { head: 0, tail: 0 }], sprays: [], cups: [[], [], []], steam: [], levels: [0, 0, 0], tint: [0, 0, 0], last: 0, key: "" });
+  const p = useRef({ flows: [{ head: 0, tail: 0 }, { head: 0, tail: 0 }, { head: 0, tail: 0 }], bits: [], sprays: [], cups: [[], [], []], steam: [], levels: [0, 0, 0], tint: [0, 0, 0], last: 0, key: "" });
   const set = (k, i, j) => (el) => {
     if (!el) return;
     if (i === undefined) p.current[k] = el;
     else if (j === undefined) p.current[k][i] = el;
     else p.current[k][i][j] = el;
   };
-  const wet = useMemo(() => ({ stream: streamGeometry(), jets: [streamMaterial(), streamMaterial()], cups: [0, 1, 2].map(() => surfaceMaterial("#e4ba5c", 2.6)), tray: surfaceMaterial("#d8c48a", 1.2), pot: surfaceMaterial("#c9d6d0", 1.4, "#7a3a26"), sprays: [spray(), spray()], steam: [0, 1, 2, 3, 4].map(steamMaterial) }), []);
+  const wet = useMemo(() => ({ stream: streamGeometry(), jets: [streamMaterial(), streamMaterial(), streamMaterial()], cups: [0, 1, 2].map(() => surfaceMaterial("#e4ba5c", 2.6)), tray: Object.assign(surfaceMaterial("#d8c48a", 1.2, "#9fb0ac"), { transparent: true, opacity: 0.4, depthWrite: false }), pot: surfaceMaterial("#c9d6d0", 1.4, "#7a3a26"), sprays: [spray(), spray()], steam: [0, 1, 2, 3, 4].map(steamMaterial) }), []);
   const fire = useMemo(() => ({ flames: flames(TONGUES), sparks: sparks() }), []);
   const mats = useMemo(
     () => ({
@@ -3401,7 +3447,7 @@ function TeaSet() {
     // elsewhere it stands still. Not hidden: the fire's lamp would go too, and with one lamp fewer every shader in the
     // building is another shader
     if (here !== "studio" && here !== null) return;
-    const r = p.current, T0 = clock.elapsedTime, t = (T0 % (END * SLOW)) / SLOW, dtc = Math.min(dt, 0.05) / SLOW;
+    const r = p.current, T0 = clock.elapsedTime, t = ceremony((T0 % (LOOP * SLOW)) / SLOW), dtc = Math.min(dt, 0.05) / SLOW;
     if (t < r.last) {
       r.levels.fill(0);
       r.tint.fill(0);
@@ -3481,6 +3527,7 @@ function TeaSet() {
     r.wash.material.userData.u.uTime.value = T0;
 
     // the cups: rolled, filled, drunk
+    let tipping = 0;
     for (let i = 0; i < 3; i++) {
       const o = CP[i], [g0, g1, g2, liq] = r.cups[i];
       cupPose(t, i, o);
@@ -3495,17 +3542,38 @@ function TeaSet() {
         r.tint[i] = lerp(r.tint[i], pourS, 0.25);
       }
       if (PP.cup === i && PP.drop > 0) lv = Math.min(1, lv + dtc * 0.08);
-      if (o.drain) lv = Math.max(0, lv - dtc * 3);
-      if (t > 45.6 + i * 0.25) lv = Math.max(0.15, lv - dtc * 0.07); // three sips: 喝 · 飲 · 品
+      if (o.pour > 0) {
+        // it runs out over the lip as the cup goes over, into the next one, and from there into the tray
+        const left = 1 - ss(0.2, 0.85, o.pour), n = o.next;
+        if (lv > left) {
+          if (lv > 0.06 && o.tip > 0.45) {
+            tipping = 1;
+            const across = 0.0285 * Math.cos(o.tip) + 0.029 * Math.sin(o.tip), high = o.y + 0.029 * Math.cos(o.tip) - 0.0285 * Math.sin(o.tip);
+            from.set(o.x + across * Math.cos(o.yaw), high, o.z - across * Math.sin(o.yaw));
+            to.set(CUP_AT[n][0], Math.min(high - 0.002, TRAY_H + 0.024), CUP_AT[n][1]);
+          }
+          lv = left;
+        }
+      }
+      if (t > 45.6 + i * 0.25 && t <= 51) lv = Math.max(0.15, lv - dtc * 0.07); // three sips: 喝 · 飲 · 品
       if (t > 51) lv = Math.max(0, lv - dtc * 0.5);
       r.levels[i] = lv;
       liq.visible = lv > 0.03;
-      const y = 0.0065 + lv * 0.0205;
-      liq.position.y = y;
-      liq.scale.setScalar(cupR(y) - 0.0015);
+      // the surface stays level as the cup goes over: longer toward the low side, shorter toward the high one
+      const y = 0.0065 + lv * 0.0205, R = cupR(y) - 0.0015, low = R * 0.88 / Math.max(0.42, Math.cos(o.tip + 0.5)), high = R * 0.88 / Math.cos(o.tip - 0.5), flat = o.tip < 0.01;
+      liq.position.set(flat ? 0 : y * Math.sin(o.tip) + (low - high) / 2, flat ? y : y * Math.cos(o.tip), 0);
+      liq.scale.set(flat ? R : (low + high) / 2, R, 1);
+      // the leaf in it, once it is tea
+      const bits = r.bits[i], leafy = ss(0.3, 0.5, r.tint[i]) * ss(0.04, 0.14, lv);
+      bits.visible = flat && leafy > 0.01;
+      bits.position.y = y;
+      bits.scale.setScalar(R * Math.max(0.001, leafy));
+      bits.rotation.y = i * 2 + T0 * 0.07 + 0.12 * Math.sin(T0 * 0.5 + i);
       liquor(r.tint[i], liq.material.color);
       stand(liq, dt, T0, PP.cup === i && potLands && PP.pour > 0.3 ? 1 : PP.cup === i && PP.drop > 0 ? 0.4 : 0);
     }
+
+    flow(r.cupJet, r.flows[2], tipping > 0, dtc, from, to, 0.0034, T0);
 
     // the tea paper: the leaves tipped onto it, warmed over the stove, slid into the pot
     const roast = ss(8.2, 8.9, t) - ss(10.4, 11, t), into = ss(20.3, 20.9, t) - ss(22.3, 22.9, t), ang = (t - 8.9) * 2.6;
@@ -3525,10 +3593,11 @@ function TeaSet() {
     r.caddyLid.position.set(CADDY_AT[0] - capOff * 0.07, 0.08 * (1 - capOff) + 4 * capOff * (1 - capOff) * 0.02, CADDY_AT[1]);
     // the leaves in the pot's mouth once they are in; the water the rolls and the scald drain into the tray
     r.potLeaves.visible = t > 22.4;
-    const drained = clamp(0.35 * ss(14.5, 20, t) + 0.65 * ss(27.5, 37, t), 0, 1);
-    r.trayWater.position.y = 0.0045 + 0.0055 * drained;
+    const flood = floodAt(t);
+    r.trayWater.position.y = flood;
+    r.trayWater.scale.setScalar(trayR(flood));
     liquor(0.03 + 0.2 * ss(27.5, 30, t), r.trayWater.material.color);
-    stand(r.trayWater, dt, T0, PP.mode === "over" && potLands ? 0.6 : 0);
+    stand(r.trayWater, dt, T0, PP.mode === "over" && potLands ? 0.6 : tipping ? 0.4 : 0, tipping ? (to.x - TRAY_AT[0]) / 0.086 : (PP.tx - TRAY_AT[0]) / 0.086, -((tipping ? to.z : PP.tz) - TRAY_AT[1]) / 0.086);
 
     // steam: off the kettle once it is near the boil, off the served cups while they are warm
     const ketSteam = ss(2.5, 5, t) * (1 - KP.pour) * (KP.tilt < 0.05 ? 1 : 0.3);
@@ -3730,6 +3799,7 @@ function TeaSet() {
             </mesh>
           </group>
         </group>
+        <mesh ref={set("cupJet")} geometry={wet.stream} material={wet.jets[2]} visible={false} frustumCulled={false} />
         <mesh ref={set("potJet")} geometry={wet.stream} material={wet.jets[1]} visible={false} frustumCulled={false} />
         {wet.sprays.map((s, i) => <points key={i} ref={set("sprays", i)} {...s} visible={false} frustumCulled={false} raycast={() => null} />)}
         <mesh ref={set("drop")} visible={false}>
@@ -3746,10 +3816,14 @@ function TeaSet() {
                 <mesh material={M.blueWhite} position={[0, 0.019, 0.0252]}>
                   <circleGeometry args={[0.0026, 10]} />
                 </mesh>
-                <mesh ref={set("cups", i, 3)} material={wet.cups[i]} rotation-x={-Math.PI / 2} visible={false}>
-                  <circleGeometry args={[1, 40]} />
-                </mesh>
               </group>
+            </group>
+            {/* the liquor and its leaf, outside the turning: they stay level */}
+            <mesh ref={set("cups", i, 3)} material={wet.cups[i]} rotation-x={-Math.PI / 2} visible={false}>
+              <circleGeometry args={[1, 40]} />
+            </mesh>
+            <group ref={set("bits", i)} visible={false}>
+              <instancedMesh ref={(el) => fillBits(el, i)} args={[leafBit, M.cupLeaf, BITS]} frustumCulled={false} raycast={() => null} />
             </group>
           </group>
         ))}

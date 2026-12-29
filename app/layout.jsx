@@ -1,4 +1,4 @@
-import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Mrs_Saint_Delafield, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Navbar from "../components/layout/Navbar";
 import Ride from "../components/home/Ride";
@@ -21,6 +21,15 @@ const instrumentSerif = Instrument_Serif({
   style: ["normal", "italic"],
   variable: "--font-display",
   display: "swap",
+});
+
+// a pen's handwriting, for the one word beside the brush on the bio scroll: fetched only where it is used
+const delafield = Mrs_Saint_Delafield({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-hand",
+  display: "swap",
+  preload: false,
 });
 
 // the controls and the small print beside them: the display serif's own partner
@@ -50,7 +59,7 @@ export default async function RootLayout({ children }) {
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning // data-ride is set before React is here (lib/centre/boards.js)
-      className={`${jetbrainsMono.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable} ${instrumentSans.variable}`}
+      className={`${jetbrainsMono.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable} ${instrumentSans.variable} ${delafield.variable}`}
     >
       <body className="antialiased text-[#e0e0e0]">
         <script dangerouslySetInnerHTML={{ __html: boards }} />
