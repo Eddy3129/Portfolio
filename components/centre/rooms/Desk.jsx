@@ -19,6 +19,7 @@ import Typewriter from "./Typewriter";
 import { Scans } from "./Fittings";
 import DeskAir from "./DeskAir";
 import { Gramophone } from "./Players";
+import Longcase from "./Longcase";
 import { drawMirror, mirrored } from "@/lib/centre/mirror";
 import { block, timber, turnedGrain } from "@/lib/centre/timber";
 import { worn } from "@/lib/centre/worn";
@@ -161,26 +162,6 @@ function wash() {
   });
 }
 const glowing = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-function clockFace() {
-  return paint(256, 256, (g, w) => {
-    g.fillStyle = "#f3eee3";
-    g.beginPath();
-    g.arc(128, 128, 126, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#23201d";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = `400 30px ${display()}`;
-    ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"].forEach((n, i) => {
-      const a = (i / 12) * Math.PI * 2;
-      g.fillText(n, w / 2 + Math.sin(a) * 92, w / 2 - Math.cos(a) * 92);
-    });
-    for (let i = 0; i < 60; i++) {
-      const a = (i / 60) * Math.PI * 2, r0 = i % 5 ? 116 : 110;
-      g.fillRect(128 + Math.sin(a) * r0 - 1, 128 - Math.cos(a) * r0 - 1, 2, 2);
-    }
-  });
-}
 // the rack's slot labels and the badge on the counter
 function rackLabels(row) {
   return paint(1024, 40, (g, w, h) => {
@@ -331,11 +312,11 @@ function ShadeLamp({ glow, ...p }) {
   );
 }
 // the reception counter and the wall behind it; the clock; and the letter rack of the writing corner
-function Reception() {
+function Reception({ reduced }) {
   const tex = useMemo(() => ({
     verde: worn(new THREE.MeshStandardMaterial({ map: verde(), roughness: 0.3 }), { print: 0.1, scratch: 0.05, grain: 0.03, grime: 0, bump: 0.02, env: 0.07, glint: 0.3 }),
     name: letters([["THE EDDY LIM CENTRE", 128, 128, 16]], 1800, 250), post: letters([["CORRESPONDENCE", 92, 84, 22]], 1300, 130),
-    halo: glowing(halo()), wash: glowing(wash()), clock: clockFace(), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
+    halo: glowing(halo()), wash: glowing(wash()), badge: badge(), labels: [0, 1, 2, 3, 4].map(rackLabels), plate: plate("RECEPTION") }), []);
   const slats = (el) => {
     if (!el) return;
     const o = new THREE.Object3D();
@@ -343,18 +324,6 @@ function Reception() {
     el.instanceMatrix.needsUpdate = true;
   };
   const slat = useMemo(() => block([0.044, 4.46, 0.05], 0.004), []);
-  const hands = useRef([]);
-  const tick = useRef(1);
-  useFrame((_, dt) => {
-    // the clock keeps the visitor's own time, read once a second
-    if ((tick.current += dt) < 1) return;
-    tick.current = 0;
-    // it ticks, if you are in the room to hear it
-    if (getCentre().here === "desk" && SFX.ready) SFX.play("clock", { tock: new Date().getSeconds() % 2 === 1 });
-    const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
-    if (hands.current[0]) hands.current[0].rotation.z = -(h / 12) * Math.PI * 2;
-    if (hands.current[1]) hands.current[1].rotation.z = -(m / 60) * Math.PI * 2;
-  });
   const L = 6, Dp = 0.72, H = C.top;
   const flutes = (el) => {
     if (!el) return;
@@ -467,17 +436,8 @@ function Reception() {
         <planeGeometry args={[1.9, 0.19]} />
         <meshStandardMaterial map={tex.post} transparent depthWrite={false} color="#d9ab5a" roughness={0.35} metalness={0.5} emissive="#e0a24a" emissiveIntensity={0.4} />
       </mesh>
-      {/* the clock */}
-      <group position={[15.2, 2.45, WZ + 0.05]}>
-        <mesh material={M.brass} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.3, 0.3, 0.06, 40]} /></mesh>
-        <mesh position-z={0.031}>
-          <circleGeometry args={[0.27, 40]} />
-          <meshStandardMaterial map={tex.clock} roughness={0.5} />
-        </mesh>
-        <group userData={LIVE} ref={(el) => el && (hands.current[0] = el)} position-z={0.036}><Box s={[0.016, 0.15, 0.004]} m={M.ink} position-y={0.06} /></group>
-        <group userData={LIVE} ref={(el) => el && (hands.current[1] = el)} position-z={0.04}><Box s={[0.01, 0.22, 0.004]} m={M.ink} position-y={0.09} /></group>
-        <mesh material={M.brass} position-z={0.044} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.012, 0.012, 0.01, 12]} /></mesh>
-      </group>
+      {/* the longcase clock, in the bare stretch of wall between the counter and the rack */}
+      <Longcase brass={FINE.brass} reduced={reduced} position={[15.25, 0.024, WZ + 0.055]} />
     </group>
   );
 }
@@ -627,7 +587,7 @@ export default function Desk({ active = false, reduced = false }) {
     <group>
       <group userData={BAKE}>
         <Room />
-        <Reception />
+        <Reception reduced={reduced} />
         <Gramophone />
         <WritingTable active={active} />
       </group>
