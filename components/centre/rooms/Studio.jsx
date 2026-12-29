@@ -1016,19 +1016,24 @@ function bioOpening(face) {
     g.clip();
     // its seas, faint
     for (let i = 0; i < 9; i++) { const x = mx + (rand(i + 820) - 0.5) * mr * 1.7, y = my + (rand(i + 840) - 0.5) * mr * 1.7, q = mr * (0.2 + rand(i + 860) * 0.28), c = g.createRadialGradient(x, y, 0, x, y, q); c.addColorStop(0, "rgba(150,118,70,0.13)"); c.addColorStop(1, "rgba(150,118,70,0)"); g.fillStyle = c; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
-    // him, his head at the middle of it with room all round, the neck and collar going into mist; multiplied, so the photograph takes the paper's colour
-    const S = Math.round(mr * 1.4), cut = document.createElement("canvas"), f = cut.getContext("2d");
+    // him, his head at the middle of it with room all round, the neck and collar going into mist. The photograph takes the
+    // moon's colour, worked out here a pixel at a time: some browsers lose what is drawn with "multiply" or a filter
+    const S = Math.round(mr * 1.4), cut = document.createElement("canvas"), f = cut.getContext("2d", { willReadFrequently: true });
     cut.width = cut.height = S;
     f.imageSmoothingQuality = "high";
     f.drawImage(face, 0, 0, S, S);
+    const px = f.getImageData(0, 0, S, S), d = px.data, tone = [0.99, 0.89, 0.67]; // the moon's #e4ce9d or so, a little brighter
+    for (let i = 0; i < d.length; i += 4) {
+      const grey = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+      for (let k = 0; k < 3; k++) d[i + k] = (grey + (d[i + k] - grey) * 0.86) * tone[k];
+    }
+    f.putImageData(px, 0, 0);
     const mist = f.createLinearGradient(0, S * 0.84, 0, S * 0.99);
     mist.addColorStop(0, "rgba(0,0,0,0)");
     mist.addColorStop(1, "rgba(0,0,0,1)");
     f.globalCompositeOperation = "destination-out";
     f.fillStyle = mist;
     f.fillRect(0, 0, S, S);
-    g.globalCompositeOperation = "multiply";
-    g.filter = "sepia(0.12) saturate(0.88) brightness(1.1)";
     g.globalAlpha = 0.86; // a little of the moon comes through
     g.drawImage(cut, mx - S * 0.515, my - S * 0.45); // where the head is in the photograph, not the photograph's own middle
     g.restore();
